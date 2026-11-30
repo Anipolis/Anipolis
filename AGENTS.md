@@ -222,6 +222,8 @@ Error handling:
 
 ## UI / UX Guidance
 
+`docs/ux-guidelines.md` holds the concrete UI rules already decided for Anipolis (accent color usage, button kinds, wording, forms, external links). Follow it when building or changing screens, and when reviewing a PR that touches UI, report places that contradict it.
+
 Anipolis should feel modern, socially alive, anime-community oriented, dense but readable, and emotionally expressive.
 
 Good UI direction:

@@ -14,11 +14,29 @@ interface ImportResponse {
 	invalidCount: number;
 }
 
+// /api/mylist/import と同じ上限。画面には書かず、超えたファイルを選んだときだけ伝える
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 let file = $state<File | null>(null);
+let fileError = $state<string | null>(null);
 let overwrite = $state(false);
 let importing = $state(false);
 let errorMessage = $state<string | null>(null);
 let result = $state<ImportResponse | null>(null);
+
+function pickFile(event: Event & { currentTarget: HTMLInputElement }) {
+	const picked = event.currentTarget.files?.[0] ?? null;
+	result = null;
+	errorMessage = null;
+	if (picked && picked.size > MAX_UPLOAD_BYTES) {
+		file = null;
+		fileError = "ファイルが大きすぎます（5MB まで）";
+		event.currentTarget.value = "";
+		return;
+	}
+	file = picked;
+	fileError = null;
+}
 
 async function submit(event: SubmitEvent) {
 	event.preventDefault();
@@ -56,31 +74,39 @@ async function submit(event: SubmitEvent) {
 
 			<section class="transfer-section" aria-labelledby="import-heading">
 				<h2 id="import-heading" class="transfer-heading">読み込む</h2>
-				<p class="transfer-lead">
-					MyAnimeList のエクスポート（<a
-						href="https://myanimelist.net/panel.php?go=export"
-						target="_blank"
-						rel="noopener noreferrer"
-						>Export My List</a
+				<!-- MyAnimeList から移ってくる人が、ファイルの入手先で行き止まりにならないように -->
+				<p class="transfer-link">
+					<a href="https://myanimelist.net/panel.php?go=export" target="_blank" rel="noopener noreferrer"
+						>MyAnimeList でエクスポートする<span class="i-lucide-external-link" aria-hidden="true"></span
+						><span class="sr-only">（新しいタブで開く）</span></a
 					>
-					で落とした <code>.xml.gz</code>、解凍した <code>.xml</code>）か、ここで書き出した CSV
-					を読み込めます。作品は MyAnimeList の ID で探します。
 				</p>
 				<form class="auth-form" onsubmit={submit}>
 					<div class="field">
-						<label for="mylist-file" class="field-label">ファイル</label>
-						<input
-							id="mylist-file"
-							type="file"
-							accept=".xml,.gz,.csv,application/xml,text/xml,text/csv,application/gzip"
-							class="field-input"
-							onchange={(event) => {
-								file = event.currentTarget.files?.[0] ?? null;
-								result = null;
-								errorMessage = null;
-							}}
-						>
-						<p class="field-hint">5MB まで。読み込んでも、フォローしている人のタイムラインには流れません</p>
+						<span class="field-label" aria-hidden="true">ファイル</span>
+						<div class="transfer-file">
+							<!-- 入力欄は見た目だけ隠し、Tab の移動先と読み上げには残す -->
+							<label class="btn btn-secondary transfer-file-button">
+								{file ? "ファイルを変更" : "ファイルを選択"}
+								<input
+									id="mylist-file"
+									type="file"
+									class="sr-only"
+									aria-invalid={fileError ? "true" : undefined}
+									aria-describedby={fileError ? "mylist-file-error" : undefined}
+									accept=".xml,.gz,.csv,application/xml,text/xml,text/csv,application/gzip"
+									disabled={importing}
+									onchange={pickFile}
+								>
+							</label>
+							{#if file}
+								<span class="transfer-file-name">{file.name}</span>
+							{/if}
+						</div>
+						{#if fileError}
+							<p class="field-error-msg" id="mylist-file-error">{fileError}</p>
+						{/if}
+						<p class="field-hint">読み込んだ記録はアクティビティに出ません</p>
 					</div>
 					<fieldset class="field transfer-policy">
 						<legend class="field-label">登録済みの作品</legend>
@@ -92,7 +118,6 @@ async function submit(event: SubmitEvent) {
 							<input type="radio" name="overwrite" value={true} bind:group={overwrite}>
 							読み込んだ記録で上書きする
 						</label>
-						<p class="field-hint">上書きしても、ファイルに無いスコアや日付は今の値を残します</p>
 					</fieldset>
 					<button type="submit" class="btn btn-primary" disabled={!file || importing}>
 						{importing ? "読み込み中…" : "読み込む"}
@@ -125,10 +150,6 @@ async function submit(event: SubmitEvent) {
 								Anipolis に見つからなかった作品（{result.unmatched.length.toLocaleString()}
 								件）
 							</summary>
-							<p class="field-hint">
-								MyAnimeList の ID に当たる作品が、まだ Anipolis
-								にありません。作品が増えたら、もう一度読み込むと追加されます。
-							</p>
 							<ul class="transfer-list">
 								{#each result.unmatched as item (item.malId)}
 									<li>
@@ -136,7 +157,10 @@ async function submit(event: SubmitEvent) {
 											href="https://myanimelist.net/anime/{item.malId}"
 											target="_blank"
 											rel="noopener noreferrer"
-											>{item.title || `MAL ${item.malId}`}</a
+											>{item.title || `MAL ${item.malId}`}<span
+												class="i-lucide-external-link"
+												aria-hidden="true"
+											></span><span class="sr-only">（新しいタブで開く）</span></a
 										>
 									</li>
 								{/each}
@@ -158,16 +182,11 @@ async function submit(event: SubmitEvent) {
 
 			<section class="transfer-section" aria-labelledby="export-heading">
 				<h2 id="export-heading" class="transfer-heading">書き出す</h2>
-				<p class="transfer-lead">
-					マイリストをいつでも全部持ち出せます。MyAnimeList の形式は、MyAnimeList の
-					<a href="https://myanimelist.net/import.php" target="_blank" rel="noopener noreferrer">Import</a>
-					などでそのまま読めます（MyAnimeList の ID が無い作品は入りません）。
-				</p>
 				<div class="transfer-actions">
 					<a class="btn btn-secondary" href="/api/mylist/export?format=mal" download
-						>MyAnimeList 形式（XML）</a
+						>MyAnimeList 用に書き出す</a
 					>
-					<a class="btn btn-secondary" href="/api/mylist/export?format=csv" download>CSV</a>
+					<a class="btn btn-secondary" href="/api/mylist/export?format=csv" download>CSV で書き出す</a>
 				</div>
 			</section>
 		</div>
@@ -187,11 +206,45 @@ async function submit(event: SubmitEvent) {
 	font-weight: 700;
 }
 
-.transfer-lead {
+.transfer-link {
 	margin: 0 0 16px;
-	color: var(--color-text-muted);
 	font-size: 0.875rem;
-	line-height: 1.7;
+}
+
+.transfer-link a,
+.transfer-list a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.transfer-link [class^="i-lucide"],
+.transfer-list [class^="i-lucide"] {
+	width: 13px;
+	height: 13px;
+	flex-shrink: 0;
+}
+
+.transfer-file {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.transfer-file-button {
+	cursor: pointer;
+}
+
+.transfer-file-button:has(input:focus-visible) {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 2px;
+}
+
+.transfer-file-name {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	font-size: 0.875rem;
 }
 
 .transfer-policy {
