@@ -195,12 +195,19 @@ type SeasonFetchResult = {
 	expectedMalIds: number[];
 	failedMalIds: number[];
 	usesCheckpoint: boolean;
+	/** 一覧が全部そろっている保証が無い（手元の jikan-rest で AniList と突き合わせられなかった）。季節の突き合わせ・削除をしない */
+	incompleteList?: boolean;
 };
 
 const BASE_URL = "https://api.jikan.moe/v4";
 // Fetch from a self-hosted jikan-rest instance when JIKAN_BASE_URL is set;
 // source_url provenance keeps the canonical BASE_URL either way.
 const FETCH_BASE_URL = process.env["JIKAN_BASE_URL"] ?? BASE_URL;
+// 手元の jikan-rest の季節一覧（/seasons/{year}/{season}）は MAL を読みに行かず、jikan-rest の DB に
+// もう入っている作品だけを返す。まだ1作品も取っていない季節（先の季節）は0件、新しく MAL に載った作品は
+// いつまでも抜ける。そこで手元の jikan-rest を使うときは、AniList の MAL ID と突き合わせて足りない作品を
+// 1作品ずつ（/anime/{id}/full は MAL を読みに行く）取り足す
+const USING_SELF_HOSTED_JIKAN = FETCH_BASE_URL !== BASE_URL;
 const ANILIST_GRAPHQL_URL = "https://graphql.anilist.co";
 const VALID_SEASONS = new Set<SeasonName>(["winter", "spring", "summer", "fall"]);
 const ANILIST_SEASON_BY_NAME: Record<SeasonName, string> = {
@@ -724,6 +731,67 @@ async function fetchSeasonAnime(year: number, season: SeasonName) {
 	} satisfies SeasonFetchResult;
 }
 
+/**
+ * 季節一覧に無い作品を、AniList の MAL ID から1作品ずつ取り足す（手元の jikan-rest 用）。
+ * AniList と MAL で季節が違う作品（MAL では前の季節など）は、その季節に入れない。
+ * AniList を読めなかったときは季節一覧の分だけで続ける（incompleteList にして、季節の突き合わせ・削除はしない）。
+ * 1作品の取得に失敗したら failedMalIds に入れる
+ * （途中までの一覧で古い作品を消さないよう、季節の突き合わせ・削除は飛ばされる）
+ */
+async function addAniListOnlyAnime(
+	year: number,
+	season: SeasonName,
+	fromSeason: SeasonFetchResult,
+): Promise<SeasonFetchResult> {
+	let aniListMalIds: number[];
+	try {
+		aniListMalIds = await fetchAniListSeasonMalIds(year, season);
+	} catch (error) {
+		console.warn(
+			`AniList MAL IDs unavailable (${error instanceof Error ? error.message : String(error)}); using the jikan-rest season list only.`,
+		);
+		// 手元の jikan-rest の季節一覧は一部だけのことがあるので、全部そろったとみなして古い作品を消さない（Codex レビュー）
+		return { ...fromSeason, incompleteList: true };
+	}
+
+	const known = new Set(fromSeason.animes.map((anime) => anime.mal_id));
+	const missing = aniListMalIds.filter((malId) => !known.has(malId));
+	console.log(
+		`jikan-rest season list: ${known.size}, AniList: ${aniListMalIds.length}, fetching ${missing.length} missing by MAL ID.`,
+	);
+
+	const added: JikanAnime[] = [];
+	const failedMalIds = [...fromSeason.failedMalIds];
+	const otherSeasonMalIds = new Set<number>();
+	for (const [index, malId] of missing.entries()) {
+		console.log(`Fetching Jikan anime detail ${index + 1}/${missing.length}: MAL ${malId}`);
+		const anime = await fetchAnimeFull(malId, FALLBACK_DETAIL_MAX_RETRIES);
+		if (!anime) {
+			console.warn(`Jikan anime detail failed: MAL ${malId}`);
+			failedMalIds.push(malId);
+			continue;
+		}
+		if (anime.season && anime.year && (anime.season !== season || anime.year !== year)) {
+			console.log(`Skipping MAL ${malId}: MAL lists it in ${anime.year}-${anime.season}.`);
+			otherSeasonMalIds.add(malId);
+			continue;
+		}
+		added.push(anime);
+	}
+
+	return {
+		animes: [...fromSeason.animes, ...added],
+		expectedMalIds: [
+			...new Set([
+				...fromSeason.expectedMalIds,
+				...aniListMalIds.filter((malId) => !otherSeasonMalIds.has(malId)),
+			]),
+		],
+		failedMalIds,
+		usesCheckpoint: fromSeason.usesCheckpoint,
+	};
+}
+
 async function enrichAnimeLinks(animes: JikanAnime[]) {
 	const enriched: JikanAnime[] = [];
 
@@ -1229,6 +1297,7 @@ async function main() {
 	} else {
 		try {
 			fetchResult = await fetchSeasonAnime(year, season);
+			if (USING_SELF_HOSTED_JIKAN) fetchResult = await addAniListOnlyAnime(year, season, fetchResult);
 		} catch (error) {
 			if (error instanceof JikanCircuitOpenError) throw error;
 
@@ -1282,7 +1351,7 @@ async function main() {
 	// 完全取得に成功したときだけ、今回の結果に無い既存レコードを整合させる。
 	// 部分取得（チェックポイント残あり）や AniList フォールバックの結果で削除すると
 	// 取得漏れを「消えた作品」と誤認するため、その場合はスキップする。
-	if (!usedAniListFallback && fetchResult.failedMalIds.length === 0) {
+	if (!usedAniListFallback && !fetchResult.incompleteList && fetchResult.failedMalIds.length === 0) {
 		await reconcileSeasonSourceRecords(rows, year, season);
 	} else {
 		console.warn(`Season reconcile skipped for ${year}-${season}: incomplete fetch or AniList fallback in use.`);
