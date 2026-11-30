@@ -7,6 +7,12 @@ import { type CollectionKind, type CollectionMembership, isCollectionKind } from
 import { hasContentWarning } from "#lib/content-warning.ts";
 import type { EpisodeRoomBounds } from "#lib/episode-room.ts";
 import { toValidExchangeSubjectiveTags } from "#lib/exchange-tags.ts";
+import {
+	type ActivityLikeGroup,
+	type ActivityLikeRow,
+	collapseActivityLikes,
+	summarizeActivityLikeGroups,
+} from "#lib/notification-groups.ts";
 import { isOwnPostImage, postImageMediaUrl } from "#lib/post-image-url.ts";
 import {
 	ROOM_REMINDER_LOOKBACK_MS,
@@ -888,6 +894,86 @@ export async function getNotificationPage(
 	const nextCursor = rows.length > limit && last ? { createdAt: last.created_at, id: last.id } : null;
 
 	return { notifications: pageRows.map(toNotification), nextCursor };
+}
+
+/** まとめを取り足すのは、表示する通知がこの件数に届くまで（#664） */
+const NOTIFICATION_FEED_MIN_VISIBLE = 20;
+const NOTIFICATION_FEED_MAX_EXTRA_FETCHES = 3;
+/** まとめのために記録へのいいねを読むときの、1回の件数（本番の max_rows と同じ）と回数の上限 */
+const ACTIVITY_LIKE_GROUP_CHUNK_SIZE = 1000;
+const ACTIVITY_LIKE_GROUP_MAX_CHUNKS = 20;
+
+/**
+ * 通知のページに出てきた記録（mylist_activities）へのいいねを、ページをまたいで全部読み、
+ * 記録ごとに一番新しい通知といいねした人の数を出す（#664）。ミュート・ブロック相手の通知は RLS で読めないので数えない。
+ * 読めなかったときは空を返す（そのページの中でまとめる。まとめが少しずれるだけなので、通知の一覧は止めない）
+ */
+async function getActivityLikeGroups(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	activityIds: readonly string[],
+): Promise<Map<string, ActivityLikeGroup>> {
+	if (activityIds.length === 0) return new Map();
+	// 本番の PostgREST は1回の取得を max_rows（1000 件）で打ち切るので、（created_at, id）の決まった順に
+	// 1000 件ずつ読み進めて全員を数える（Codex レビュー）。読む途中で新しい通知が入って同じ行を2回読んでも、
+	// 人数は actor_id で数えるので増えない。いいねが極端に多い記録で止まらないよう、読むのは最大 20 回まで
+	const rows: ActivityLikeRow[] = [];
+	for (let chunk = 0; chunk < ACTIVITY_LIKE_GROUP_MAX_CHUNKS; chunk++) {
+		const from = chunk * ACTIVITY_LIKE_GROUP_CHUNK_SIZE;
+		const { data, error } = await supabase
+			.from("notifications")
+			.select("id, activity_id, actor_id")
+			.eq("recipient_id", userId)
+			.eq("type", "activity_like")
+			.in("activity_id", activityIds as string[])
+			.order("created_at", { ascending: false })
+			.order("id", { ascending: false })
+			.range(from, from + ACTIVITY_LIKE_GROUP_CHUNK_SIZE - 1);
+		if (error) {
+			// 途中までの人数で出すと少なく見えるので、まとめを諦めてそのページの中でまとめる
+			logQueryFailure("getActivityLikeGroups", error);
+			return new Map();
+		}
+		const chunkRows = (data ?? []) as ActivityLikeRow[];
+		rows.push(...chunkRows);
+		if (chunkRows.length < ACTIVITY_LIKE_GROUP_CHUNK_SIZE) break;
+	}
+	return summarizeActivityLikeGroups(rows);
+}
+
+/**
+ * 通知のページ（getNotificationPage）を、アクティビティへのいいねをまとめた形で返す（#664）。
+ * 同じ記録へのいいねは一番新しい通知の位置に1件だけ出し、それより古いいいねは出さないので、ページの表示が
+ * 少なくなることがある。表示が NOTIFICATION_FEED_MIN_VISIBLE 件に届かなければ、続きを最大
+ * NOTIFICATION_FEED_MAX_EXTRA_FETCHES 回取り足す。続きの目印は最後に読んだページのもの。
+ */
+export async function getNotificationFeedPage(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	options: { types?: readonly string[]; cursor?: TimelineCursor | undefined } = {},
+): Promise<NotificationPage> {
+	const notifications: Notification[] = [];
+	let cursor = options.cursor;
+	let nextCursor: TimelineCursor | null = null;
+	for (let fetches = 0; fetches <= NOTIFICATION_FEED_MAX_EXTRA_FETCHES; fetches++) {
+		const page = await getNotificationPage(supabase, userId, {
+			...(options.types ? { types: options.types } : {}),
+			cursor,
+		});
+		const activityIds = [
+			...new Set(
+				page.notifications.flatMap((notif) =>
+					notif.type === "activity_like" && notif.activity_id ? [notif.activity_id] : [],
+				),
+			),
+		];
+		const groups = await getActivityLikeGroups(supabase, userId, activityIds);
+		notifications.push(...collapseActivityLikes(page.notifications, groups));
+		nextCursor = page.nextCursor;
+		if (notifications.length >= NOTIFICATION_FEED_MIN_VISIBLE || !nextCursor) break;
+		cursor = nextCursor;
+	}
+	return { notifications, nextCursor };
 }
 
 function toNotification(row: NotificationRow): Notification {

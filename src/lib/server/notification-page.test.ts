@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "#lib/supabase/database.types.ts";
-import { getNotificationPage, NOTIFICATION_PAGE_SIZE } from "./queries";
+import { getNotificationFeedPage, getNotificationPage, NOTIFICATION_PAGE_SIZE } from "./queries";
 
 type Result = { data: unknown; error: { message: string } | null };
 
@@ -134,5 +134,118 @@ describe("getNotificationPage（#249）", () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		await expect(getNotificationPage(client, "me")).rejects.toThrow();
 		log.mockRestore();
+	});
+});
+
+/** from() を呼ぶたびに、results を順に返すクエリを作る（ページ → まとめ → ページ … の順） */
+function sequentialSupabase(results: Result[]) {
+	const queries: { method: string; args: unknown[] }[][] = [];
+	const from = vi.fn((_table: string) => {
+		const calls: { method: string; args: unknown[] }[] = [];
+		queries.push(calls);
+		const result = results.shift() ?? { data: [], error: null };
+		const chain = Promise.resolve(result) as Promise<Result> & Record<string, (...args: unknown[]) => unknown>;
+		for (const method of ["select", "eq", "order", "limit", "in", "or", "lte", "range"]) {
+			chain[method] = (...args: unknown[]) => {
+				calls.push({ method, args });
+				return chain;
+			};
+		}
+		return chain;
+	});
+	return { client: { from, rpc: vi.fn() } as unknown as SupabaseClient<Database>, from, queries };
+}
+
+function activityLikeRow(n: number, activityId: string) {
+	return { ...row(n), type: "activity_like", post_id: null, post: null, activity_id: activityId };
+}
+
+describe("getNotificationFeedPage（#664）", () => {
+	it("同じ記録へのいいねは、一番新しい通知の位置に1件だけ出し、ページをまたいだ人数を数える", async () => {
+		const page = [activityLikeRow(0, "a"), ...rows(30).slice(1), activityLikeRow(30, "a")];
+		const { client, queries } = sequentialSupabase([
+			{ data: page, error: null },
+			// 記録 a へのいいねは、このページの2件と、次のページ以降の1件
+			{
+				data: [
+					{ id: page[0]?.id, activity_id: "a", actor_id: "u0" },
+					{ id: page[30]?.id, activity_id: "a", actor_id: "u30" },
+					{ id: UUID(1), activity_id: "a", actor_id: "u99" },
+				],
+				error: null,
+			},
+		]);
+		const result = await getNotificationFeedPage(client, "me");
+		const likes = result.notifications.filter((n) => n.type === "activity_like");
+		expect(likes.map((n) => [n.id, n.activity_like_others])).toEqual([[page[0]?.id, 2]]);
+		// まとめは自分宛ての、この記録へのいいねだけを読む
+		expect(queries[1]).toContainEqual({ method: "eq", args: ["recipient_id", "me"] });
+		expect(queries[1]).toContainEqual({ method: "eq", args: ["type", "activity_like"] });
+		expect(queries[1]).toContainEqual({ method: "in", args: ["activity_id", ["a"]] });
+	});
+
+	it("前のページでまとめた記録のいいねは出さず、表示が少なければ続きを取り足す", async () => {
+		// 2ページ目: 51件のうち先頭50件がすべて、前のページでまとめた記録 a へのいいね
+		const older = Array.from({ length: 51 }, (_, i) => activityLikeRow(100 + i, "a"));
+		const rest = Array.from({ length: 10 }, (_, i) => row(200 + i));
+		const { client, from } = sequentialSupabase([
+			{ data: older, error: null },
+			{ data: [{ id: "head-on-earlier-page", activity_id: "a", actor_id: "u-head" }], error: null },
+			{ data: rest, error: null },
+		]);
+		const cursor = { createdAt: "2026-11-19T00:00:00+00:00", id: UUID(5) };
+		const result = await getNotificationFeedPage(client, "me", { cursor });
+		expect(result.notifications.some((n) => n.type === "activity_like")).toBe(false);
+		expect(result.notifications.map((n) => n.id)).toEqual(rest.map((r) => r.id));
+		// 取り足したページで続きが終わった
+		expect(result.nextCursor).toBeNull();
+		expect(from).toHaveBeenCalledTimes(3);
+	});
+
+	it("取り足しは最大3回まで。続きの目印は最後に読んだページのもの", async () => {
+		const pageOf = (start: number) => Array.from({ length: 51 }, (_, i) => activityLikeRow(start + i, "a"));
+		const head = { data: [{ id: "head-on-earlier-page", activity_id: "a", actor_id: "u-head" }], error: null };
+		const pages = [pageOf(0), pageOf(100), pageOf(200), pageOf(300), pageOf(400)];
+		const { client, from } = sequentialSupabase(pages.flatMap((data) => [{ data, error: null }, head]));
+		const result = await getNotificationFeedPage(client, "me");
+		expect(result.notifications).toEqual([]);
+		// 最初の1回 + 取り足し3回（ページとまとめで2回ずつ）
+		expect(from).toHaveBeenCalledTimes(8);
+		const lastRead = pages[3]?.[49];
+		expect(result.nextCursor).toEqual({ createdAt: lastRead?.created_at, id: lastRead?.id });
+	});
+
+	it("まとめを読めなくても一覧は出す（そのページの中でまとめる）", async () => {
+		const page = [activityLikeRow(0, "a"), activityLikeRow(1, "a"), row(2)];
+		const { client } = sequentialSupabase([
+			{ data: page, error: null },
+			{ data: null, error: { message: "boom" } },
+		]);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		const result = await getNotificationFeedPage(client, "me");
+		log.mockRestore();
+		expect(result.notifications.map((n) => [n.id, n.activity_like_others ?? null])).toEqual([
+			[page[0]?.id, 1],
+			[page[2]?.id, null],
+		]);
+	});
+
+	it("いいねが1000件を超える記録も、1000件ずつ読み進めて全員を数える", async () => {
+		const page = [activityLikeRow(0, "a")];
+		const likes = (start: number, count: number) =>
+			Array.from({ length: count }, (_, i) => ({
+				id: i === 0 && start === 0 ? page[0]?.id : `like-${start + i}`,
+				activity_id: "a",
+				actor_id: `u${start + i}`,
+			}));
+		const { client, queries } = sequentialSupabase([
+			{ data: page, error: null },
+			{ data: likes(0, 1000), error: null },
+			{ data: likes(1000, 1), error: null },
+		]);
+		const result = await getNotificationFeedPage(client, "me");
+		expect(result.notifications.map((n) => n.activity_like_others)).toEqual([1000]);
+		expect(queries[1]).toContainEqual({ method: "range", args: [0, 999] });
+		expect(queries[2]).toContainEqual({ method: "range", args: [1000, 1999] });
 	});
 });

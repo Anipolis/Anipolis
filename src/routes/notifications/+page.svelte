@@ -5,7 +5,6 @@ import InfoTip from "#lib/components/InfoTip.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import { groupActivityLikes } from "#lib/notification-groups.ts";
 import { notificationPostPreview } from "#lib/notification-post-preview.ts";
 import { requestNotificationCountsRefresh } from "#lib/stores/notifications.ts";
 import { timelineCursorHref } from "#lib/timeline-cursor.ts";
@@ -16,8 +15,8 @@ import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
 
-// アクティビティへのいいねは、同じ記録への分を1件にまとめて出す（まとめるのは読んだページの中だけ）
-const entries = $derived(groupActivityLikes(data.notifications as Notification[]));
+// アクティビティへのいいねは、サーバーで同じ記録への分を1件にまとめてある（ページをまたいで数える。#664）
+const entries = $derived(data.notifications as Notification[]);
 
 // 既読化はページが実際に描画された後にだけ行う。server load で既読化すると、
 // hover プリロードやブラウザの先読みで load が走っただけで未読が消える（#242）。
@@ -66,11 +65,17 @@ function notificationLabel(type: string): string {
 
 		{#if entries.length === 0}
 			<div class="notifications-empty">
-				<p>{data.isContinuation ? "これより前の通知はありません" : "通知はまだありません"}</p>
+				<p>
+					{#if data.nextCursor}
+						このページに出す通知はありません
+					{:else}
+						{data.isContinuation ? "これより前の通知はありません" : "通知はまだありません"}
+					{/if}
+				</p>
 			</div>
 		{:else}
 			<ul class="notification-list">
-				{#each entries as { notif, others } (notif.id)}
+				{#each entries as notif (notif.id)}
 					<li class="notification-item">
 						{#if notif.type === "exchange_matched"}
 							<div class="notification-room-icon" aria-hidden="true">
@@ -102,8 +107,8 @@ function notificationLabel(type: string): string {
 									<a href="/profile/{notif.actor_username}" class="notification-actor">
 										{notif.actor_display_name ?? notif.actor_username}
 									</a>
-									{#if others.length > 0}
-										ほか{others.length}人
+									{#if notif.activity_like_others}
+										ほか{notif.activity_like_others}人
 									{/if}
 									があなたのアクティビティにいいねしました
 								</p>
@@ -173,10 +178,11 @@ function notificationLabel(type: string): string {
 					</li>
 				{/each}
 			</ul>
-			{#if data.nextCursor}
-				<!-- 50件ずつ（#249）。ほかの一覧と同じ「さらに読み込む」で、より前の通知のページへ進む -->
-				<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
-			{/if}
+		{/if}
+		{#if data.nextCursor}
+			<!-- 50件ずつ（#249）。ほかの一覧と同じ「さらに読み込む」で、より前の通知のページへ進む。
+				 まとめたいいねを省いてページが空になっても、続きがあれば出す（#664） -->
+			<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
 		{/if}
 	</main>
 
