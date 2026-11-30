@@ -15,6 +15,8 @@ pnpm test         # Vitest unit tests with coverage
 
 For PR reviews, follow the `Code Review Rules` in `AGENTS.md`.
 
+When building or changing any screen, read `docs/ux-guidelines.md` first and follow it (colors, button kinds, wording, forms). It records UI decisions already made; change that document before changing a screen against it.
+
 ## Architecture
 
 ### Data Flow
