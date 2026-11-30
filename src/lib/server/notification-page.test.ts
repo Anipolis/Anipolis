@@ -145,7 +145,7 @@ function sequentialSupabase(results: Result[]) {
 		queries.push(calls);
 		const result = results.shift() ?? { data: [], error: null };
 		const chain = Promise.resolve(result) as Promise<Result> & Record<string, (...args: unknown[]) => unknown>;
-		for (const method of ["select", "eq", "order", "limit", "in", "or", "lte"]) {
+		for (const method of ["select", "eq", "order", "limit", "in", "or", "lte", "range"]) {
 			chain[method] = (...args: unknown[]) => {
 				calls.push({ method, args });
 				return chain;
@@ -228,5 +228,24 @@ describe("getNotificationFeedPage（#664）", () => {
 			[page[0]?.id, 1],
 			[page[2]?.id, null],
 		]);
+	});
+
+	it("いいねが1000件を超える記録も、1000件ずつ読み進めて全員を数える", async () => {
+		const page = [activityLikeRow(0, "a")];
+		const likes = (start: number, count: number) =>
+			Array.from({ length: count }, (_, i) => ({
+				id: i === 0 && start === 0 ? page[0]?.id : `like-${start + i}`,
+				activity_id: "a",
+				actor_id: `u${start + i}`,
+			}));
+		const { client, queries } = sequentialSupabase([
+			{ data: page, error: null },
+			{ data: likes(0, 1000), error: null },
+			{ data: likes(1000, 1), error: null },
+		]);
+		const result = await getNotificationFeedPage(client, "me");
+		expect(result.notifications.map((n) => n.activity_like_others)).toEqual([1000]);
+		expect(queries[1]).toContainEqual({ method: "range", args: [0, 999] });
+		expect(queries[2]).toContainEqual({ method: "range", args: [1000, 1999] });
 	});
 });
