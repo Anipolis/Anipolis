@@ -764,7 +764,7 @@ $effect(() => {
 				<div class="action-bar">
 					<!-- マイリストはいちばん大事なので、先頭のいちばん目立つ青いボタンにする。
 					     左（文字）で状態だけを選び（その場で保存）、右（アイコン）でスコア・進捗まで入れる大きいモーダルを開く -->
-					<div class="mylist-split">
+					<div class="mylist-split" class:registered={!!userEntry}>
 						<button
 							type="button"
 							class="mylist-split-main"
@@ -2874,8 +2874,28 @@ $effect(() => {
 	display: flex;
 	min-width: 0;
 	overflow: hidden;
+	/* 登録済みの青枠と大きさをそろえるため、未登録でも同じ色の枠を付けておく */
+	border: 1.5px solid var(--color-accent);
 	border-radius: 14px;
 	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+/* 登録済みは青枠・中は塗らない（押した後の状態に見せ、未登録の塗りと見分けやすくする） */
+.mylist-split.registered {
+	box-shadow: none;
+}
+.mylist-split.registered .mylist-split-main,
+.mylist-split.registered .mylist-split-detail {
+	background: transparent;
+	color: var(--color-accent);
+}
+.mylist-split.registered .mylist-split-main:hover,
+.mylist-split.registered .mylist-split-detail:hover,
+.mylist-split.registered .mylist-split-main[aria-expanded="true"],
+.mylist-split.registered .mylist-split-detail.active {
+	background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+.mylist-split.registered .mylist-split-detail {
+	border-left-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
 }
 .mylist-split-main,
 .mylist-split-detail {
