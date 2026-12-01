@@ -157,11 +157,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 			</div>
 		{/if}
 		<div class="mute-accordion-actions">
-			<button
-				type="submit"
-				class="btn {_mute === null || muteFormChanged ? "btn-primary" : "btn-secondary"} btn-sm"
-				disabled={_mute !== null && !muteFormChanged}
-			>
+			<button type="submit" class="btn btn-primary btn-sm" disabled={_mute !== null && !muteFormChanged}>
 				保存
 			</button>
 		</div>

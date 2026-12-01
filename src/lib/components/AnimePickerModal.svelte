@@ -287,12 +287,7 @@ async function save() {
 
 		<div class="picker-footer">
 			<button type="button" class="btn btn-ghost" disabled={saving} onclick={close}>キャンセル</button>
-			<button
-				type="button"
-				class="btn {changed ? "btn-primary" : "btn-secondary"}"
-				disabled={saving || !changed}
-				onclick={save}
-			>
+			<button type="button" class="btn btn-primary" disabled={saving || !changed} onclick={save}>
 				{saving ? "保存中..." : "保存する"}
 			</button>
 		</div>

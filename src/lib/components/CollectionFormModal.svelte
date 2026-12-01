@@ -263,11 +263,7 @@ const handleDelete: SubmitFunction = ({ cancel }) => {
 				{/if}
 				<span class="collection-form-spacer"></span>
 				<button type="button" class="btn btn-ghost" disabled={submitting} onclick={close}>キャンセル</button>
-				<button
-					type="submit"
-					class="btn {changed ? "btn-primary" : "btn-secondary"}"
-					disabled={submitting || !changed}
-				>
+				<button type="submit" class="btn btn-primary" disabled={submitting || !changed}>
 					{submitting ? "保存中..." : mode === "create" ? "作る" : "保存する"}
 				</button>
 			</div>

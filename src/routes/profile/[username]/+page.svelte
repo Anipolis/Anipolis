@@ -929,7 +929,7 @@ function listButtonFor(anime: Anime) {
 							</button>
 							<button
 								type="submit"
-								class="btn {profileChanged ? "btn-primary" : "btn-secondary"}"
+								class="btn btn-primary"
 								disabled={profileSubmitting || headerUploading || !profileChanged}
 							>
 								{profileSubmitting ? "保存中..." : "保存する"}

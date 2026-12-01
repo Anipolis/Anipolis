@@ -595,7 +595,7 @@ textarea {
 		box-shadow 0.2s ease;
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
 	background: var(--color-accent-hover);
 	text-decoration: none;
 	color: #fff;
@@ -608,7 +608,7 @@ textarea {
 	border: 1.5px solid var(--color-accent);
 }
 
-.btn-outline:hover {
+.btn-outline:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 	text-decoration: none;
 }
@@ -631,9 +631,19 @@ textarea {
 	color: var(--color-text-muted);
 }
 
-.btn-ghost:hover {
+.btn-ghost:hover:not(:disabled) {
 	background: var(--color-surface-hover);
 	color: var(--color-text);
+}
+
+/*
+ * 押せない間のボタン。色は変えずに薄くし、条件がそろえば押せるようになることを伝える（ux-guidelines）。
+ * 灰色の枠（.btn-secondary）に切り替えると、押せる補助のボタンと見分けがつかなくなる
+ */
+.btn:disabled {
+	opacity: 0.55;
+	box-shadow: none;
+	cursor: not-allowed;
 }
 
 /* --- Card --- */

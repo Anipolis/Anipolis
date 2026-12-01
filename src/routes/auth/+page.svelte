@@ -832,13 +832,6 @@ async function handlePasskeyLogin(): Promise<void> {
 	overflow-wrap: anywhere;
 }
 
-.auth-form .btn-primary:disabled {
-	background: var(--bg-hover);
-	color: var(--fg-muted);
-	box-shadow: none;
-	cursor: not-allowed;
-}
-
 /* 例外的な案内なので、一段薄い背景のカードにしてフォームと分ける */
 .auth-join {
 	margin-top: 24px;
