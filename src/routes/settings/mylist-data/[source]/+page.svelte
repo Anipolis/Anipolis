@@ -378,22 +378,13 @@ async function submit(event: SubmitEvent) {
 							</fieldset>
 						{/if}
 
-						<!-- 押せない間は灰色、押せるようになったら青（ガイドラインの「保存する」と同じ） -->
-						<button
-							type="submit"
-							class="btn {canConfirm || busy === "saving" ? "btn-primary" : "btn-secondary"}"
-							disabled={!canConfirm}
-						>
+						<button type="submit" class="btn btn-primary" disabled={!canConfirm}>
 							{busy === "saving" ? "読み込み中…" : confirmLabel}
 						</button>
 						<p class="field-hint transfer-note">読み込んだ記録はアクティビティに出ません</p>
 					</div>
 				{:else}
-					<button
-						type="submit"
-						class="btn {hasInput ? "btn-primary" : "btn-secondary"}"
-						disabled={!hasInput || busy !== null}
-					>
+					<button type="submit" class="btn btn-primary" disabled={!hasInput || busy !== null}>
 						{busy === "fetching"
 							? "AniList から取得中…"
 							: busy === "checking"
