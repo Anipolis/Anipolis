@@ -25,10 +25,10 @@ interface ImportResponse {
 
 type ImportSource = "mal" | "anilist" | "csv";
 
-const SOURCES: { id: ImportSource; label: string; icon: string }[] = [
-	{ id: "mal", label: "MyAnimeList から読み込む", icon: "i-lucide-file-code" },
-	{ id: "anilist", label: "AniList から読み込む", icon: "i-lucide-user-round" },
-	{ id: "csv", label: "Anipolis の CSV から読み込む", icon: "i-lucide-file-spreadsheet" },
+const SOURCES: { id: ImportSource; label: string }[] = [
+	{ id: "mal", label: "MyAnimeList から読み込む" },
+	{ id: "anilist", label: "AniList から読み込む" },
+	{ id: "csv", label: "Anipolis の CSV から読み込む" },
 ];
 
 // /api/mylist/import と同じ上限。画面には書かず、超えたファイルを選んだときだけ伝える
@@ -216,7 +216,6 @@ async function submit(event: SubmitEvent) {
 								data-source={option.id}
 								onclick={() => chooseSource(option.id)}
 							>
-								<span class="transfer-source-icon {option.icon}" aria-hidden="true"></span>
 								{option.label}
 							</button>
 						{/each}
@@ -401,19 +400,8 @@ async function submit(event: SubmitEvent) {
 }
 
 .transfer-source {
-	position: relative;
 	width: 100%;
 	justify-content: center;
-}
-
-/* アイコンはボタンの左端に固定して縦一列にそろえ、文字だけを中央に置く */
-.transfer-source-icon {
-	position: absolute;
-	top: 50%;
-	left: 16px;
-	width: 18px;
-	height: 18px;
-	transform: translateY(-50%);
 }
 
 .transfer-back {
