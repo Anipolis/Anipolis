@@ -12,7 +12,13 @@ import { normalizePostContent } from "#lib/post-content.ts";
 import { isPostImageUsable } from "#lib/post-image-lifetime.ts";
 import { ownedPostImagePath } from "#lib/post-image-url.ts";
 import { fetchOAuthAvatar } from "#lib/server/oauth-avatar.ts";
-import { getEvent, isAdminUser, USERNAME_HELD_ERROR_MESSAGE, USERNAME_HELD_USER_MESSAGE } from "#lib/server/queries.ts";
+import {
+	getEvent,
+	isAdminUser,
+	matchMylistEntries,
+	USERNAME_HELD_ERROR_MESSAGE,
+	USERNAME_HELD_USER_MESSAGE,
+} from "#lib/server/queries.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
 import { MULTIPART_OVERHEAD_BYTES, readFormDataWithLimit, validateImageBuffer } from "#lib/server/upload.ts";
 import type { Database, Json } from "#lib/supabase/database.types.ts";
@@ -1940,45 +1946,10 @@ export async function importMylistEntries(
 		return { ok: false, status: moderationFailure.status, message: moderationFailure.data.message };
 	}
 
-	const malIds = [...new Set(entries.map((entry) => entry.malId))];
-	const animeByMalId = new Map<number, { id: number; episode_count: number | null }>();
-	for (let start = 0; start < malIds.length; start += 300) {
-		const { data, error: lookupError } = await supabase
-			.from("anime")
-			.select("id, mal_id, episode_count")
-			.in("mal_id", malIds.slice(start, start + 300))
-			.order("id", { ascending: true });
-		if (lookupError) return { ok: false, status: 500, message: "作品の突き合わせに失敗しました" };
-		for (const row of data ?? []) {
-			// 同じ MAL の ID の作品が複数あれば、先に登録された方を使う
-			if (row.mal_id !== null && !animeByMalId.has(row.mal_id)) {
-				const episodes = row.episode_count === null ? null : Number(row.episode_count);
-				animeByMalId.set(row.mal_id, {
-					id: row.id,
-					episode_count: episodes !== null && Number.isFinite(episodes) ? episodes : null,
-				});
-			}
-		}
-	}
-
-	const unmatched: MylistImportResult["unmatched"] = [];
-	const rows: Json[] = [];
-	for (const entry of entries) {
-		const anime = animeByMalId.get(entry.malId);
-		if (!anime) {
-			unmatched.push({ malId: entry.malId, title: entry.title });
-			continue;
-		}
-		const maxEpisodes = anime.episode_count && anime.episode_count > 0 ? anime.episode_count : null;
-		rows.push({
-			anime_id: anime.id,
-			status: entry.status,
-			score: entry.score,
-			progress: maxEpisodes ? Math.min(entry.progress, maxEpisodes) : entry.progress,
-			started_on: entry.startedOn,
-			finished_on: entry.finishedOn,
-		});
-	}
+	const matched = await matchMylistEntries(supabase, entries);
+	if (!matched) return { ok: false, status: 500, message: "作品の突き合わせに失敗しました" };
+	const { unmatched } = matched;
+	const rows = matched.rows as unknown as Json[];
 
 	const result: MylistImportResult = { inserted: 0, updated: 0, skipped: 0, unmatched };
 	// 202 の RPC。生成された型（database.types.ts）に入るまでは、引数と戻り値をここで決める

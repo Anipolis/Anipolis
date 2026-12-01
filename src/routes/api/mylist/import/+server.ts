@@ -8,12 +8,14 @@ import {
 	parseTransferJson,
 } from "#lib/mylist-transfer.ts";
 import { importMylistEntries } from "#lib/server/actions.ts";
+import { previewMylistImport } from "#lib/server/queries.ts";
 import { MULTIPART_OVERHEAD_BYTES, readFormDataWithLimit } from "#lib/server/upload.ts";
 import type { RequestHandler } from "./$types";
 
 // マイリストの読み込み（#358）。MyAnimeList のエクスポート（.xml / .xml.gz）か Anipolis の CSV を受け取る。
 // 送るファイルは gzip のままでもよい（MAL のエクスポートは .xml.gz で落ちてくる）。
 // ファイルの代わりに entries（作品の行の JSON 配列）でも受け取る。画面で AniList から取ってきた分に使う。
+// preview=true のときは書き込まず、新しく入る作品・登録済みの作品・Anipolis に無い作品を数えて返す。
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 async function readText(file: File): Promise<string | "too_large" | "invalid"> {
@@ -59,6 +61,7 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 	if (form === "too_large") return json({ message: "ファイルが大きすぎます（5MB まで）" }, { status: 413 });
 	if (form === "invalid") return json({ message: "ファイルを読み込めませんでした" }, { status: 400 });
 	const overwrite = form.get("overwrite") === "true";
+	const preview = form.get("preview") === "true";
 	const rows = form.get("entries");
 
 	let parsed: ParseResult;
@@ -100,6 +103,17 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 			{ message: `一度に読み込めるのは ${MAX_IMPORT_ENTRIES.toLocaleString()} 件までです` },
 			{ status: 413 },
 		);
+	}
+
+	if (preview) {
+		const counts = await previewMylistImport(supabase, user.id, entries);
+		if (!counts) return json({ message: "作品の突き合わせに失敗しました" }, { status: 500 });
+		return json({
+			...counts,
+			total: entries.length,
+			invalid: parsed.invalid.slice(0, 100),
+			invalidCount: parsed.invalid.length,
+		});
 	}
 
 	const outcome = await importMylistEntries(supabase, user.id, entries, overwrite);

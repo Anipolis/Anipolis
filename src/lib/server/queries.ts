@@ -7,6 +7,7 @@ import { type CollectionKind, type CollectionMembership, isCollectionKind } from
 import { hasContentWarning } from "#lib/content-warning.ts";
 import type { EpisodeRoomBounds } from "#lib/episode-room.ts";
 import { toValidExchangeSubjectiveTags } from "#lib/exchange-tags.ts";
+import type { TransferEntry } from "#lib/mylist-transfer.ts";
 import {
 	type ActivityLikeGroup,
 	type ActivityLikeRow,
@@ -5411,4 +5412,102 @@ export async function getFollowSuggestions(supabase: SupabaseClient<Database>, l
 		sharedCount: row.shared_count,
 		sharedTitles: row.shared_titles ?? [],
 	}));
+}
+
+// ---- マイリストの読み込み（#358）----
+
+/** 読み込む行を作品に突き合わせたもの（import_mylist_entries に渡す形） */
+export interface MatchedMylistRow {
+	anime_id: number;
+	status: TransferEntry["status"];
+	score: number | null;
+	progress: number;
+	started_on: string | null;
+	finished_on: string | null;
+}
+
+/**
+ * 読み込んだ行を MAL の ID で作品に突き合わせる。話数の進捗は作品の話数を超えないように丸める。
+ * 突き合わせに失敗したら null
+ */
+export async function matchMylistEntries(
+	supabase: SupabaseClient<Database>,
+	entries: TransferEntry[],
+): Promise<{ rows: MatchedMylistRow[]; unmatched: { malId: number; title: string }[] } | null> {
+	const malIds = [...new Set(entries.map((entry) => entry.malId))];
+	const animeByMalId = new Map<number, { id: number; episode_count: number | null }>();
+	for (let start = 0; start < malIds.length; start += 300) {
+		const { data, error } = await supabase
+			.from("anime")
+			.select("id, mal_id, episode_count")
+			.in("mal_id", malIds.slice(start, start + 300))
+			.order("id", { ascending: true });
+		if (error) {
+			logQueryFailure("matchMylistEntries", error);
+			return null;
+		}
+		for (const row of data ?? []) {
+			// 同じ MAL の ID の作品が複数あれば、先に登録された方を使う
+			if (row.mal_id !== null && !animeByMalId.has(row.mal_id)) {
+				const episodes = row.episode_count === null ? null : Number(row.episode_count);
+				animeByMalId.set(row.mal_id, {
+					id: row.id,
+					episode_count: episodes !== null && Number.isFinite(episodes) ? episodes : null,
+				});
+			}
+		}
+	}
+
+	const unmatched: { malId: number; title: string }[] = [];
+	const rows: MatchedMylistRow[] = [];
+	for (const entry of entries) {
+		const anime = animeByMalId.get(entry.malId);
+		if (!anime) {
+			unmatched.push({ malId: entry.malId, title: entry.title });
+			continue;
+		}
+		const maxEpisodes = anime.episode_count && anime.episode_count > 0 ? anime.episode_count : null;
+		rows.push({
+			anime_id: anime.id,
+			status: entry.status,
+			score: entry.score,
+			progress: maxEpisodes ? Math.min(entry.progress, maxEpisodes) : entry.progress,
+			started_on: entry.startedOn,
+			finished_on: entry.finishedOn,
+		});
+	}
+	return { rows, unmatched };
+}
+
+export interface MylistImportPreview {
+	/** 新しくマイリストに入る作品の数 */
+	newCount: number;
+	/** すでにマイリストにある作品の数（残すか上書きするかを選んでもらう） */
+	existingCount: number;
+	unmatched: { malId: number; title: string }[];
+}
+
+/** 読み込む前に、新しく入る作品・登録済みの作品・Anipolis に無い作品を数える（書き込まない） */
+export async function previewMylistImport(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	entries: TransferEntry[],
+): Promise<MylistImportPreview | null> {
+	const matched = await matchMylistEntries(supabase, entries);
+	if (!matched) return null;
+	const animeIds = [...new Set(matched.rows.map((row) => row.anime_id))];
+	let existingCount = 0;
+	for (let start = 0; start < animeIds.length; start += 300) {
+		const { data, error } = await supabase
+			.from("user_anime_list")
+			.select("anime_id")
+			.eq("user_id", userId)
+			.in("anime_id", animeIds.slice(start, start + 300));
+		if (error) {
+			logQueryFailure("previewMylistImport", error);
+			return null;
+		}
+		existingCount += data?.length ?? 0;
+	}
+	return { newCount: animeIds.length - existingCount, existingCount, unmatched: matched.unmatched };
 }
