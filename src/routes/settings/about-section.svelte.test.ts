@@ -11,6 +11,7 @@ vi.mock("$app/state", () => ({
 	},
 }));
 
+import { settingsBackHref } from "#lib/settings-back.ts";
 import SettingsPage from "./+page.svelte";
 
 let cleanup: (() => Promise<void>) | null = null;
@@ -114,5 +115,18 @@ describe("設定の一覧", () => {
 		);
 		const rooms = renderSettings("rooms");
 		expect(rooms.querySelector(".settings-section-block.active")?.getAttribute("data-section")).toBe("notify");
+	});
+
+	it("設定の各ページの戻るリンクは、そのページを置いたカテゴリーへ戻る", () => {
+		const everything = { passkeyEnabled: true, profile: { is_admin: true }, pendingFollowRequestCount: 1 };
+		for (const section of ["account", "login", "visibility", "mute", "notify"]) {
+			const target = renderSettings(section, everything);
+			const hrefs = linksIn(target, section)
+				.map(([, href]) => href ?? "")
+				.filter((href) => href.startsWith("/settings/"));
+			expect(hrefs.length).toBeGreaterThan(0);
+			for (const href of hrefs)
+				expect([href, settingsBackHref(href)]).toEqual([href, `/settings?section=${section}`]);
+		}
 	});
 });
