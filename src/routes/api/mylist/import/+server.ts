@@ -5,6 +5,7 @@ import {
 	MAX_IMPORT_ENTRIES,
 	type ParseResult,
 	parseMylistFile,
+	parseTransferJson,
 } from "#lib/mylist-transfer.ts";
 import { importMylistEntries } from "#lib/server/actions.ts";
 import { MULTIPART_OVERHEAD_BYTES, readFormDataWithLimit } from "#lib/server/upload.ts";
@@ -12,6 +13,7 @@ import type { RequestHandler } from "./$types";
 
 // マイリストの読み込み（#358）。MyAnimeList のエクスポート（.xml / .xml.gz）か Anipolis の CSV を受け取る。
 // 送るファイルは gzip のままでもよい（MAL のエクスポートは .xml.gz で落ちてくる）。
+// ファイルの代わりに entries（作品の行の JSON 配列）でも受け取る。画面で AniList から取ってきた分に使う。
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 async function readText(file: File): Promise<string | "too_large" | "invalid"> {
@@ -56,24 +58,30 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 	const form = await readFormDataWithLimit(request, MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES);
 	if (form === "too_large") return json({ message: "ファイルが大きすぎます（5MB まで）" }, { status: 413 });
 	if (form === "invalid") return json({ message: "ファイルを読み込めませんでした" }, { status: 400 });
-	const file = form.get("file");
-	if (!(file instanceof File) || file.size === 0) {
-		return json({ message: "ファイルを選んでください" }, { status: 400 });
-	}
 	const overwrite = form.get("overwrite") === "true";
-
-	const text = await readText(file);
-	if (text === "too_large") return json({ message: "ファイルが大きすぎます（解凍後 10MB まで）" }, { status: 413 });
-	if (text === "invalid") {
-		return json(
-			{ message: "ファイルを読み込めませんでした（UTF-8 の XML か CSV にしてください）" },
-			{ status: 400 },
-		);
-	}
+	const rows = form.get("entries");
 
 	let parsed: ParseResult;
 	try {
-		parsed = parseMylistFile(text);
+		if (typeof rows === "string") {
+			parsed = parseTransferJson(rows);
+		} else {
+			const file = form.get("file");
+			if (!(file instanceof File) || file.size === 0) {
+				return json({ message: "ファイルを選んでください" }, { status: 400 });
+			}
+			const text = await readText(file);
+			if (text === "too_large") {
+				return json({ message: "ファイルが大きすぎます（解凍後 10MB まで）" }, { status: 413 });
+			}
+			if (text === "invalid") {
+				return json(
+					{ message: "ファイルを読み込めませんでした（UTF-8 の XML か CSV にしてください）" },
+					{ status: 400 },
+				);
+			}
+			parsed = parseMylistFile(text);
+		}
 	} catch (cause) {
 		return json(
 			{ message: cause instanceof Error ? cause.message : "ファイルの形式が分かりません" },

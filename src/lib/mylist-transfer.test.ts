@@ -6,6 +6,7 @@ import {
 	parseMylistCsv,
 	parseMylistFile,
 	parseTransferDate,
+	parseTransferJson,
 	toMalXml,
 	toMylistCsv,
 } from "./mylist-transfer";
@@ -199,5 +200,55 @@ describe("export", () => {
 	it("keeps the last row when the same anime appears twice", () => {
 		const { entries: parsed } = parseMylistCsv("mal_id,status\n1,watching\n1,completed\n");
 		expect(dedupeEntries(parsed)).toEqual([expect.objectContaining({ malId: 1, status: "completed" })]);
+	});
+});
+
+describe("parseTransferJson", () => {
+	it("ファイルと同じ検証を通し、MAL の ID が無い行は読めなかった行にする", () => {
+		const result = parseTransferJson(
+			JSON.stringify([
+				{
+					malId: 1,
+					title: "Cowboy Bebop",
+					status: "completed",
+					score: 9,
+					progress: 26,
+					startedOn: "2020-01-05",
+					finishedOn: "2020-02-10",
+				},
+				{
+					malId: null,
+					title: "MAL に無い作品",
+					status: "watching",
+					score: null,
+					progress: 3,
+					startedOn: null,
+					finishedOn: null,
+				},
+				{ malId: 5, title: "", status: "unknown" },
+				"not an object",
+			]),
+		);
+		expect(result.entries).toEqual([
+			{
+				malId: 1,
+				title: "Cowboy Bebop",
+				status: "completed",
+				score: 9,
+				progress: 26,
+				startedOn: "2020-01-05",
+				finishedOn: "2020-02-10",
+			},
+		]);
+		expect(result.invalid).toEqual([
+			{ line: "MAL に無い作品", reason: "MAL の ID がありません" },
+			{ line: "5", reason: "ステータス「unknown」が分かりません" },
+			{ line: "?", reason: "MAL の ID がありません" },
+		]);
+	});
+
+	it("配列でなければ読めない", () => {
+		expect(() => parseTransferJson("{}")).toThrow("読み込む作品の形式が正しくありません");
+		expect(() => parseTransferJson("not json")).toThrow("読み込む作品の形式が正しくありません");
 	});
 });
