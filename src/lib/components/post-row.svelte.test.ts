@@ -65,6 +65,28 @@ describe("shared reaction rows", () => {
 		}
 		expect(target.querySelector(".post-display-name")?.textContent).toContain("@");
 	});
+	it("lays detail images out in rows of two sized by each image's own ratio", async () => {
+		const urls = ["https://example.com/a.png", "https://example.com/b.png", "https://example.com/c.png"];
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostDetail, {
+			target,
+			props: { post: { ...fixturePost(0), image_urls: urls } },
+		});
+		cleanup.push(() => unmount(component));
+		await tick();
+		expect(target.querySelector(".post-images")).toBeNull();
+		const rows = [...target.querySelectorAll<HTMLElement>(".post-image-row")];
+		expect(rows.map((row) => row.querySelectorAll("img").length)).toEqual([2, 1]);
+		const img = rows[0]?.querySelector("img");
+		if (!img) throw new Error("Missing image");
+		Object.defineProperty(img, "naturalWidth", { value: 600 });
+		Object.defineProperty(img, "naturalHeight", { value: 1200 });
+		img.dispatchEvent(new Event("load"));
+		await tick();
+		expect(img.parentElement?.style.aspectRatio).toBe("0.5 / 1");
+		// 行の中で合計 1 になるよう割るので、隣（測る前は 4:3）と縦横比の割合で幅を分ける
+		expect(Number(img.parentElement?.style.flexGrow)).toBeCloseTo(0.5 / (0.5 + 4 / 3));
+	});
 	it("keeps images and per-post likes in the room while suppressing repeated anime context", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(LiveRoomPostCard, {
@@ -171,8 +193,9 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 			expect(hidden?.getAttribute("aria-hidden")).toBe("true");
 			expect(hidden?.hasAttribute("inert")).toBe(true);
 			// 画像は折り畳みの中にある（外に出ていない）
-			expect(target.querySelector(".post-cw-content .post-image")).not.toBeNull();
-			expect(target.querySelectorAll(".post-image")).toHaveLength(1);
+			// 詳細は元の比率で並べる別の部品（.post-image-natural）
+			expect(target.querySelector(".post-cw-content img[alt='投稿画像 1']")).not.toBeNull();
+			expect(target.querySelectorAll("img[alt='投稿画像 1']")).toHaveLength(1);
 
 			target.querySelector<HTMLButtonElement>(".post-cw-banner")?.click();
 			await tick();

@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Attachment } from "svelte/attachments";
 import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import CollectionShareCard from "#lib/components/CollectionShareCard.svelte";
@@ -12,11 +13,43 @@ interface Props {
 	controller: PostController;
 	/** 引用した作品をカードで出す（ルームの中やルームの投稿では出さない） */
 	animeCard?: boolean;
+	/** 投稿詳細: 画像を切らず元の比率のまま、2列で行ごとに高さをそろえて並べる */
+	naturalImages?: boolean;
 }
 
-let { controller, animeCard = false }: Props = $props();
+let { controller, animeCard = false, naturalImages = false }: Props = $props();
 
 const post = $derived(controller.post);
+
+// 縦横比はデータに無いので、読み込んでから測る。測るまでは仮の比率で場所を取る
+const PLACEHOLDER_RATIO = 4 / 3;
+let imageRatios = $state<Record<string, number>>({});
+
+const imageRows = $derived.by(() => {
+	const urls = post.image_urls ?? [];
+	const rows: { url: string; index: number }[][] = [];
+	for (let i = 0; i < urls.length; i += 2) {
+		rows.push(urls.slice(i, i + 2).map((url, j) => ({ url, index: i + j })));
+	}
+	return rows;
+});
+
+function ratioOf(url: string) {
+	return imageRatios[url] ?? PLACEHOLDER_RATIO;
+}
+
+function measureRatio(url: string): Attachment<HTMLImageElement> {
+	return (img) => {
+		const read = () => {
+			if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+				imageRatios[url] = img.naturalWidth / img.naturalHeight;
+			}
+		};
+		if (img.complete) read();
+		img.addEventListener("load", read);
+		return () => img.removeEventListener("load", read);
+	};
+}
 
 function openExchangeModal(event: Event) {
 	event.preventDefault();
@@ -142,7 +175,33 @@ function openLightbox(event: MouseEvent, url: string) {
 	</p>
 {/if}
 
-{#if post.image_urls && post.image_urls.length > 0}
+{#if naturalImages && imageRows.length > 0}
+	<div class="post-images-natural">
+		{#each imageRows as row, r (r)}
+			{@const rowRatio = row.reduce((sum, image) => sum + ratioOf(image.url), 0)}
+			<div class="post-image-row" style:--row-ratio={rowRatio} style:--row-gaps={row.length - 1}>
+				{#each row as image (image.index)}
+					<button
+						type="button"
+						class="post-image-natural-link"
+						style:flex-grow={ratioOf(image.url) / rowRatio}
+						style:aspect-ratio={ratioOf(image.url)}
+						aria-label="画像 {image.index + 1} を拡大"
+						onclick={(e) => openLightbox(e, image.url)}
+					>
+						<img
+							src={image.url}
+							alt="投稿画像 {image.index + 1}"
+							class="post-image-natural"
+							loading="lazy"
+							{@attach measureRatio(image.url)}
+						>
+					</button>
+				{/each}
+			</div>
+		{/each}
+	</div>
+{:else if post.image_urls && post.image_urls.length > 0}
 	<div class="post-images" class:post-images-single={post.image_urls.length === 1}>
 		{#each post.image_urls as url, i}
 			<button
@@ -158,6 +217,42 @@ function openLightbox(event: MouseEvent, url: string) {
 {/if}
 
 <style>
+.post-images-natural {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 10px;
+}
+/* 横に並ぶ画像は幅を縦横比で分けるので、同じ高さになり、切れず余白も出ない。
+   行の高さは画面の 7 割までで、止めた分は行の幅が縮む */
+.post-image-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	max-width: calc(70vh * var(--row-ratio) + 4px * var(--row-gaps));
+}
+.post-image-natural-link {
+	display: block;
+	flex-shrink: 1;
+	flex-basis: 0;
+	min-width: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+	background: var(--color-border);
+	cursor: zoom-in;
+}
+.post-image-natural {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	transition: opacity 0.15s;
+}
+.post-image-natural:hover {
+	opacity: 0.9;
+}
 .collection-share-gone {
 	display: flex;
 	align-items: center;
