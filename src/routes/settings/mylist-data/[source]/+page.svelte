@@ -105,9 +105,14 @@ function resetForm() {
 	clearPreview();
 }
 
-// 別の読み込む元のページへ移ったら（同じ部品が使い回される）、入力と結果を空にする
+// 別の読み込む元のページへ移ったら（同じ部品が使い回される）、入力と結果を空にする。
+// 読み込み後の invalidateAll でも data は新しくなるので、元が実際に変わったときだけにする
+// （data だけを見ると、読み込んだ結果をすぐ消してしまう）
+let shownSourceId = untrack(() => data.source.id);
 $effect.pre(() => {
-	void data.source.id;
+	const id = data.source.id;
+	if (id === shownSourceId) return;
+	shownSourceId = id;
 	untrack(resetForm);
 });
 
