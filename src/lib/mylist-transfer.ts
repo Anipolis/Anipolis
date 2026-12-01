@@ -256,6 +256,39 @@ export function parseMylistCsv(text: string): ParseResult {
 	return result;
 }
 
+/**
+ * 画面で外部サービス（AniList）から取ってきた作品の JSON 配列を読む。
+ * 中身は利用者のブラウザから届くので、ファイルと同じ検証（toEntry）を通す
+ */
+export function parseTransferJson(text: string): ParseResult {
+	let rows: unknown;
+	try {
+		rows = JSON.parse(text);
+	} catch {
+		throw new Error("読み込む作品の形式が正しくありません");
+	}
+	if (!Array.isArray(rows)) throw new Error("読み込む作品の形式が正しくありません");
+	const result: ParseResult = { entries: [], invalid: [] };
+	for (const row of rows) {
+		const raw = (row && typeof row === "object" ? row : {}) as Record<string, unknown>;
+		const title = typeof raw["title"] === "string" ? raw["title"] : "";
+		pushParsed(
+			result,
+			toEntry({
+				malId: raw["malId"],
+				title,
+				status: raw["status"],
+				score: raw["score"],
+				progress: raw["progress"],
+				startedOn: raw["startedOn"],
+				finishedOn: raw["finishedOn"],
+			}),
+			title.trim() || String(raw["malId"] ?? "?"),
+		);
+	}
+	return result;
+}
+
 /** 中身を見て形式を決める（拡張子に頼らない） */
 export function parseMylistFile(text: string): ParseResult {
 	const head = (text.startsWith(BOM) ? text.slice(1) : text).trimStart();

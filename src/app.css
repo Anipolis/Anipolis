@@ -1928,6 +1928,10 @@ textarea {
 	border-color: var(--color-danger);
 }
 
+.field-input.field-error:focus-visible {
+	outline-color: var(--color-danger);
+}
+
 .prefix {
 	padding: 0 10px;
 	color: var(--color-text-muted);

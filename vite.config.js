@@ -34,8 +34,9 @@ const svelteConfig = {
 			],
 			// Zen Maru Gothic は @fontsource でセルフホスト
 			"font-src": ["self", "data:"],
-			// Supabase REST / Auth / Storage と Realtime WebSocket
-			"connect-src": ["self", "https://*.supabase.co", "wss://*.supabase.co"],
+			// Supabase REST / Auth / Storage と Realtime WebSocket。
+			// AniList はマイリストの読み込みで、利用者のブラウザから公開リストを取る
+			"connect-src": ["self", "https://*.supabase.co", "wss://*.supabase.co", "https://graphql.anilist.co"],
 			"object-src": ["none"],
 			"base-uri": ["self"],
 			// OAuth ログインはフォーム送信が Supabase 認可エンドポイント → 各プロバイダー
