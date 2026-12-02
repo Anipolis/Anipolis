@@ -346,13 +346,17 @@ $effect(() => {
 					{/if}
 				</div>
 				<footer class="modal-footer">
-					<button type="button" class="cancel-button" disabled={submitting} onclick={onclose}>
+					<button
+						type="button"
+						class="btn btn-secondary cancel-button"
+						disabled={submitting}
+						onclick={onclose}
+					>
 						キャンセル
 					</button>
 					<button
 						type="submit"
-						class="save-button"
-						class:save-button--idle={!entryChanged}
+						class="btn btn-primary save-button"
 						disabled={submitting || selectedStatus === null || !entryChanged}
 					>
 						{submitting ? "保存中…" : "✓ 保存する"}
@@ -481,7 +485,7 @@ form {
 	width: 38px;
 	height: 38px;
 	border: 1px solid var(--color-border);
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	color: var(--color-text-muted);
 	cursor: pointer;
@@ -501,6 +505,7 @@ form {
 .stepper button:active {
 	transform: scale(0.96);
 }
+/* スコア・ステータスはフォームの中の選択肢なので、タグ（ピル）ではなく入力欄と同じ角丸にする（ux-guidelines「ボタンとタグの形」） */
 /* 視聴ステータスも状態ごとの色にせず、スコアと同じ色で示す */
 .score-grid button.active,
 .status-grid button.active {
@@ -519,7 +524,7 @@ form {
 	width: 44px;
 	height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius);
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	color: var(--color-text);
 	cursor: pointer;
@@ -540,7 +545,7 @@ form {
 	width: 66px;
 	height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius);
+	border-radius: var(--radius-sm);
 	outline: none;
 	background: var(--color-bg);
 	color: var(--color-text);
@@ -578,7 +583,7 @@ form {
 	grid-column: span 2;
 	min-height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: 16px;
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	color: var(--color-text-muted);
 	cursor: pointer;
@@ -611,21 +616,11 @@ form {
 	border-top: 1px solid var(--color-border);
 	background: var(--color-bg);
 }
-.modal-footer button {
+/* 形と色は共通のボタン（.btn）。押せない間は共通の .btn:disabled で青のまま薄くなる（ux-guidelines「色と強調」） */
+.modal-footer .btn {
+	justify-content: center;
 	min-height: 44px;
-	border-radius: 16px;
 	padding: 0 18px;
-	cursor: pointer;
-	font-weight: 750;
-}
-.cancel-button {
-	border: 1px solid var(--color-border-hover);
-	background: transparent;
-	color: var(--color-text-muted);
-}
-.cancel-button:hover:not(:disabled) {
-	background: var(--color-hover);
-	color: var(--color-text);
 }
 .remove-button {
 	position: absolute;
@@ -637,7 +632,8 @@ form {
 	place-items: center;
 	padding: 0;
 	border: 0;
-	border-radius: 10px;
+	border-radius: 50%;
+	corner-shape: round;
 	background: transparent;
 	color: var(--color-text-muted);
 	cursor: pointer;
@@ -648,31 +644,6 @@ form {
 	color: var(--color-danger);
 }
 .remove-button:disabled {
-	cursor: wait;
-	opacity: 0.6;
-}
-.save-button {
-	border: 1px solid var(--color-accent);
-	background: var(--color-accent);
-	color: var(--color-bg);
-	box-shadow: 0 8px 24px color-mix(in srgb, var(--color-accent) 30%, transparent);
-}
-.save-button:hover:not(:disabled) {
-	border-color: var(--color-accent-hover);
-	background: var(--color-accent-hover);
-}
-/* 変更が無い間は灰色にする（ux-guidelines「色と強調」） */
-.save-button--idle {
-	border-color: var(--color-border-hover);
-	background: transparent;
-	box-shadow: none;
-	color: var(--color-text-muted);
-}
-.modal-footer .save-button--idle:disabled {
-	cursor: not-allowed;
-	opacity: 1;
-}
-.modal-footer button:disabled {
 	cursor: wait;
 	opacity: 0.6;
 }

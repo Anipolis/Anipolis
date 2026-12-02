@@ -170,8 +170,7 @@ const handleCancelSubmit: SubmitFunction = () => {
 							{/if}
 							<button
 								type="submit"
-								class="save-button"
-								class:save-button--idle={!editChanged}
+								class="btn btn-primary save-button"
 								disabled={editSubmitting || !editChanged}
 							>
 								{editSubmitting ? "保存中…" : "変更を保存"}
@@ -199,20 +198,20 @@ const handleCancelSubmit: SubmitFunction = () => {
 										<span>本当にこのイベントを中止しますか？</span>
 										<button
 											type="button"
-											class="cancel-button"
+											class="btn btn-secondary cancel-button"
 											disabled={cancelSubmitting}
 											onclick={() => (confirmingCancel = false)}
 										>
 											やめる
 										</button>
-										<button type="submit" class="danger-button" disabled={cancelSubmitting}>
+										<button type="submit" class="btn danger-button" disabled={cancelSubmitting}>
 											{cancelSubmitting ? "処理中…" : "中止する"}
 										</button>
 									</div>
 								{:else}
 									<button
 										type="button"
-										class="danger-button"
+										class="btn danger-button"
 										onclick={() => (confirmingCancel = true)}
 									>
 										イベントを中止
@@ -322,34 +321,11 @@ const handleCancelSubmit: SubmitFunction = () => {
 	color: var(--color-error-text);
 	font-size: 0.82rem;
 }
+/* 形と色は共通のボタン（.btn）。押せない間は共通の .btn:disabled で青のまま薄くなる（ux-guidelines「色と強調」） */
 .save-button {
 	align-self: flex-start;
 	min-height: 40px;
-	border: 1px solid var(--color-accent);
-	border-radius: 16px;
 	padding: 0 18px;
-	background: var(--color-accent);
-	color: var(--color-bg);
-	cursor: pointer;
-	font-weight: 750;
-}
-.save-button:hover:not(:disabled) {
-	border-color: var(--color-accent-hover);
-	background: var(--color-accent-hover);
-}
-.save-button:disabled {
-	cursor: wait;
-	opacity: 0.6;
-}
-/* 変更が無い間は灰色にする */
-.save-button--idle {
-	border-color: var(--color-border-hover);
-	background: transparent;
-	color: var(--color-text-muted);
-}
-.save-button--idle:disabled {
-	cursor: not-allowed;
-	opacity: 1;
 }
 .cancelled-notice {
 	margin: 0;
@@ -368,35 +344,18 @@ const handleCancelSubmit: SubmitFunction = () => {
 }
 .cancel-button {
 	min-height: 36px;
-	border: 1px solid var(--color-border-hover);
-	border-radius: 14px;
 	padding: 0 14px;
-	background: transparent;
-	color: var(--color-text-muted);
-	cursor: pointer;
-	font-weight: 650;
 }
-.cancel-button:hover:not(:disabled) {
-	background: var(--color-hover);
-	color: var(--color-text);
-}
+/* 赤い枠のボタン。形と押せない間の見た目は共通の .btn */
 .danger-button {
 	min-height: 40px;
 	border: 1px solid var(--color-danger);
-	border-radius: 16px;
 	padding: 0 18px;
 	background: transparent;
 	color: var(--color-danger);
-	cursor: pointer;
-	font-weight: 750;
 }
 .danger-button:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--color-danger) 12%, transparent);
-}
-.danger-button:disabled,
-.cancel-button:disabled {
-	cursor: wait;
-	opacity: 0.6;
 }
 
 @media (max-width: 520px) {

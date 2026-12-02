@@ -1326,8 +1326,7 @@ textarea {
 	height: 44px;
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
-	border-radius: 9999px;
-	corner-shape: round;
+	border-radius: var(--radius-sm);
 	padding: 0 16px 0 42px;
 	color: var(--color-text);
 	font-size: 15px;
@@ -1351,8 +1350,7 @@ textarea {
 .global-search-button {
 	height: 44px;
 	padding: 0 18px;
-	border-radius: 9999px;
-	corner-shape: round;
+	border-radius: var(--radius-sm);
 	background: var(--color-accent);
 	color: #fff;
 	font-size: 14px;
