@@ -2845,7 +2845,7 @@ $effect(() => {
 	padding: 8px;
 	background: var(--card-bg);
 	border: 1px solid var(--border);
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	cursor: pointer;
 	color: var(--text-muted);
 	text-decoration: none;
@@ -3028,20 +3028,6 @@ $effect(() => {
 .btn-primary:active {
 	transform: translateY(0);
 }
-.btn-danger {
-	padding: 8px 18px;
-	border-radius: var(--radius-xs);
-	background: transparent;
-	color: var(--danger, #ef4444);
-	border: 1px solid var(--danger, #ef4444);
-	font-weight: 600;
-	cursor: pointer;
-	font-size: 0.9rem;
-}
-.btn-danger:hover {
-	background: #ef444422;
-}
-
 .form-error {
 	color: var(--danger, #ef4444);
 	font-size: 0.85rem;
