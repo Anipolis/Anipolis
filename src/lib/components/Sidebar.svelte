@@ -383,7 +383,7 @@ function isActive(path: string): boolean {
 						<path d="m8 21-4-4 4-4" />
 						<path d="M4 17h16" />
 					</svg>
-					トレード
+					アニメトレード
 				</a>
 
 				<a
@@ -732,8 +732,8 @@ function isActive(path: string): boolean {
 					href="/exchange"
 					class="sidebar-btn"
 					class:active={isActive("/exchange")}
-					aria-label="トレード"
-					title="トレード"
+					aria-label="アニメトレード"
+					title="アニメトレード"
 				>
 					<svg
 						width="22"
@@ -752,7 +752,7 @@ function isActive(path: string): boolean {
 						<path d="m8 21-4-4 4-4" />
 						<path d="M4 17h16" />
 					</svg>
-					<span class="sidebar-btn-label">トレード</span>
+					<span class="sidebar-btn-label">アニメトレード</span>
 				</a>
 
 				<a

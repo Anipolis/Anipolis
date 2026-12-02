@@ -297,7 +297,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 };
 </script>
 
-<svelte:head> <title>トレード - Anipolis</title> </svelte:head>
+<svelte:head> <title>アニメトレード - Anipolis</title> </svelte:head>
 
 <div class="page-container">
 	<main class="feed-column exchange-page">
@@ -306,10 +306,8 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 				<div>
 					<h1>アニメトレード</h1>
 				</div>
-				<div class="exchange-header-actions">
-					<a href="/exchange/history" class="exchange-link">履歴</a>
-					<a href="/anime" class="exchange-link">作品を探す</a>
-				</div>
+				<!-- 見出しの横の操作は、ほかの画面（コレクションなど）と同じ灰色の枠のボタンにする。青は「トレードする」だけ -->
+				<a href="/exchange/history" class="btn btn-secondary">トレード履歴</a>
 			</header>
 
 			<section class="exchange-panel" class:exchange-panel--status={tradeStatus !== "IDLE"}>
@@ -352,12 +350,13 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 						class="exchange-form"
 					>
 						<div class="anime-picker">
+							<!-- 主観タグと同じ見た目の見出しを付ける（プレースホルダーは入力を始めると消え、ラベルの代わりにならない） -->
+							<label class="exchange-field-label" for="anime-query">渡す作品</label>
 							<input
 								id="anime-query"
 								class="exchange-input"
 								type="search"
-								placeholder="渡したいアニメをタイトルで検索"
-								aria-label="渡したいアニメをタイトルで検索"
+								placeholder="タイトルで検索"
 								bind:value={animeQuery}
 								oninput={handleAnimeQueryInput}
 							>
@@ -398,12 +397,11 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 						</div>
 
 						<div class="exchange-comment-field">
+							<label class="exchange-field-label" for="exchange-comment">一言メッセージ（任意）</label>
 							<textarea
 								id="exchange-comment"
 								name="comment"
 								class="exchange-comment-input"
-								placeholder="一言メッセージ（任意）"
-								aria-label="一言メッセージ（任意）"
 								rows="2"
 								maxlength="120"
 								bind:value={exchangeComment}
@@ -442,7 +440,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 							{/each}
 						</div>
 
-						<button type="submit" class="exchange-submit" disabled={!canExchange}>
+						<button type="submit" class="btn btn-primary exchange-submit" disabled={!canExchange}>
 							{exchangeSubmitting ? "トレード中…" : "トレードする"}
 						</button>
 					</form>
@@ -587,7 +585,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 
 .exchange-header {
 	display: flex;
-	align-items: flex-end;
+	align-items: center;
 	justify-content: space-between;
 	gap: 16px;
 }
@@ -602,18 +600,6 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 .exchange-header h1 {
 	font-size: 1.5rem;
 	line-height: 1.2;
-}
-
-.exchange-header-actions {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-}
-
-.exchange-link {
-	color: var(--color-accent);
-	font-weight: 700;
-	font-size: 0.9rem;
 }
 
 .exchange-panel {
@@ -698,6 +684,14 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 
 .exchange-comment-field small.comment-over {
 	color: var(--color-danger);
+}
+
+.exchange-field-label {
+	display: block;
+	margin-bottom: 8px;
+	color: var(--color-text-muted);
+	font-size: 0.78rem;
+	font-weight: 800;
 }
 
 .exchange-tag-header {
@@ -847,7 +841,6 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	font-size: 1rem;
 }
 
-.exchange-submit,
 .btn-action {
 	display: inline-flex;
 	align-items: center;
@@ -862,11 +855,14 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	white-space: nowrap;
 }
 
+/* 形・色・押せない間の見た目は共通の .btn-primary に任せ、横幅いっぱいに置く */
 .exchange-submit {
-	align-self: start;
+	grid-column: 1 / -1;
+	justify-content: center;
+	width: 100%;
+	min-height: 42px;
 }
 
-.exchange-submit:disabled,
 .btn-action:disabled {
 	opacity: 0.55;
 	cursor: not-allowed;
@@ -953,11 +949,6 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 }
 
 @media (max-width: 640px) {
-	.exchange-header {
-		align-items: flex-start;
-		flex-direction: column;
-	}
-
 	.exchange-form {
 		grid-template-columns: 1fr;
 	}
