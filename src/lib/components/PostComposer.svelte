@@ -1067,7 +1067,6 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 .compact-composer .composer-footer .btn {
 	min-height: 36px;
 	padding: 6px 14px;
-	border-radius: var(--radius-xs);
 	font-size: 13px;
 }
 .composer-tools {
