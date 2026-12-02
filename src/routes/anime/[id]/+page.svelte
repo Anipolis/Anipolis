@@ -2112,22 +2112,25 @@ $effect(() => {
 	flex-wrap: wrap;
 	gap: 4px;
 }
+/* 押すとその値で絞った一覧へ移るタグ。ボタン（角丸）と見分けられるようピルにする（ux-guidelines「ボタンとタグの形」） */
 .genre-chip {
 	font-size: 0.72rem;
 	padding: 2px 7px;
-	border-radius: 14px;
+	border-radius: 999px;
+	corner-shape: round;
 	background: var(--color-surface-hover);
 	color: var(--color-text-muted);
 	border: 1px solid var(--color-border);
 	text-decoration: none;
 	transition:
-		background 0.15s,
+		border-color 0.15s,
 		color 0.15s;
 }
-.genre-chip:hover {
-	background: var(--accent);
-	color: #fff;
-	border-color: var(--accent);
+/* タグが十数個並ぶので、ホバーで青く塗らない（青は主な操作だけ） */
+.genre-chip:hover,
+.genre-chip:focus-visible {
+	border-color: var(--color-border-hover);
+	color: var(--color-text);
 }
 /* 公式サイト・X・関連リンクは外部サイトなので、チップではなく下線の文字リンクにし、矢印で外へ出ることを示す */
 .external-link {
@@ -2230,7 +2233,8 @@ $effect(() => {
 .meta-chip {
 	font-size: 0.75rem;
 	padding: 2px 9px;
-	border-radius: 14px;
+	border-radius: 999px;
+	corner-shape: round;
 	background: var(--color-surface-hover);
 	color: var(--color-text-muted);
 	border: 1px solid var(--color-border);
@@ -2267,18 +2271,17 @@ $effect(() => {
 .meta-status.status-upcoming::before {
 	background: var(--status-plan);
 }
-/* シーズンは一覧へのリンク。ふだんはほかのタグと同じで、ホバー・フォーカスしたときだけ左のチップと同じく色を付ける */
+/* シーズンは一覧へのリンク。ホバー・フォーカスの見た目は左のタグ（.genre-chip）とそろえる */
 .meta-chip--link {
 	text-decoration: none;
 	transition:
-		background 0.15s,
+		border-color 0.15s,
 		color 0.15s;
 }
 .meta-chip--link:hover,
 .meta-chip--link:focus-visible {
-	background: var(--accent);
-	color: #fff;
-	border-color: var(--accent);
+	border-color: var(--color-border-hover);
+	color: var(--color-text);
 }
 
 /* 登録者数とスコア（カードにしない）。大きい数字の下に小さい説明を置いて左右に並べる */
