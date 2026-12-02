@@ -68,7 +68,6 @@ import { page } from "$app/state";
 	align-items: center;
 	justify-content: center;
 	padding: 10px 24px;
-	border-radius: var(--radius-sm);
 	font-size: 15px;
 	font-weight: 600;
 	text-decoration: none;
