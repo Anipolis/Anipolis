@@ -219,7 +219,6 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 							type="text"
 							class="field-input"
 							class:field-error={form && "field" in form && form["field"] === "word"}
-							placeholder="例: ネタバレ"
 							maxlength="80"
 							bind:value={word}
 						>
@@ -448,35 +447,35 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+/* 同じページの中で一覧を切り替えるタブ。マイリストのステータスと同じく、選択中は本文の色と青い下線で示す（ux-guidelines） */
 .mute-tabs {
 	display: flex;
-	gap: 4px;
 	margin: 4px 0 20px;
 	border-bottom: 1px solid var(--color-border);
 }
 .mute-tab {
-	padding: 8px 18px;
-	border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+	position: relative;
+	padding: 10px 18px;
 	font-size: 0.9rem;
-	font-weight: 500;
+	font-weight: 600;
 	color: var(--color-text-muted);
 	text-decoration: none;
-	border: 1px solid transparent;
-	border-bottom: none;
-	margin-bottom: -1px;
-	transition:
-		color 0.12s,
-		background 0.12s;
+	transition: color 0.15s;
 }
-.mute-tab:hover {
-	color: var(--color-fg);
-	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-}
+.mute-tab:hover,
 .mute-tab.active {
-	color: var(--color-accent);
-	font-weight: 600;
-	border-color: var(--color-border);
-	background: var(--color-surface);
+	color: var(--color-text);
+	text-decoration: none;
+}
+.mute-tab.active::after {
+	position: absolute;
+	right: 12px;
+	bottom: -1px;
+	left: 12px;
+	height: 2px;
+	border-radius: 2px 2px 0 0;
+	background: var(--color-accent);
+	content: "";
 }
 .settings-section {
 	padding-top: 18px;

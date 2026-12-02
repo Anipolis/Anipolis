@@ -10,9 +10,9 @@ vi.mock("$app/state", () => ({
 	},
 }));
 
+import PrivacyToggles from "#lib/components/PrivacyToggles.svelte";
 import AccountPage from "./account/+page.svelte";
 import Harness from "./account-boundary.harness.svelte";
-import PrivacyPage from "./privacy/+page.svelte";
 import RoomNotificationsPage from "./rooms/notifications/+page.svelte";
 
 type HarnessProps = {
@@ -64,16 +64,17 @@ describe("settings after an account switch (#298)", () => {
 		expect(checkboxes(target)).toEqual([false, false, false]);
 	});
 
+	// 公開範囲のスイッチは設定の一覧（公開範囲）に置いている（/settings/privacy は一覧へ送るだけ）
 	it("shows the new account's privacy setting", () => {
 		const { props, target } = render({
 			userId: "a",
-			page: PrivacyPage,
-			pageProps: { data: { profile: { is_private: true, list_is_public: false } }, form: null },
+			page: PrivacyToggles,
+			pageProps: { isPrivate: true, listIsPublic: false },
 		});
 		expect(checkboxes(target)).toEqual([true, true]);
 
 		props.userId = "b";
-		props.pageProps = { data: { profile: { is_private: false, list_is_public: true } }, form: null };
+		props.pageProps = { isPrivate: false, listIsPublic: true };
 		flushSync();
 
 		expect(checkboxes(target)).toEqual([false, false]);

@@ -1,11 +1,13 @@
-import { fail } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ url, locals: { safeGetSession } }) => {
 	const { user } = await safeGetSession();
 	if (!user) redirectToLogin(url);
-	return {};
+	// スイッチは設定の一覧（公開範囲）にあるので、このページは出さずにそこへ送る。
+	// アクション（PrivacyToggles の送り先）は残す。303 なので JS 無しで送った後も GET で移る
+	redirect(303, "/settings?section=visibility");
 };
 
 export const actions: Actions = {

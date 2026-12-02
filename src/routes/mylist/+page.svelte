@@ -263,7 +263,7 @@ $effect(() => {
 						<h1 class="mylist-title">マイリスト</h1>
 						{#if !data.profile.list_is_public}
 							<a
-								href="/settings/privacy"
+								href="/settings?section=visibility"
 								class="private-badge"
 								title="非公開（設定を開く）"
 								aria-label="非公開（設定を開く）"
@@ -320,7 +320,7 @@ $effect(() => {
 					<p>まだアニメがありません。<a href="/anime">アニメを探す</a></p>
 					{#if data.profile.list_is_public}
 						<p class="mylist-empty-note">
-							マイリストは他の人もプロフィールで見られます。<a href="/settings/privacy">設定</a
+							マイリストは他の人もプロフィールで見られます。<a href="/settings?section=visibility">設定</a
 							>で非公開にできます
 						</p>
 					{/if}
