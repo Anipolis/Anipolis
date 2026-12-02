@@ -98,10 +98,10 @@ describe("設定の一覧", () => {
 		]);
 	});
 
-	it("公開範囲にスイッチを置き、フォローリクエストは申請が無くても出して件数を添える", () => {
+	it("公開範囲にスイッチを置き、フォロー申請は申請が無くても出して件数を添える", () => {
 		const empty = renderSettings("visibility");
 		expect(empty.querySelectorAll('[data-section="visibility"] input[type="checkbox"]').length).toBe(2);
-		expect(linksIn(empty, "visibility")).toEqual([["フォローリクエスト", "/settings/follow-requests"]]);
+		expect(linksIn(empty, "visibility")).toEqual([["フォロー申請", "/settings/follow-requests"]]);
 		expect(empty.querySelector(".settings-item-badge")).toBeNull();
 
 		const withRequests = renderSettings("visibility", { pendingFollowRequestCount: 3 });

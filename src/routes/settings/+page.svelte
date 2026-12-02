@@ -94,7 +94,7 @@ const sections = $derived.by((): Section[] => {
 			privacyToggles: true,
 			items: [
 				{
-					label: "フォローリクエスト",
+					label: "フォロー申請",
 					description:
 						pendingRequests > 0
 							? `${pendingRequests}件の申請が届いています`

@@ -1739,6 +1739,7 @@ textarea {
 	pointer-events: none;
 }
 
+/* 設定・初期設定の送信ボタンの並び。PC は右寄せ、スマホ幅はログイン画面と同じく横幅いっぱい（ux-guidelines「入力フォーム」） */
 .settings-actions {
 	display: flex;
 	justify-content: flex-end;
@@ -1746,6 +1747,13 @@ textarea {
 	margin-top: 24px;
 	padding-top: 20px;
 	border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 560px) {
+	.settings-actions .btn {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
 }
 
 .mute-add-form {

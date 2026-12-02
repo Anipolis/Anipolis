@@ -101,9 +101,11 @@ async function copyLink(code: string) {
 						{/if}
 					</p>
 				</div>
-				<button type="submit" class="btn btn-primary auth-wide-button" disabled={creating}>
-					{creating ? "発行中…" : "招待コードを発行"}
-				</button>
+				<div class="settings-actions">
+					<button type="submit" class="btn btn-primary" disabled={creating}>
+						{creating ? "発行中…" : "招待コードを発行"}
+					</button>
+				</div>
 			</form>
 
 			<h2 class="invite-list-title">発行した招待</h2>

@@ -213,11 +213,7 @@ onDestroy(clearSelectedAvatarFile);
 
 				<div class="settings-actions">
 					<!-- ユーザー名は新しく決める欄で、ブラウザが自動入力しないので、空の間は押せなくする（ux-guidelines） -->
-					<button
-						type="submit"
-						class="btn btn-primary onboarding-submit"
-						disabled={submitting || username.trim() === ""}
-					>
+					<button type="submit" class="btn btn-primary" disabled={submitting || username.trim() === ""}>
 						{submitting ? "保存中..." : "はじめる"}
 					</button>
 				</div>
@@ -263,20 +259,5 @@ onDestroy(clearSelectedAvatarFile);
 /* ファイルの欄は隠し、ボタン（label。補助の操作なので灰色の枠の .btn-secondary）を押して選ぶ */
 .onboarding-avatar-file input {
 	display: none;
-}
-
-.onboarding-submit:disabled {
-	background: var(--bg-hover);
-	color: var(--fg-muted);
-	box-shadow: none;
-	cursor: not-allowed;
-}
-
-@media (max-width: 560px) {
-	/* スマホではログイン画面のボタンと同じく横幅いっぱいにする */
-	.onboarding-submit {
-		width: 100%;
-		justify-content: center;
-	}
 }
 </style>

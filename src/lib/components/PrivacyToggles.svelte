@@ -6,8 +6,8 @@ import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 
 /**
- * 鍵アカウントとマイリストの公開のスイッチ。設定の一覧（公開範囲）と /settings/privacy の両方で使う。
- * 切り替えたらすぐ /settings/privacy のアクションへ送り、読み直した値にそろえる
+ * 鍵アカウントとマイリストの公開のスイッチ。設定の一覧（公開範囲）に置く。
+ * 切り替えたらすぐ /settings/privacy のアクションへ送り、読み直した値にそろえる（ページ自体は設定の一覧へ送る）
  */
 type Props = {
 	isPrivate: boolean;

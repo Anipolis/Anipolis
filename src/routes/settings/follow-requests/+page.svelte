@@ -17,7 +17,10 @@ let { data, form }: PageProps = $props();
 			<div class="settings-header-row">
 				<div>
 					<h1 class="settings-title">フォロー申請</h1>
-					<p class="settings-subtitle">{data.requests.length}件の未対応申請</p>
+					<!-- 0件のときは下の「未対応のフォロー申請はありません」だけにする（同じことを2回書かない） -->
+					{#if data.requests.length > 0}
+						<p class="settings-subtitle">{data.requests.length}件の申請が届いています</p>
+					{/if}
 				</div>
 			</div>
 
