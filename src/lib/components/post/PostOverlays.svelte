@@ -165,7 +165,7 @@ function stopRowClick(event: MouseEvent) {
 					/>
 				</div>
 				<div class="exchange-result-modal-footer">
-					<a href="/exchange" class="exchange-result-modal-link">トレードタブへ</a>
+					<a href="/exchange" class="exchange-result-modal-link">アニメトレードへ</a>
 				</div>
 			</div>
 		</Modal>
