@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
+import { animeCardMeta } from "#lib/anime-labels.ts";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import type { CollectionShare } from "#lib/collections.ts";
 import {
@@ -17,7 +18,7 @@ import {
 } from "#lib/compose-draft.ts";
 import { postImageMediaUrl } from "#lib/post-image-url.ts";
 import type { AnimeExchangeShare, OpenBroadcastRoomSummary } from "#lib/types.ts";
-import { animeQuoteChipLabel, cwChipLabel } from "#lib/utils/composer-chips.ts";
+import { chipAnimeTitle } from "#lib/utils/composer-chips.ts";
 import { charCountClass } from "#lib/utils/format.ts";
 import { applyMention, findMentionQuery, mentionOptionId, resolveMentionKey } from "#lib/utils/mention-suggest.ts";
 import { createSearchGate } from "#lib/utils/search-gate.ts";
@@ -26,6 +27,7 @@ import { enhance } from "$app/forms";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import AnimeExchangeResult from "./AnimeExchangeResult.svelte";
+import AnimeQuoteCard from "./AnimeQuoteCard.svelte";
 import AnimeRow from "./AnimeRow.svelte";
 import CollectionShareCard from "./CollectionShareCard.svelte";
 import ComposerRoomPicker from "./ComposerRoomPicker.svelte";
@@ -41,6 +43,8 @@ interface AnimeResult {
 	official_hashtag?: string[] | null;
 	type?: string | null;
 	aired_from?: string | null;
+	/** 「2026-spring」。引用カードの「TV・2026年春」に使う */
+	season?: string | null;
 }
 
 interface UserResult {
@@ -700,40 +704,19 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 				{/if}
 			</div>
 
-			{#if selectedAnime || selectedCwAnime || selectedRoom}
+			{#if selectedCwAnime || selectedRoom}
 				<div class="flex flex-wrap gap-2 mt-2 mb-0.5">
-					{#if selectedAnime}
-						<span
-							class="inline-flex items-center gap-1.5 max-w-full rounded-full border border-blue-500/50 bg-blue-950/40 px-3 py-1 text-sm font-semibold leading-tight text-blue-300"
-						>
-							<span class="i-lucide-film shrink-0" aria-hidden="true"></span>
-							<span class="sr-only">引用作品:</span>
-							<span class="min-w-0 max-w-[18ch] truncate" title={selectedAnime.title}
-								>{animeQuoteChipLabel(selectedAnime)}</span
-							>
-							<button
-								type="button"
-								class="-mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-0 bg-transparent p-0 text-current opacity-70 hover:bg-white/15 hover:opacity-100"
-								onclick={clearAnime}
-								aria-label="アニメ引用を削除"
-							>
-								✕
-							</button>
-						</span>
-					{/if}
-
 					{#if selectedCwAnime}
-						<span
-							class="inline-flex items-center gap-1.5 max-w-full rounded-full border border-amber-500/50 bg-amber-950/40 px-3 py-1 text-sm font-semibold leading-tight text-amber-300"
-						>
-							<span class="i-lucide-triangle-alert shrink-0" aria-hidden="true"></span>
+						<span class="composer-chip">
+							<span class="i-lucide-eye-off shrink-0" aria-hidden="true"></span>
+							<span class="sr-only">ネタバレ:</span>
 							<!-- 対象作品名を省略せずに表示する（狭い画面では折り返す）: GitLab #9 -->
 							<span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]"
-								>{cwChipLabel(selectedCwAnime)}</span
+								>{chipAnimeTitle(selectedCwAnime)}</span
 							>
 							<button
 								type="button"
-								class="-mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-0 bg-transparent p-0 text-current opacity-70 hover:bg-white/15 hover:opacity-100"
+								class="composer-chip-remove"
 								onclick={clearCwAnime}
 								aria-label="CW解除"
 							>
@@ -743,16 +726,15 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					{/if}
 
 					{#if selectedRoom}
-						<span
-							class="inline-flex items-center gap-1.5 max-w-full rounded-full border border-green-500/50 bg-green-950/40 px-3 py-1 text-sm font-semibold leading-tight text-green-300"
-						>
+						<span class="composer-chip">
 							<span class="i-lucide-messages-square shrink-0" aria-hidden="true"></span>
+							<span class="sr-only">ルーム:</span>
 							<span class="min-w-0 max-w-[28ch] truncate"
 								>{[selectedRoom.anime?.title, selectedRoom.label].filter(Boolean).join(" ")}</span
 							>
 							<button
 								type="button"
-								class="-mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full border-0 bg-transparent p-0 text-current opacity-70 hover:bg-white/15 hover:opacity-100"
+								class="composer-chip-remove"
 								onclick={clearRoom}
 								aria-label="ルームリンクを削除"
 							>
@@ -760,6 +742,27 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 							</button>
 						</span>
 					{/if}
+				</div>
+			{/if}
+
+			<!-- 引用する作品は、タイムラインと同じカードで出す -->
+			{#if selectedAnime}
+				<div class="composer-anime-preview">
+					<AnimeQuoteCard
+						anime={{
+							title: chipAnimeTitle(selectedAnime),
+							cover_url: selectedAnime.cover_url,
+							meta: animeCardMeta(selectedAnime),
+						}}
+					/>
+					<button
+						type="button"
+						class="composer-anime-remove"
+						onclick={clearAnime}
+						aria-label="アニメ引用を削除"
+					>
+						✕
+					</button>
 				</div>
 			{/if}
 
@@ -1008,6 +1011,40 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 {/if}
 
 <style>
+/* 付けた作品・ネタバレ・ルームのタグ。色では分けず、ボタンと同じ記号で見分ける */
+.composer-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+	padding: 4px 12px;
+	border: 1px solid var(--color-border);
+	border-radius: 999px;
+	corner-shape: round;
+	color: var(--color-text);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.25;
+}
+.composer-chip-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	margin-right: -4px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	corner-shape: round;
+	background: transparent;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+.composer-chip-remove:hover {
+	background: var(--color-surface-hover);
+	color: var(--color-text);
+}
 .compact-composer {
 	padding: 14px;
 	margin: 0 0 12px;
@@ -1187,9 +1224,15 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 	border-radius: var(--radius-sm);
 	background: var(--color-bg);
 }
-.composer-collection-preview {
+.composer-collection-preview,
+.composer-anime-preview {
 	position: relative;
 }
+/* ✕と題名が重ならないよう、カードの右に✕の分を空ける */
+.composer-anime-preview :global(.anime-quote-card) {
+	padding-right: 40px;
+}
+.composer-anime-preview .composer-anime-remove,
 .composer-collection-preview .composer-anime-remove,
 .composer-exchange-preview .composer-anime-remove {
 	position: absolute;

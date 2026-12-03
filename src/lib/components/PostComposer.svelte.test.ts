@@ -48,6 +48,12 @@ function keydown(el: HTMLElement, key: string, init: KeyboardEventInit = {}) {
 	return event;
 }
 
+/** ネタバレのタグ（目に斜線の記号つき）の文字 */
+function cwChipText(target: HTMLElement): string | undefined {
+	return Array.from(target.querySelectorAll(".composer-chip")).find((chip) => chip.querySelector(".i-lucide-eye-off"))
+		?.textContent;
+}
+
 describe("PostComposer mention candidates", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -198,7 +204,7 @@ describe("PostComposer draft persistence", () => {
 		await tick();
 
 		expect(textarea.value).toBe("書きかけ");
-		expect(target.textContent).toContain("ネタバレ: 葬送のフリーレン");
+		expect(cwChipText(target)).toContain("葬送のフリーレン");
 
 		const discard = Array.from(target.querySelectorAll("button")).find((b) =>
 			b.textContent?.includes("下書きを破棄"),
@@ -254,7 +260,7 @@ describe("PostComposer draft persistence", () => {
 			vi.fn(async () => ({ ok: true, json: async () => [room] })),
 		);
 		const { target, cleanup } = mountComposer({ draftKey: "user-1" });
-		await vi.waitFor(() => expect(target.textContent).toContain("ネタバレ: 葬送のフリーレン"));
+		await vi.waitFor(() => expect(cwChipText(target)).toContain("葬送のフリーレン"));
 		await vi.waitFor(() => expect(target.querySelector('input[name="broadcast_room_session_id"]')).not.toBeNull());
 		vi.unstubAllGlobals();
 		await cleanup();
@@ -379,6 +385,31 @@ describe("PostComposer draft persistence", () => {
 		textarea.dispatchEvent(new Event("input", { bubbles: true }));
 		flushSync();
 		expect(localStorage.length).toBe(0);
+		await cleanup();
+	});
+});
+
+describe("PostComposer の引用作品", () => {
+	it("引用する作品はタグではなくタイムラインと同じカードで出す", async () => {
+		const { target, cleanup } = mountComposer({
+			initialAnime: {
+				id: "a1",
+				title: "葬送のフリーレン",
+				title_en: null,
+				cover_url: null,
+				official_hashtag: ["#frieren"],
+				type: "TV",
+				season: "2023-fall",
+			},
+		});
+		await tick();
+
+		const card = target.querySelector(".composer-anime-preview .anime-quote-card");
+		expect(card?.tagName).toBe("DIV");
+		expect(card?.querySelector(".anime-quote-title")?.textContent).toBe("葬送のフリーレン");
+		expect(card?.querySelector(".anime-quote-meta")?.textContent?.trim()).toBe("TV・2023年秋");
+		expect(target.textContent).not.toContain("#frieren");
+		expect(target.querySelector("input[name=anime_id]")?.getAttribute("value")).toBe("a1");
 		await cleanup();
 	});
 });

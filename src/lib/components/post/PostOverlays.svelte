@@ -85,7 +85,7 @@ function stopRowClick(event: MouseEvent) {
 						{#if hasContentWarning(post)}
 							<!-- 引用元の CW は作成画面のプレビューでも守る（展開済みでも本文は出さない） -->
 							<p class="quote-preview-content quote-preview-cw">
-								<span class="i-lucide-triangle-alert" aria-hidden="true"></span>
+								<span class="i-lucide-eye-off" aria-hidden="true"></span>
 								{contentWarningLabel(post)}
 							</p>
 						{:else}

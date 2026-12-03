@@ -10,7 +10,7 @@ export const GET: RequestHandler = async ({ url, locals: { supabase } }) => {
 
 	let request = supabase
 		.from("anime")
-		.select("id, title, title_en, cover_url, official_hashtag, type, aired_from")
+		.select("id, title, title_en, cover_url, official_hashtag, type, aired_from, season")
 		.or(buildTitleSearchFilter(query));
 	if (recent) request = request.order("aired_from", { ascending: false, nullsFirst: false });
 	const { data } = await request.order("title", { ascending: true }).limit(10);

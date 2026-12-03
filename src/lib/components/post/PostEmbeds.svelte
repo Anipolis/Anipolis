@@ -2,10 +2,10 @@
 import type { Attachment } from "svelte/attachments";
 import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
+import AnimeQuoteCard from "#lib/components/AnimeQuoteCard.svelte";
 import CollectionShareCard from "#lib/components/CollectionShareCard.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
-import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { quotedPostPlaceholder } from "#lib/quoted-post.ts";
 import type { PostController } from "./post-controller.svelte";
 
@@ -77,7 +77,7 @@ function openLightbox(event: MouseEvent, url: string) {
 		{#if hasContentWarning(quoted)}
 			<!-- 引用元の CW は引用枠でも守る。本文・画像・作品は元の投稿を開いて展開したときだけ見せる（#319, #290） -->
 			<p class="quoted-post-content quoted-post-cw">
-				<span class="i-lucide-triangle-alert" aria-hidden="true"></span>
+				<span class="i-lucide-eye-off" aria-hidden="true"></span>
 				{contentWarningLabel(quoted)}
 			</p>
 		{:else}
@@ -132,37 +132,7 @@ function openLightbox(event: MouseEvent, url: string) {
 		/>
 	</div>
 {:else if post.anime_quote && animeCard}
-	<a href="/anime/{post.anime_quote.id}" class="anime-quote-card" onclick={(e) => e.stopPropagation()}>
-		{#if post.anime_quote.cover_url}
-			<img
-				src={coverThumbSrc(post.anime_quote.cover_url)}
-				{@attach coverThumbFallback(post.anime_quote.cover_url)}
-				alt=""
-				class="anime-quote-cover"
-				loading="lazy"
-			>
-		{:else}
-			<div class="anime-quote-cover anime-quote-cover-empty"></div>
-		{/if}
-		<div class="anime-quote-body">
-			<span class="anime-quote-title">{post.anime_quote.title}</span>
-			{#if post.anime_quote.meta || post.anime_quote.avg_score != null}
-				<span class="anime-quote-meta">
-					{#if post.anime_quote.meta}
-						<span>{post.anime_quote.meta}</span>
-					{/if}
-					{#if post.anime_quote.avg_score != null}
-						<!-- 一覧カードと同じ出し方（星だけ黄色、数字は平均） -->
-						<span class="anime-quote-score">
-							<span class="anime-quote-star" aria-hidden="true">★</span>
-							<span class="sr-only">平均スコア</span>
-							{post.anime_quote.avg_score.toFixed(2)}
-						</span>
-					{/if}
-				</span>
-			{/if}
-		</div>
-	</a>
+	<AnimeQuoteCard anime={post.anime_quote} href="/anime/{post.anime_quote.id}" />
 {/if}
 
 <!-- シェアしたコレクション（193）。持ち主が非公開にした・消した・鍵で見られないときは、カードの代わりに知らせる -->

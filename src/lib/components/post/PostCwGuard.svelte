@@ -29,21 +29,7 @@ async function reveal(e: MouseEvent) {
 	<!-- 押すと文字ごと消えて中身が開く。隠し直す操作は置かない -->
 	{#if !revealed}
 		<button type="button" class="post-cw-banner" aria-expanded="false" aria-controls={contentId} onclick={reveal}>
-			<svg
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-				<line x1="12" y1="9" x2="12" y2="13" />
-				<line x1="12" y1="17" x2="12.01" y2="17" />
-			</svg>
+			<span class="i-lucide-eye-off post-cw-icon" aria-hidden="true"></span>
 			<span class="post-cw-label">{contentWarningSubject(post)}ネタバレを表示</span>
 		</button>
 	{/if}
@@ -76,9 +62,9 @@ async function reveal(e: MouseEvent) {
 	color: var(--color-text-muted);
 	line-height: 1.4;
 }
-.post-cw-banner svg {
-	color: var(--color-warning, #f59e0b);
+.post-cw-icon {
 	flex-shrink: 0;
+	font-size: 16px;
 }
 .post-cw-banner:hover .post-cw-label,
 .post-cw-banner:focus-visible .post-cw-label {
