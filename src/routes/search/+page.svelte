@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import PostRow from "#lib/components/PostRow.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
@@ -10,6 +11,12 @@ let { data }: PageProps = $props();
 // 検索欄の値。URL の検索語から作り直し、入力で書き換える。bind:value にして、ハイドレーション前に
 // 打った文字も取り込む（一方向の value= だと読み込み直後の入力を空で上書きする、#417）
 let queryInput = $derived(data.query);
+
+function captureSearchSubmission() {
+	const hasQuery = queryInput.trim().length > 0;
+	posthog.capture("search_submitted", { has_query: hasQuery });
+	posthog.logger.info("search submitted", { has_query: hasQuery });
+}
 </script>
 
 <svelte:head> <title>{data.query ? `「${data.query}」の検索結果` : "検索"} - Anipolis</title> </svelte:head>
@@ -18,7 +25,7 @@ let queryInput = $derived(data.query);
 	<main class="feed-column">
 		<h1 class="section-title">検索</h1>
 
-		<form method="GET" action="/search" class="global-search-form">
+		<form method="GET" action="/search" class="global-search-form" onsubmit={captureSearchSubmission}>
 			<div class="global-search-input-wrap">
 				<svg
 					class="global-search-icon"

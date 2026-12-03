@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import { toAnimePick } from "#lib/anime-picker.ts";
 import AnimePickerModal from "#lib/components/AnimePickerModal.svelte";
 import { MAX_FAVORITE_ANIME } from "#lib/favorite-anime.ts";
@@ -51,6 +52,7 @@ async function saveFavorites(animeIds: number[]) {
 	});
 	const res = (await response.json().catch(() => ({}))) as { message?: string };
 	if (!response.ok) throw new Error(res.message ?? "ベスト作品の保存に失敗しました");
+	posthog.capture("favorite_anime_updated", { favorite_count: animeIds.length });
 	await invalidateAll();
 }
 </script>

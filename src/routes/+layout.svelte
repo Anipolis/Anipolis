@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import { onMount, untrack } from "svelte";
 import { recordNavigation } from "#lib/back-navigation.ts";
 import AccountBoundary from "#lib/components/AccountBoundary.svelte";
@@ -24,6 +25,30 @@ import "@fontsource/zen-maru-gothic/900.css";
 import "../app.css";
 
 let { data, children }: LayoutProps = $props();
+let identifiedUserId: string | null = null;
+
+// 認証済みの Supabase UUID を一度だけ識別子として使う。ログアウトとアカウント切替では
+// PostHog の匿名状態に戻してから、次のユーザーのイベントを分離する。
+$effect(() => {
+	const user = data.user;
+	if (!user) {
+		if (identifiedUserId) {
+			posthog.reset();
+			identifiedUserId = null;
+		}
+		return;
+	}
+
+	if (identifiedUserId === user.id) return;
+	if (identifiedUserId) posthog.reset();
+
+	const personProperties: Record<string, string> = {};
+	if (user.email) personProperties["email"] = user.email;
+	if (data.profile?.username) personProperties["username"] = data.profile.username;
+	if (data.profile?.display_name) personProperties["name"] = data.profile.display_name;
+	posthog.identify(user.id, personProperties);
+	identifiedUserId = user.id;
+});
 
 // 戻るボタン（BackLink）が直前のページへ戻ってよいかの判断に使う
 afterNavigate((navigation) => recordNavigation(navigation.type));

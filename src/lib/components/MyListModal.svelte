@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import Modal from "#lib/components/Modal.svelte";
 import MyListRemoveConfirm from "#lib/components/MyListRemoveConfirm.svelte";
 import { MYLIST_NOTE_MAX_LENGTH } from "#lib/mylist/entry-details.ts";
@@ -155,6 +156,11 @@ const handleSubmit: SubmitFunction = ({ formData, submitter }) => {
 			errorMessage = "マイリストの保存に失敗しました";
 			return;
 		}
+		posthog.capture(removing ? "mylist_entry_removed" : "mylist_entry_saved", {
+			is_new_entry: !removing && entry == null,
+			status: removing ? undefined : selectedStatus,
+			variant,
+		});
 		// 保存した作品の ID も渡す（応答が来るまでに親が別の作品へ移っていることがある）
 		if (onsaved)
 			onsaved(

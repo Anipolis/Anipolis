@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import { onDestroy, onMount } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
 import { animeCardMeta } from "#lib/anime-labels.ts";
@@ -636,6 +637,13 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 			await update();
 			return;
 		}
+		posthog.capture("post_created", {
+			has_images: imageUrls.length > 0,
+			has_anime_reference: selectedAnime !== null,
+			has_room_reference: selectedRoom !== null,
+			has_collection_share: selectedCollection !== null,
+			has_exchange_share: selectedExchangeShare !== null,
+		});
 		// CW とルームは連投しやすいよう残し、次に開いたときにも戻せるよう保存し直す（#331）
 		persistComposeContext();
 		content = "";

@@ -8,13 +8,16 @@ import { defineConfig } from "vite";
 const svelteConfig = {
 	preprocess: vitePreprocess(),
 	adapter: adapter(),
+	paths: {
+		relative: false,
+	},
 	csp: {
 		mode: "auto",
 		directives: {
 			"default-src": ["self"],
 			// SvelteKit が SSR スクリプトに nonce を自動付与する（app.html の
 			// インラインスクリプトには %sveltekit.nonce% を明示）
-			"script-src": ["self"],
+			"script-src": ["self", "https://*.posthog.com"],
 			// Svelte の transition / style: ディレクティブがインラインスタイルを使う
 			"style-src": ["self", "unsafe-inline"],
 			// blob: は画像プレビュー、data: はアイコン類、
@@ -36,7 +39,14 @@ const svelteConfig = {
 			"font-src": ["self", "data:"],
 			// Supabase REST / Auth / Storage と Realtime WebSocket。
 			// AniList はマイリストの読み込みで、利用者のブラウザから公開リストを取る
-			"connect-src": ["self", "https://*.supabase.co", "wss://*.supabase.co", "https://graphql.anilist.co"],
+			"connect-src": [
+				"self",
+				"https://*.supabase.co",
+				"wss://*.supabase.co",
+				"https://graphql.anilist.co",
+				"https://*.posthog.com",
+			],
+			"worker-src": ["self", "blob:"],
 			"object-src": ["none"],
 			"base-uri": ["self"],
 			// OAuth ログインはフォーム送信が Supabase 認可エンドポイント → 各プロバイダー

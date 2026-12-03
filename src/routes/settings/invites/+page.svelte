@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
 import { formatRelativeTime } from "#lib/utils/format.ts";
@@ -28,6 +29,7 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 async function copyLink(code: string) {
 	try {
 		await navigator.clipboard.writeText(inviteUrl(code));
+		posthog.capture("invite_link_copied");
 	} catch {
 		// クリップボード API 非対応環境では何もしない（コードは画面に表示済み）
 	}

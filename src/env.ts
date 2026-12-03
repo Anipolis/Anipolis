@@ -11,6 +11,8 @@ export const variables = defineEnvVars({
 	PUBLIC_ANIPOLIS_ENV: { public: true, schema: optional },
 	PUBLIC_CLOSED_BETA: { public: true, schema: optional },
 	PUBLIC_PASSKEY_ENABLED: { public: true, schema: optional },
+	PUBLIC_POSTHOG_PROJECT_TOKEN: { public: true, schema: optional },
+	PUBLIC_POSTHOG_HOST: { public: true, schema: optional },
 
 	// サーバーだけ。実行時に読む
 	SUPABASE_SECRET_KEY: { schema: optional },

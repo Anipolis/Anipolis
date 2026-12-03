@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import LegalDocument from "#lib/components/LegalDocument.svelte";
 
 type Contact = { id: string; heading: string; description: string; email: string };
@@ -30,6 +31,8 @@ async function copyEmail(contact: Contact) {
 	clearTimeout(resetTimer);
 	try {
 		await navigator.clipboard.writeText(contact.email);
+		posthog.capture("contact_email_copied", { contact_type: contact.id });
+		posthog.logger.info("contact email copied", { contact_type: contact.id });
 		copiedId = contact.id;
 		failedId = null;
 	} catch {

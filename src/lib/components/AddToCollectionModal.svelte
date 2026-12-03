@@ -1,4 +1,5 @@
 <script lang="ts">
+import posthog from "posthog-js";
 import { onMount, tick } from "svelte";
 import { type CollectionMembership, MAX_COLLECTION_TITLE_LENGTH } from "#lib/collections.ts";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
@@ -71,6 +72,7 @@ async function toggle(collection: CollectionMembership) {
 				? { ...item, has_anime: adding, item_count: body.itemCount, cover: body.cover }
 				: item,
 		);
+		posthog.capture("collection_membership_updated", { action: adding ? "added" : "removed" });
 	} catch {
 		rowError = { id: collection.id, message: "保存に失敗しました" };
 	} finally {
@@ -109,6 +111,7 @@ async function create(event: SubmitEvent) {
 		}
 		const body = (await response.json()) as { collection: CollectionMembership; message?: string };
 		collections = [body.collection, ...(collections ?? [])];
+		posthog.capture("collection_created", { created_with_anime: true });
 		creating = false;
 		await closeCreate();
 		if (body.message) createError = body.message;
