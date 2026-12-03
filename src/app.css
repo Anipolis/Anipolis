@@ -1130,6 +1130,12 @@ textarea {
 	font-weight: 700;
 }
 
+/* トレンドの小見出しは、上の見出しやハッシュタグの行の下線と二重にしない */
+.trending-header + .trending-subheader,
+.trending-item + .trending-subheader {
+	border-top: 0;
+}
+
 .trending-empty {
 	padding: 16px;
 	color: var(--color-text-muted);
