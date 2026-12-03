@@ -53,7 +53,7 @@ const recent = $derived(Date.now() - Date.parse((chronological.at(-1) ?? first).
 		</button>
 		{#if room}
 			<a href={room.href} class="live-run-room" title={room.title}>
-				<span class="i-lucide-door-open" aria-hidden="true"></span>
+				<span class="i-lucide-messages-square" aria-hidden="true"></span>
 				<span class="live-run-room-label">ルームで見る</span>
 			</a>
 		{/if}

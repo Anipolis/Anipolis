@@ -182,7 +182,7 @@ function handleKeydown(event: KeyboardEvent) {
 					{#snippet trailing()}
 						{#if !insideRoom && roomContext}
 							<a href={roomContext.href} class="post-inline-context" title={roomContext.title}
-								><span class="i-lucide-door-open" aria-hidden="true"></span
+								><span class="i-lucide-messages-square" aria-hidden="true"></span
 								><span class="post-context-title">{roomContext.title}</span></a
 							>
 						{/if}
