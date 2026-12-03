@@ -371,7 +371,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 												method="POST"
 												action="?/removeAnimeMute"
 												use:enhance={removeSubmit}
-												style="display:contents"
+												style="display: contents;"
 											>
 												<input type="hidden" name="anime_id" value={mute.anime_id}>
 												<button type="submit" class="btn btn-ghost danger btn-sm">解除</button>
@@ -399,7 +399,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 												method="POST"
 												action="?/removeEventMute"
 												use:enhance={removeSubmit}
-												style="display:contents"
+												style="display: contents;"
 											>
 												<input type="hidden" name="event_id" value={eventMute.event_id}>
 												<button type="submit" class="btn btn-ghost danger btn-sm">解除</button>

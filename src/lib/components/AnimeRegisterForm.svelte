@@ -589,7 +589,7 @@ async function handleFileChange(e: Event) {
 							name="cover_url"
 							type="url"
 							class="rf-input"
-							style="margin-top:6px"
+							style="margin-top: 6px;"
 							placeholder="または画像 URL を直接入力..."
 							value={currentCoverUrl}
 						>

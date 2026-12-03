@@ -10,10 +10,10 @@
 	<!-- 情報エリア -->
 	<div class="skeleton-anime-info">
 		<!-- タイトル行1 -->
-		<div class="skeleton" style="width:90%;height:13px"></div>
+		<div class="skeleton" style="width: 90%; height: 13px;"></div>
 		<!-- タイトル行2 -->
-		<div class="skeleton" style="width:70%;height:13px"></div>
+		<div class="skeleton" style="width: 70%; height: 13px;"></div>
 		<!-- メタ情報 -->
-		<div class="skeleton" style="width:50px;height:11px"></div>
+		<div class="skeleton" style="width: 50px; height: 11px;"></div>
 	</div>
 </div>

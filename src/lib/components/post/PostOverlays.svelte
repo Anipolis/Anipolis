@@ -40,7 +40,7 @@ function stopRowClick(event: MouseEvent) {
 		action="?/deletePost"
 		use:enhance={controller.handleDelete}
 		bind:this={deleteFormEl}
-		style="display:none"
+		style="display: none;"
 	>
 		<input type="hidden" name="post_id" value={post.id}>
 	</form>
@@ -122,7 +122,7 @@ function stopRowClick(event: MouseEvent) {
 						{/if}
 					</div>
 					{#if controller.quoteError}
-						<p class="flash-error" role="alert" style="margin-top:8px;">{controller.quoteError}</p>
+						<p class="flash-error" role="alert" style="margin-top: 8px;">{controller.quoteError}</p>
 					{/if}
 				</div>
 				<div class="quote-modal-footer">
