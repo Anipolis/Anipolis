@@ -866,7 +866,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					type="file"
 					accept="image/jpeg,image/png,image/gif,image/webp"
 					multiple
-					style="display:none"
+					style="display: none;"
 					onchange={handleFileChange}
 				>
 
@@ -912,7 +912,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 			<input type="hidden" name="image_urls" value={JSON.stringify(imageUrls)}>
 
 			{#if errorMessage}
-				<p class="flash-error" role="alert" style="margin-top:8px;">{errorMessage}</p>
+				<p class="flash-error" role="alert" style="margin-top: 8px;">{errorMessage}</p>
 			{/if}
 
 			<div class="composer-footer">

@@ -338,7 +338,7 @@ async function handlePasskeyLogin(): Promise<void> {
 					<button type="submit" class="btn btn-primary auth-wide-button" disabled={submitting !== null}>
 						{submitting === "add_account" ? "確認中..." : "アカウントを追加"}
 					</button>
-					<a href="/" class="btn btn-ghost auth-wide-button" style="text-align:center">キャンセル</a>
+					<a href="/" class="btn btn-ghost auth-wide-button" style="text-align: center;">キャンセル</a>
 				</form>
 			{:else if activeMode === "register" && !hasInviteAccess}
 				<!-- 説明文は置かず、入口ごとに小見出しを付けて分ける -->

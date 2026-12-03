@@ -1077,7 +1077,7 @@ function listButtonFor(anime: Anime) {
 						stroke-linecap="round"
 						stroke-linejoin="round"
 						aria-hidden="true"
-						style="margin-bottom:12px; color: var(--fg-muted)"
+						style="margin-bottom: 12px; color: var(--fg-muted);"
 					>
 						<rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
 						<path d="M7 11V7a5 5 0 0 1 10 0v4" />

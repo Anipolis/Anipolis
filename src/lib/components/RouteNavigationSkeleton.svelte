@@ -43,8 +43,8 @@ const kind = $derived(resolveKind(pathname));
 					<div class="route-navigation-anime-card">
 						<div class="skeleton route-navigation-anime-cover"></div>
 						<div class="route-navigation-anime-info">
-							<div class="skeleton" style="width: 90%; height: 13px"></div>
-							<div class="skeleton" style="width: 60%; height: 13px"></div>
+							<div class="skeleton" style="width: 90%; height: 13px;"></div>
+							<div class="skeleton" style="width: 60%; height: 13px;"></div>
 						</div>
 					</div>
 				{/each}
@@ -53,16 +53,16 @@ const kind = $derived(resolveKind(pathname));
 	{:else if kind === "schedule"}
 		<div class="route-navigation-schedule">
 			<div class="route-navigation-schedule-header">
-				<div class="skeleton" style="width: 160px; height: 22px"></div>
-				<div class="skeleton" style="width: 180px; height: 34px"></div>
+				<div class="skeleton" style="width: 160px; height: 22px;"></div>
+				<div class="skeleton" style="width: 180px; height: 34px;"></div>
 			</div>
 			<div class="route-navigation-schedule-grid">
 				{#each scheduleColumns as _, index (index)}
 					<div class="route-navigation-schedule-day">
-						<div class="skeleton" style="height: 32px"></div>
-						<div class="skeleton" style="height: 64px"></div>
-						<div class="skeleton" style="height: 64px"></div>
-						<div class="skeleton" style="height: 40px"></div>
+						<div class="skeleton" style="height: 32px;"></div>
+						<div class="skeleton" style="height: 64px;"></div>
+						<div class="skeleton" style="height: 64px;"></div>
+						<div class="skeleton" style="height: 40px;"></div>
 					</div>
 				{/each}
 			</div>
@@ -70,11 +70,11 @@ const kind = $derived(resolveKind(pathname));
 	{:else if kind === "settings"}
 		<div class="page-container" style="justify-content: center;">
 			<div class="route-navigation-settings">
-				<div class="skeleton" style="width: 96px; height: 22px; margin-bottom: 20px"></div>
+				<div class="skeleton" style="width: 96px; height: 22px; margin-bottom: 20px;"></div>
 				{#each settingsRows as _, index (index)}
 					<div class="route-navigation-settings-row">
-						<div class="skeleton" style="width: 28px; height: 28px"></div>
-						<div class="skeleton" style="width: 45%; height: 13px"></div>
+						<div class="skeleton" style="width: 28px; height: 28px;"></div>
+						<div class="skeleton" style="width: 45%; height: 13px;"></div>
 					</div>
 				{/each}
 			</div>
@@ -89,10 +89,10 @@ const kind = $derived(resolveKind(pathname));
 					<div class="route-navigation-profile">
 						<div class="skeleton route-navigation-profile-image"></div>
 						<div class="route-navigation-profile-body">
-							<div class="skeleton skeleton-circle" style="width: 72px; height: 72px"></div>
-							<div class="skeleton" style="width: 160px; height: 18px"></div>
-							<div class="skeleton" style="width: 100px; height: 12px"></div>
-							<div class="skeleton" style="width: 80%; height: 12px"></div>
+							<div class="skeleton skeleton-circle" style="width: 72px; height: 72px;"></div>
+							<div class="skeleton" style="width: 160px; height: 18px;"></div>
+							<div class="skeleton" style="width: 100px; height: 12px;"></div>
+							<div class="skeleton" style="width: 80%; height: 12px;"></div>
 						</div>
 					</div>
 				{:else if kind === "feed"}
