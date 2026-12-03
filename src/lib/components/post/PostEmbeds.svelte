@@ -77,7 +77,7 @@ function openLightbox(event: MouseEvent, url: string) {
 		{#if hasContentWarning(quoted)}
 			<!-- 引用元の CW は引用枠でも守る。本文・画像・作品は元の投稿を開いて展開したときだけ見せる（#319, #290） -->
 			<p class="quoted-post-content quoted-post-cw">
-				<span class="i-lucide-triangle-alert" aria-hidden="true"></span>
+				<span class="i-lucide-eye-off" aria-hidden="true"></span>
 				{contentWarningLabel(quoted)}
 			</p>
 		{:else}
