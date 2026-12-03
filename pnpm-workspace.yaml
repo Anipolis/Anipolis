@@ -1,4 +1,6 @@
 allowBuilds:
+  # posthog-js が使う。インストール時のスクリプトは寄付の案内を出すだけなので動かさない
+  core-js: false
   esbuild: true
   sharp: true
   simple-git-hooks: true
