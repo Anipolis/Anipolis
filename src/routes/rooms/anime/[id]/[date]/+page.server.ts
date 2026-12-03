@@ -9,14 +9,15 @@ import {
 } from "#lib/server/actions.ts";
 import { buildBroadcastEpisodeLog } from "#lib/server/broadcast-episode-log.ts";
 import {
+	countRoomPosts,
 	getAnime,
 	getAnimeRankingTrending,
 	getBroadcastRoomOverride,
 	getBroadcastRoomOverridesForAnime,
-	getBroadcastRoomPosts,
 	getBroadcastRoomScheduleSnapshotsForAnime,
 	getBroadcastRoomSession,
 	getEpisodeRoomById,
+	getLatestRoomPosts,
 } from "#lib/server/queries.ts";
 import { roomHashtag, stripTrailingRoomHashtag } from "#lib/server/room-hashtag.ts";
 import type { Anime, BroadcastRoomOverride, BroadcastRoomSession } from "#lib/types.ts";
@@ -118,8 +119,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		const slot = buildBroadcastEpisodeLog(anime, snapshots, overrides).find((entry) => entry.date === params.date);
 		if (slot && slot.start != null && slot.start === slot.end) episodeNumber = slot.start;
 	}
-	const [posts, trending, animeTrending] = await Promise.all([
-		getBroadcastRoomPosts(supabase, session.id, user?.id ?? null, { limit: 100, ascending: true }),
+	const roomRef = { kind: "broadcast", id: session.id } as const;
+	const [postPage, postCount, trending, animeTrending] = await Promise.all([
+		getLatestRoomPosts(supabase, roomRef, user?.id ?? null),
+		countRoomPosts(supabase, roomRef),
 		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
 		getAnimeRankingTrending(supabase, 5),
 	]);
@@ -136,8 +139,12 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 			posting_closes_at: session.posting_closes_at,
 			duration_minutes: session.duration_minutes,
 			title: episodeNumber != null ? `${anime.title} ${episodeNumber}話` : `${anime.title} 放送ルーム`,
+			has_older_posts: postPage.hasMore,
+			older_cursor: postPage.oldestCursor,
+			post_count: postCount?.count ?? null,
+			post_count_at: postCount?.countedAt ?? null,
 		},
-		posts,
+		posts: postPage.posts,
 		trending: trending.data ?? [],
 		animeTrending,
 		user,

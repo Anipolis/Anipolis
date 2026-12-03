@@ -4,6 +4,7 @@ import { onDestroy, onMount, tick, untrack } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
 import { timelineScroll } from "#lib/actions/timelineScroll.ts";
 import { canRenderAnimeOg } from "#lib/anime-og.ts";
+import BackLink from "#lib/components/BackLink.svelte";
 import LiveRoomPostCard from "#lib/components/LiveRoomPostCard.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -43,7 +44,7 @@ import {
 } from "#lib/utils/room-connection.ts";
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
-import { goto, invalidateAll } from "$app/navigation";
+import { invalidateAll } from "$app/navigation";
 
 let { data, form, headerActions }: { data: LiveRoomData; form: LiveRoomActionData; headerActions?: Snippet } = $props();
 
@@ -145,7 +146,41 @@ const displayedPosts = $derived(
 	postOrder === "oldest" ? allPosts : [...allPosts].sort((a, b) => comparePostsAsc(b, a)),
 );
 
+// ルーム全体の件数は、読み込んだ時点にサーバーで数えた数に、そのあと届いた新着と見えなくなった投稿を足し引きする
+let liveAddedCount = $state(0);
+// 数えたあとに見えなくなった投稿（削除・非表示など）。返信は件数に入らないので数えない
+let removedSinceCount = $state(0);
+$effect(() => {
+	// load をやり直すと（room は毎回新しいオブジェクト）、数え直した件数に新着も含まれるので数え直しに合わせる
+	void data.room;
+	untrack(() => {
+		liveAddedCount = 0;
+		removedSinceCount = 0;
+	});
+});
+const postCount = $derived(
+	data.room.post_count == null
+		? allPosts.length
+		: Math.max(allPosts.length, data.room.post_count + liveAddedCount - removedSinceCount),
+);
+const postCountLabel = $derived(postCount.toLocaleString("ja-JP"));
+
+/**
+ * 件数を数えたあとに作られた投稿の数。最初の100件より後ろの既存の投稿もライブ更新で取り込むので、
+ * 画面に無かった投稿をすべて足すと、件数に含まれている投稿を二重に数える
+ */
+function countPostsAfterCount(posts: readonly Post[]): number {
+	const countedAt = data.room.post_count_at ? Date.parse(data.room.post_count_at) : Number.NEGATIVE_INFINITY;
+	return posts.filter((post) => Date.parse(post.created_at) > countedAt).length;
+}
+
 let fetchingLive = false;
+// 取得中にまた取りに行く理由（新着の通知・自分の投稿）ができた。終わったらもう一度取る。
+// 捨てると、取得中に届いた投稿が次の通知か定期取得（最大15〜60秒）まで出ない
+let refetchRequested = false;
+// Realtime の通知をまとめるタイマー。投稿が続く間、見ている全員が1件ごとに差分APIを叩かないよう少し待つ
+let realtimeFetchTimer: ReturnType<typeof setTimeout> | undefined;
+const REALTIME_FETCH_DELAY_MS = 1000;
 
 // ライブ更新の接続状態(Realtime の購読状態 + 差分APIの成否)を畳み込んで表示に使う
 let connection = $state(createRoomConnectionState());
@@ -164,9 +199,8 @@ function dispatchConnection(event: RoomConnectionEvent) {
 	connection = untrack(() => reduceRoomConnection(connection, event));
 }
 
-async function handleExitRoom() {
-	await goto("/");
-}
+/** 「退出」の行き先。来たページへ戻り、直前がサイトの外なら作品ページ（作品の無いイベントはカレンダー）へ */
+const exitFallbackHref = $derived(data.anime ? `/anime/${data.anime.id}` : "/schedule");
 
 function shouldAutoFocusComposer() {
 	return !("ontouchstart" in window) && navigator.maxTouchPoints === 0;
@@ -248,6 +282,9 @@ const handleCreatePost: SubmitFunction = ({ cancel, formData }) => {
 			if (advanced) progressAdvance = advanced;
 			// 最初の投稿でルームができたときは、ルームの ID から読み直す
 			if (!data.room.session_id) await invalidateAll();
+			// 自分の投稿は最新の位置で見せる（上の方を読んでいても最新へ戻す）
+			isFollowingLatest = true;
+			unreadNewPostCount = 0;
 			// 自分の投稿は、ライブ更新と同じ差分APIで反映する（invalidateAll は load 全体の再実行で重い）
 			void fetchNewPosts();
 			isPosting = false;
@@ -335,8 +372,12 @@ async function fetchRoomPostPage(cursor: RoomPostCursor | null): Promise<RoomPos
  * 成否は接続状態に反映し、失敗したらそこまでの境界を残して次回その続きから取る。
  */
 async function fetchNewPosts() {
-	if (fetchingLive) return;
+	if (fetchingLive) {
+		refetchRequested = true;
+		return;
+	}
 	fetchingLive = true;
+	refetchRequested = false;
 	dispatchConnection({ type: "fetch_start" });
 	try {
 		const result = await fetchRoomPostPages(
@@ -347,13 +388,31 @@ async function fetchNewPosts() {
 		liveCursor = result.cursor;
 		const seen = new Set(allPosts.map((p) => p.id));
 		const fresh = result.posts.filter((p) => !seen.has(p.id) && !hiddenPostIds.has(p.id));
-		if (fresh.length > 0) extraPosts = [...extraPosts, ...fresh];
+		if (fresh.length > 0) {
+			extraPosts = [...extraPosts, ...fresh];
+			liveAddedCount += countPostsAfterCount(fresh);
+		}
 		dispatchConnection(
 			result.ok ? { type: "fetch_success", at: Date.now() } : { type: "fetch_failure", at: Date.now() },
 		);
 	} finally {
 		fetchingLive = false;
 	}
+	if (refetchRequested) void fetchNewPosts();
+}
+
+/** 裏に回したタブでは取りに行かない（戻ったときに handleVisibilityChange でまとめて追いつく） */
+function isPageHidden() {
+	return typeof document !== "undefined" && document.visibilityState === "hidden";
+}
+
+/** Realtime の新着の通知。少し待ってからまとめて1回取る */
+function scheduleRealtimeFetch() {
+	if (realtimeFetchTimer || isPageHidden()) return;
+	realtimeFetchTimer = setTimeout(() => {
+		realtimeFetchTimer = undefined;
+		void fetchNewPosts();
+	}, REALTIME_FETCH_DELAY_MS);
 }
 
 let resyncingStates = false;
@@ -391,6 +450,9 @@ async function resyncPostStates() {
 		for (const id of pendingStateCheckIds) if (!visibleIds.has(id)) pendingStateCheckIds.delete(id);
 		const next = applyPostStates(ids, visible, hiddenPostIds, replyCountOverrides);
 		if (!next.changed) return;
+		removedSinceCount += ids.filter(
+			(id) => visibleIds.has(id) && !hiddenPostIds.has(id) && next.hidden.has(id),
+		).length;
 		hiddenPostIds = next.hidden;
 		replyCountOverrides = next.replyCounts;
 	} catch {
@@ -608,25 +670,34 @@ $effect(() => {
 				table: "posts",
 				filter,
 			},
-			() => void fetchNewPosts(),
+			scheduleRealtimeFetch,
 		)
 		.subscribe((subscribeStatus) => {
 			if (!active) return;
 			dispatchConnection({ type: "realtime", status: subscribeStatus });
 		});
-	const pollId = setInterval(() => {
-		void fetchNewPosts();
-		void resyncPostStates();
-	}, livePollIntervalMs);
 	// 入室直後に一度取得して「最終更新」を確定させる(購読完了までの取りこぼしも拾う)。
 	// allPosts 等を effect の依存にしないよう untrack で呼ぶ
 	untrack(() => void fetchNewPosts());
 
 	return () => {
 		active = false;
-		clearInterval(pollId);
+		clearTimeout(realtimeFetchTimer);
+		realtimeFetchTimer = undefined;
 		void data.supabase.removeChannel(channel);
 	};
+});
+
+// Realtime が無効な環境向けの定期取得。間隔は放送中かどうかで変わるので、購読とは別の effect にする
+// （同じ effect だと、放送の始まりと終わりに見ている全員がチャンネルを張り直す）
+$effect(() => {
+	if (!mounted || status !== "open" || !data.room.session_id) return;
+	const pollId = setInterval(() => {
+		if (isPageHidden()) return;
+		void fetchNewPosts();
+		void resyncPostStates();
+	}, livePollIntervalMs);
+	return () => clearInterval(pollId);
 });
 
 function isNearLatestEdge(order: PostOrder = postOrder) {
@@ -636,8 +707,16 @@ function isNearLatestEdge(order: PostOrder = postOrder) {
 	return distanceToBottom <= latestEdgeThreshold;
 }
 
+/** 新しい順で一番下（古い側の端）に近づいたら、前の投稿を読み足す */
+const OLDER_EDGE_THRESHOLD = 300;
+
 function handlePostListScroll() {
-	if (!mounted || status !== "open") return;
+	if (!mounted) return;
+	if (postOrder === "newest" && postListEl && hasOlderPosts && !loadingOlder) {
+		const distanceToBottom = postListEl.scrollHeight - (postListEl.scrollTop + postListEl.clientHeight);
+		if (distanceToBottom <= OLDER_EDGE_THRESHOLD) void loadOlderPosts();
+	}
+	if (status !== "open") return;
 	const nearLatest = isNearLatestEdge();
 	isFollowingLatest = nearLatest;
 	if (nearLatest) unreadNewPostCount = 0;
@@ -775,11 +854,22 @@ function formatHMS(ms: number) {
 	return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 24時間を切ったら残り時間（時:分:秒）、それより先なら日時で出す（「167:59:59」のようにしない） */
+function untilLabel(prefix: string, targetMs: number, farLabel: (when: string) => string) {
+	const remaining = targetMs - now;
+	if (remaining < DAY_MS) return `${prefix} ${formatHMS(remaining)}`;
+	return farLabel(formatAiringTime(new Date(targetMs).toISOString()));
+}
+
 const timerLabel = $derived.by(() => {
 	if (isGlobalLobby) return "作品ルームはいつでも投稿できます";
 	if (isEpisodeRoom) {
 		if (status === "not_open") {
-			return data.room.opens_at_known ? `投稿受付まで ${formatHMS(openMs - now)}` : "まだ放送されていません";
+			return data.room.opens_at_known
+				? untilLabel("投稿受付まで", openMs, (when) => `${when}から投稿できます`)
+				: "まだ放送されていません";
 		}
 		if (liveAiring && now < new Date(liveAiring.scheduled_at).getTime()) {
 			return `放送開始まで ${formatHMS(new Date(liveAiring.scheduled_at).getTime() - now)}`;
@@ -787,7 +877,7 @@ const timerLabel = $derived.by(() => {
 		if (liveAiring) return `${airingHeading(liveAiring)} の実況中`;
 		return "いつでも実況・感想を投稿できます";
 	}
-	if (status === "not_open") return `開場まで ${formatHMS(openMs - now)}`;
+	if (status === "not_open") return untilLabel("開場まで", openMs, (when) => `${when}に開場`);
 	if (status === "open" && now < scheduledMs) return `放送開始まで ${formatHMS(scheduledMs - now)}`;
 	if (status === "open") return `投稿終了まで ${formatHMS(closeMs - now)}`;
 	return "このルームは終了しました";
@@ -832,10 +922,10 @@ function formatCompactDate(iso: string) {
 					{/if}
 				</span>
 				{@render headerActions?.()}
-				<button type="button" class="room-mobile-exit" onclick={handleExitRoom} aria-label="退出する">
+				<BackLink fallbackHref={exitFallbackHref} class="room-mobile-exit">
 					<span class="i-lucide-log-out" aria-hidden="true"></span>
 					<span>退出</span>
-				</button>
+				</BackLink>
 			</div>
 			{#if !isGlobalLobby && status !== "ended"}
 				<div class="header-bottom-row">
@@ -955,7 +1045,7 @@ function formatCompactDate(iso: string) {
 		{/if}
 
 		<div class="event-posts-header">
-			<span class="event-posts-count">{allPosts.length}件の実況</span>
+			<span class="event-posts-count">{postCountLabel}件の実況</span>
 			<!-- 接続状態は、問題があるとき（15秒ごとの更新に落ちた・止まった・失敗・オフライン・再接続中）だけ出す -->
 			{#if status === "open" && (shouldShowRoomConnectionStatus(connectionPhase) || reconnecting)}
 				<div class="room-connection room-connection--{connectionTone}">
@@ -1023,7 +1113,7 @@ function formatCompactDate(iso: string) {
 				use:timelineScroll={{ following: isFollowingLatest, newestFirst: postOrder === "newest" }}
 			>
 				<div class="room-post-list-content">
-					{#if isEpisodeRoom && hasOlderPosts && postOrder === "oldest"}
+					{#if hasOlderPosts && postOrder === "oldest"}
 						<button
 							type="button"
 							class="room-load-older"
@@ -1143,9 +1233,6 @@ function formatCompactDate(iso: string) {
 					</div>
 					<div class="mt-2 flex items-center justify-end gap-2">
 						{@render headerActions?.()}
-						<a href="/schedule" class="room-summary-back shrink-0 text-xs transition-colors">
-							← カレンダーへ戻る
-						</a>
 					</div>
 				</div>
 			</div>
@@ -1270,10 +1357,6 @@ function formatCompactDate(iso: string) {
 
 .room-summary-muted {
 	color: var(--color-text-muted);
-}
-
-.room-summary-back {
-	display: none;
 }
 
 .room-page-container {
@@ -1661,7 +1744,8 @@ function formatCompactDate(iso: string) {
 	white-space: nowrap;
 	line-height: 1.2;
 }
-.room-mobile-exit {
+/* 退出は BackLink（子のコンポーネント）の a なので :global で当てる */
+.room-mobile-bar :global(.room-mobile-exit) {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -1672,9 +1756,10 @@ function formatCompactDate(iso: string) {
 	font: inherit;
 	font-size: 12px;
 	font-weight: 700;
+	text-decoration: none;
 	cursor: pointer;
 }
-.room-mobile-exit:hover {
+.room-mobile-bar :global(.room-mobile-exit:hover) {
 	color: var(--color-accent-hover);
 }
 .room-mobile-timer.event-timer--open {

@@ -8,7 +8,14 @@ import {
 	toggleRepostAction,
 	updateEventAction,
 } from "#lib/server/actions.ts";
-import { getAnime, getAnimeRankingTrending, getEvent, getEventRoomPosts, isAdminUser } from "#lib/server/queries.ts";
+import {
+	countRoomPosts,
+	getAnime,
+	getAnimeRankingTrending,
+	getEvent,
+	getLatestRoomPosts,
+	isAdminUser,
+} from "#lib/server/queries.ts";
 import { eventBroadcastDateKey } from "#lib/utils/event-time.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -22,9 +29,11 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 	const event = await getEvent(supabase, params.id);
 	if (!event) throw error(404, "イベントが見つかりません");
 
-	const [anime, posts, trending, animeTrending, canManage] = await Promise.all([
+	const roomRef = { kind: "event", id: event.id } as const;
+	const [anime, postPage, postCount, trending, animeTrending, canManage] = await Promise.all([
 		event.anime_id ? getAnime(supabase, event.anime_id, user?.id ?? null) : Promise.resolve(null),
-		getEventRoomPosts(supabase, event.id, user?.id ?? null, { limit: 100, ascending: true }),
+		getLatestRoomPosts(supabase, roomRef, user?.id ?? null),
+		countRoomPosts(supabase, roomRef),
 		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
 		getAnimeRankingTrending(supabase, 5),
 		user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
@@ -49,8 +58,12 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 			posting_closes_at: postingClosesAt,
 			duration_minutes: event.duration_minutes,
 			title: event.title,
+			has_older_posts: postPage.hasMore,
+			older_cursor: postPage.oldestCursor,
+			post_count: postCount?.count ?? null,
+			post_count_at: postCount?.countedAt ?? null,
 		},
-		posts,
+		posts: postPage.posts,
 		trending: trending.data ?? [],
 		animeTrending,
 		user,

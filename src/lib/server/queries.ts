@@ -1261,55 +1261,6 @@ export async function getEventPosts(
 	});
 }
 
-/**
- * 放送ルームの投稿を broadcast_room_session_id で直接取得する。
- * ルームのホットパスなのでハッシュタグ経由ではなくセッションIDの等価検索＋インデックスで引く。
- */
-export async function getBroadcastRoomPosts(
-	supabase: SupabaseClient<Database>,
-	sessionId: string,
-	userId: string | null,
-	options: { limit?: number; ascending?: boolean; sinceCreatedAt?: string } = {},
-): Promise<Post[]> {
-	const { limit = 100, ascending = false, sinceCreatedAt } = options;
-
-	let query = supabase
-		.from("posts")
-		.select(POST_LIST_SELECT)
-		.eq("broadcast_room_session_id", sessionId)
-		.is("parent_id", null);
-	if (sinceCreatedAt) query = query.gt("created_at", sinceCreatedAt);
-	const { data: rawPosts } = await query.order("created_at", { ascending: false }).limit(limit);
-	const orderedPosts = ascending ? [...(rawPosts ?? [])].reverse() : rawPosts;
-
-	// ルーム内ではそのルームのミュートを適用しない（明示的に入室しているため）
-	return enrichPostsWithCounts(supabase, (orderedPosts ?? []) as unknown as RawPost[], userId, {
-		includeMutedRoomPosts: true,
-	});
-}
-
-/**
- * イベントルームの投稿を event_id で直接取得する（放送ルームの getBroadcastRoomPosts と同様）。
- */
-export async function getEventRoomPosts(
-	supabase: SupabaseClient<Database>,
-	eventId: string,
-	userId: string | null,
-	options: { limit?: number; ascending?: boolean; sinceCreatedAt?: string } = {},
-): Promise<Post[]> {
-	const { limit = 100, ascending = false, sinceCreatedAt } = options;
-
-	let query = supabase.from("posts").select(POST_LIST_SELECT).eq("event_id", eventId).is("parent_id", null);
-	if (sinceCreatedAt) query = query.gt("created_at", sinceCreatedAt);
-	const { data: rawPosts } = await query.order("created_at", { ascending: false }).limit(limit);
-	const orderedPosts = ascending ? [...(rawPosts ?? [])].reverse() : rawPosts;
-
-	// ルーム内ではそのルームのミュートを適用しない（明示的に入室しているため）
-	return enrichPostsWithCounts(supabase, (orderedPosts ?? []) as unknown as RawPost[], userId, {
-		includeMutedRoomPosts: true,
-	});
-}
-
 const EPISODE_ROOM_SELECT = "id, anime_id, kind, episode_number, special_key, label, opens_at, merged_into";
 
 /** 話数ルームを話数で引く（153）。無ければ null */
@@ -1601,6 +1552,68 @@ export async function getEpisodeRoomPosts(
 
 /** ルームの種類と ID（放送ルームはセッション ID、イベントルームはイベント ID、話数ルームはルーム ID） */
 export type RoomRef = { kind: "broadcast" | "event" | "episode_room"; id: string };
+
+/** ルームの投稿だけに絞る（返信は除く）。放送ルーム・イベントルーム・話数ルームの ID はそれぞれの列で等価検索する */
+function roomPostsQuery<Q extends { eq(column: string, value: string): Q; is(column: string, value: null): Q }>(
+	query: Q,
+	room: RoomRef,
+): Q {
+	const column =
+		room.kind === "event"
+			? "event_id"
+			: room.kind === "episode_room"
+				? "episode_room_id"
+				: "broadcast_room_session_id";
+	return query.eq(column, room.id).is("parent_id", null);
+}
+
+/**
+ * ルームの最新の投稿を limit 件取り、古い順に並べて返す（ロビー・イベント・日付のルームの初めの表示）。
+ * 続きの有無と前へ読み足す境界は、ミュートワード・ブロックで除外する前の取得行で決める。
+ */
+export async function getLatestRoomPosts(
+	supabase: SupabaseClient<Database>,
+	room: RoomRef,
+	userId: string | null,
+	limit = 100,
+): Promise<{ posts: Post[]; hasMore: boolean; oldestCursor: TimelineCursor | null }> {
+	const { data, error } = await roomPostsQuery(supabase.from("posts").select(POST_LIST_SELECT), room)
+		.order("created_at", { ascending: false })
+		.order("id", { ascending: false })
+		.limit(limit);
+	if (error) console.error("getLatestRoomPosts error:", error);
+	const rawPosts = [...((data ?? []) as unknown as RawPost[])].reverse();
+	// ルーム内ではそのルームのミュートを適用しない（明示的に入室しているため）
+	const posts = await enrichPostsWithCounts(supabase, rawPosts, userId, { includeMutedRoomPosts: true });
+	const oldest = rawPosts[0];
+	return {
+		posts,
+		hasMore: rawPosts.length === limit,
+		oldestCursor: oldest ? { createdAt: oldest.created_at, id: oldest.id } : null,
+	};
+}
+
+/**
+ * ルームの投稿の件数（返信を除く）。RLS で見えない投稿（削除・非表示・鍵アカウント）は数えない。
+ * ミュート・ブロックで画面から外す投稿は含むので、画面の件数より少し多いことがある。取れなければ null。
+ * countedAt は数え始めた時刻。画面はこれより後に作られた投稿だけを件数に足す
+ * （それ以前の投稿は、あとから読み込んでも件数に含まれている）
+ */
+export async function countRoomPosts(
+	supabase: SupabaseClient<Database>,
+	room: RoomRef,
+): Promise<{ count: number; countedAt: string } | null> {
+	const countedAt = new Date().toISOString();
+	const { count, error } = await roomPostsQuery(
+		supabase.from("posts").select("id", { count: "exact", head: true }),
+		room,
+	);
+	if (error) {
+		console.error("countRoomPosts error:", error);
+		return null;
+	}
+	return count == null ? null : { count, countedAt };
+}
 
 /** 取得済みの境界（created_at と id）より後ろだけに絞る。同じ created_at の投稿を落とさないよう id でも比べる */
 function afterCursorFilter(cursor: TimelineCursor): string {

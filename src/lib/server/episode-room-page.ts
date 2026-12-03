@@ -3,6 +3,7 @@ import { airingOnAirAt, OPENABLE_WITHOUT_ROOM } from "#lib/episode-room.ts";
 import { insertPostWithHashtags } from "#lib/server/actions.ts";
 import {
 	advanceMylistProgressFromRoom,
+	countRoomPosts,
 	ensureEpisodeRoom,
 	getAnimeRankingTrending,
 	getEpisodeRoomAirings,
@@ -50,10 +51,13 @@ export async function buildEpisodeRoomPageData(input: {
 	// 読み始める位置: ?airing= はその放送枠の開場から、放送中は最新から、それ以外はルームの最初から
 	const from = initialAiring ? "start" : liveAiring ? "latest" : "start";
 	const since = initialAiring?.posting_opens_at;
-	const [postPage, trending, animeTrending, olderExists] = await Promise.all([
+	const [postPage, postCount, trending, animeTrending, olderExists] = await Promise.all([
 		room
 			? getEpisodeRoomPosts(supabase, room.id, user?.id ?? null, { limit: 100, from, since })
 			: Promise.resolve({ posts: [], hasMore: false, oldestCursor: null }),
+		room
+			? countRoomPosts(supabase, { kind: "episode_room", id: room.id })
+			: Promise.resolve({ count: 0, countedAt: new Date().toISOString() }),
 		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
 		getAnimeRankingTrending(supabase, 5),
 		// 放送枠から読み始めたとき、それより前の投稿があるか（「前の投稿を読み込む」を出すか）
@@ -97,6 +101,8 @@ export async function buildEpisodeRoomPageData(input: {
 			has_older_posts: hasOlderPosts,
 			// 前へ読み足す境界（ミュート・ブロックで除外する前の最古の行）
 			older_cursor: postPage.oldestCursor,
+			post_count: postCount?.count ?? null,
+			post_count_at: postCount?.countedAt ?? null,
 		},
 		posts,
 		trending: trending.data ?? [],

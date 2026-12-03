@@ -7,10 +7,11 @@ import {
 	toggleRepostAction,
 } from "#lib/server/actions.ts";
 import {
+	countRoomPosts,
 	getAnime,
 	getAnimeRankingTrending,
-	getBroadcastRoomPosts,
 	getGlobalAnimeLobbySession,
+	getLatestRoomPosts,
 } from "#lib/server/queries.ts";
 import { roomHashtag, stripTrailingRoomHashtag } from "#lib/server/room-hashtag.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -24,8 +25,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 	if (!session) throw error(404, "作品ルームが見つかりません");
 
 	const hashtag = roomHashtag(anime);
-	const [posts, trending, animeTrending] = await Promise.all([
-		getBroadcastRoomPosts(supabase, session.id, user?.id ?? null, { limit: 100, ascending: true }),
+	const roomRef = { kind: "broadcast", id: session.id } as const;
+	const [postPage, postCount, trending, animeTrending] = await Promise.all([
+		getLatestRoomPosts(supabase, roomRef, user?.id ?? null),
+		countRoomPosts(supabase, roomRef),
 		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
 		getAnimeRankingTrending(supabase, 5),
 	]);
@@ -42,8 +45,12 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 			posting_closes_at: session.posting_closes_at,
 			duration_minutes: session.duration_minutes,
 			title: `${anime.title} 作品ルーム`,
+			has_older_posts: postPage.hasMore,
+			older_cursor: postPage.oldestCursor,
+			post_count: postCount?.count ?? null,
+			post_count_at: postCount?.countedAt ?? null,
 		},
-		posts,
+		posts: postPage.posts,
 		trending: trending.data ?? [],
 		animeTrending,
 		user,
