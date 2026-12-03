@@ -18,11 +18,6 @@ import {
 	getBroadcastRoomSession,
 	getEpisodeRoomById,
 } from "#lib/server/queries.ts";
-import { getRoomExitSurveyLoadState, ROOM_EXIT_SURVEY_VERSION } from "#lib/server/room-exit-survey.ts";
-import {
-	createRoomExperimentServiceClient,
-	getActiveRoomExperimentRunForAnime as getActiveExperimentRun,
-} from "#lib/server/room-experiments.ts";
 import { roomHashtag, stripTrailingRoomHashtag } from "#lib/server/room-hashtag.ts";
 import type { Anime, BroadcastRoomOverride, BroadcastRoomSession } from "#lib/types.ts";
 import {
@@ -36,7 +31,7 @@ import type { Actions, PageServerLoad } from "./$types";
 // 過去ルームの表示専用セッション。かつては閲覧時にフォールバックがセッション行を
 // 偽装生成して表示していたが、しょぼい絶対化でDBへの偽装生成を廃止したため、
 // 「行が無い閉場済みルーム」はこの合成オブジェクトで履歴閲覧だけを復元する
-// （投稿は締切済みで不可、投稿・アンケート等の参照は空を返す）。
+// （投稿は締切済みで不可、投稿の参照は空を返す）。
 const SYNTHETIC_ROOM_SESSION_ID = "00000000-0000-0000-0000-000000000000";
 
 function synthesizeClosedRoomSession(
@@ -123,16 +118,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		const slot = buildBroadcastEpisodeLog(anime, snapshots, overrides).find((entry) => entry.date === params.date);
 		if (slot && slot.start != null && slot.start === slot.end) episodeNumber = slot.start;
 	}
-	// 合成セッションは実セッション行が無く、アンケート送信が実セッション検証で
-	// 400 になるため、実験・退室アンケートは無効化する（experimentRunId も付けない）
-	const isSyntheticSession = session.id === SYNTHETIC_ROOM_SESSION_ID;
-	const roomExperimentSupabase = user && !isSyntheticSession ? createRoomExperimentServiceClient() : null;
-	const [posts, trending, animeTrending, roomExperimentRun, roomExitSurveyLoadState] = await Promise.all([
+	const [posts, trending, animeTrending] = await Promise.all([
 		getBroadcastRoomPosts(supabase, session.id, user?.id ?? null, { limit: 100, ascending: true }),
 		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
 		getAnimeRankingTrending(supabase, 5),
-		roomExperimentSupabase ? getActiveExperimentRun(roomExperimentSupabase, anime.id) : Promise.resolve(null),
-		getRoomExitSurveyLoadState(supabase, user?.id, session.id),
 	]);
 
 	return {
@@ -152,16 +141,6 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		trending: trending.data ?? [],
 		animeTrending,
 		user,
-		roomExperiment: {
-			enabled: Boolean(user && roomExperimentRun),
-			sessionId: roomExperimentRun ? session.id : undefined,
-		},
-		roomExitSurvey: {
-			experimentRunId: roomExperimentRun?.id ?? null,
-			alreadyAnswered: roomExitSurveyLoadState.alreadyAnswered,
-			postCount: roomExitSurveyLoadState.postCount,
-			surveyVersion: ROOM_EXIT_SURVEY_VERSION,
-		},
 	};
 };
 

@@ -102,14 +102,6 @@ export async function buildEpisodeRoomPageData(input: {
 		trending: trending.data ?? [],
 		animeTrending,
 		user,
-		// 実験・退室アンケートは放送枠（セッション）単位の仕組みなので、話数ルームでは使わない
-		roomExperiment: { enabled: false },
-		roomExitSurvey: {
-			experimentRunId: null,
-			alreadyAnswered: true,
-			postCount: 0,
-			surveyVersion: "",
-		},
 	};
 }
 

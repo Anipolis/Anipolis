@@ -39,8 +39,6 @@ it("sends with Enter but preserves IME confirmation and Shift+Enter", async () =
 			user_metadata: {},
 			created_at: "2026-09-08T00:00:00Z",
 		},
-		roomExperiment: { enabled: false },
-		roomExitSurvey: { experimentRunId: null, alreadyAnswered: false, postCount: 0, surveyVersion: "test" },
 	};
 	const target = document.body.appendChild(document.createElement("div"));
 	const component = mount(LiveRoomView, { target, props: { data, form: null } });

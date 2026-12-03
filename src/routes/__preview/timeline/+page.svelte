@@ -67,8 +67,6 @@ const roomData = $derived({
 		aud: "authenticated",
 		created_at: "2026-09-08T00:00:00Z",
 	},
-	roomExperiment: { enabled: false },
-	roomExitSurvey: { experimentRunId: null, alreadyAnswered: false, postCount: 0, surveyVersion: "preview" },
 } satisfies LiveRoomData);
 
 function addPost() {

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount, untrack } from "svelte";
+import { analyticsRegion, identifyUser, initAnalytics } from "#lib/analytics.ts";
 import { recordNavigation } from "#lib/back-navigation.ts";
 import AccountBoundary from "#lib/components/AccountBoundary.svelte";
 import DevEnvBadge from "#lib/components/DevEnvBadge.svelte";
@@ -13,6 +14,7 @@ import { type RoomReminder, unreadRoomReminderCount } from "#lib/room-reminders.
 import { isNoindexPath } from "#lib/seo.ts";
 import { composeOpen } from "#lib/stores/compose.ts";
 import { notificationCountsRefresh, roomReminders } from "#lib/stores/notifications.ts";
+import { PUBLIC_POSTHOG_KEY, PUBLIC_POSTHOG_REGION } from "$app/env/public";
 import { afterNavigate, invalidate } from "$app/navigation";
 import { navigating, page } from "$app/state";
 import type { LayoutProps } from "./$types";
@@ -142,7 +144,13 @@ $effect.pre(() => {
 	};
 });
 
+// 利用状況の計測（PostHog）。鍵が無い環境では何もしない。人はユーザー ID だけで結び付ける
+$effect(() => {
+	identifyUser(data.user?.id ?? null);
+});
+
 onMount(() => {
+	initAnalytics({ key: PUBLIC_POSTHOG_KEY, region: analyticsRegion(PUBLIC_POSTHOG_REGION) });
 	const {
 		data: { subscription },
 	} = data.supabase.auth.onAuthStateChange((_event, newSession) => {

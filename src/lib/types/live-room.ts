@@ -40,16 +40,6 @@ export type LiveRoomData = {
 	trending: TrendingHashtag[];
 	animeTrending: Anime[];
 	user: User | null;
-	roomExperiment: {
-		enabled: boolean;
-		sessionId?: string | undefined;
-	};
-	roomExitSurvey: {
-		experimentRunId: string | null;
-		alreadyAnswered: boolean;
-		postCount: number;
-		surveyVersion: string;
-	};
 };
 
 /** 話数ルームへの投稿で進んだマイリストの話数（188） */

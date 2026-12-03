@@ -76,21 +76,6 @@ export const API_RATE_RULES: RateRule[] = [
 	{ name: "room-posts", pattern: /^\/api\/rooms\/posts$/, limit: 60, windowMs: 60_000 },
 	// 投稿画像の固定リンク。投稿欄のプレビュー（最大4枚）と外部からの参照で使う
 	{ name: "media", pattern: /^\/api\/media\//, methods: ["GET"], limit: 120, windowMs: 60_000 },
-	{
-		name: "room-experiment-visit",
-		pattern: /^\/api\/room-experiment-visits$/,
-		methods: ["POST"],
-		limit: 60,
-		windowMs: 60_000,
-	},
-	{
-		name: "room-experiment-visit-update",
-		pattern: /^\/api\/room-experiment-visits\/[^/]+\/(heartbeat|exit)$/,
-		methods: ["POST"],
-		limit: 180,
-		windowMs: 60_000,
-	},
-	{ name: "room-exit-survey", pattern: /^\/api\/room-exit-surveys$/, methods: ["POST"], limit: 20, windowMs: 60_000 },
 	{ name: "account-switch", pattern: /^\/api\/account-switch$/, methods: ["POST"], limit: 10, windowMs: 60_000 },
 	// 通知ページの表示ごとに 1 回呼ばれる。タブ切替の連打を許容しつつ自動化は抑える
 	{

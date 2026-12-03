@@ -1,6 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { json, redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
+import { analyticsRegion } from "#lib/analytics.ts";
+import { isAnalyticsProxyPath, proxyAnalyticsRequest } from "#lib/server/analytics-proxy.ts";
 import { isBetaGateEnabled, isBetaMember } from "#lib/server/discord.ts";
 import { getAssuranceLevel, isAdminMfaRequired, isMfaExemptPath, needsMfaChallenge } from "#lib/server/mfa.ts";
 import { isAdminAccount } from "#lib/server/queries.ts";
@@ -9,6 +11,7 @@ import { supabaseTarget } from "#lib/supabase-target.ts";
 import { dev } from "$app/env";
 import {
 	PUBLIC_ANIPOLIS_ENV,
+	PUBLIC_POSTHOG_REGION,
 	PUBLIC_SUPABASE_ANON_KEY,
 	PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 	PUBLIC_SUPABASE_URL,
@@ -23,6 +26,17 @@ function isPublicPath(pathname: string): boolean {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	// 計測（PostHog）の中継。ログインやβの確認より前に、そのまま PostHog へ渡す
+	if (isAnalyticsProxyPath(event.url.pathname)) {
+		let clientAddress: string | null = null;
+		try {
+			clientAddress = event.getClientAddress();
+		} catch {
+			// アドレスを取得できないアダプターでは付けない
+		}
+		return proxyAnalyticsRequest(event.request, event.url, analyticsRegion(PUBLIC_POSTHOG_REGION), clientAddress);
+	}
+
 	const supabaseUrl = PUBLIC_SUPABASE_URL;
 	const supabaseKey = PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? PUBLIC_SUPABASE_ANON_KEY;
 	if (!supabaseUrl || !supabaseKey) throw new Error("Supabase public environment variables are not configured");

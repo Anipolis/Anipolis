@@ -4,7 +4,6 @@ import { onDestroy, onMount, tick, untrack } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
 import { timelineScroll } from "#lib/actions/timelineScroll.ts";
 import { canRenderAnimeOg } from "#lib/anime-og.ts";
-import ExitSurveyModal from "#lib/components/ExitSurveyModal.svelte";
 import LiveRoomPostCard from "#lib/components/LiveRoomPostCard.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -21,8 +20,9 @@ import {
 	type RoomPostPage,
 	selectStateCheckIds,
 } from "#lib/room-live-sync.ts";
+import { type RoomVisit, startRoomVisit } from "#lib/room-visit-analytics.ts";
 import type { LiveRoomActionData, LiveRoomData, RoomProgressAdvance } from "#lib/types/live-room.ts";
-import type { Post, RoomAiring, RoomExitSurveyComparisonWithX, RoomExitSurveyNextParticipation } from "#lib/types.ts";
+import type { Post, RoomAiring } from "#lib/types.ts";
 import { isPostContinuation } from "#lib/utils/post-presentation.ts";
 import {
 	createRoomConnectionState,
@@ -84,12 +84,8 @@ let postOrder = $state<PostOrder>("oldest");
 let knownPostIds = new Set<string>();
 let isFollowingLatest = $state(true);
 let unreadNewPostCount = $state(0);
-let enteredAt = Date.now();
-let localSurveyPostCount = $state(0);
-let surveyOpen = $state(false);
-let surveyHandled = $state(false);
-let surveySubmitting = $state(false);
-let surveyErrorMessage: string | null = $state(null);
+// 滞在の計測（入った・投稿した・出た）。送り方は room-visit-analytics.ts に任せる
+let roomVisit: RoomVisit | undefined;
 
 let previousVirtualKeyboardOverlaysContent: boolean | undefined;
 let removeRoomKeyboardListeners: (() => void) | undefined;
@@ -126,7 +122,6 @@ const ogDescription = $derived(
 const ogImage = $derived(data.anime && canRenderAnimeOg(data.anime) ? `/og/anime/${data.anime.id}` : null);
 const charCount = $derived(postContent.length);
 const overLimit = $derived(charCount > maxLen);
-const surveyPostCount = $derived(data.roomExitSurvey.postCount + localSurveyPostCount);
 // ライブ更新で受信した投稿（load 由来の data.posts とは別に保持し、ID でマージする）
 let extraPosts = $state<Post[]>([]);
 // 新着取得の境界。表示中の投稿ではなく、取得した行の境界で進める（#320）
@@ -142,14 +137,7 @@ function handleOpenRepliesChange(postId: string, replyIds: string[]) {
 	if (replyIds.length > 0) openReplyIds.set(postId, replyIds);
 	else openReplyIds.delete(postId);
 }
-let roomExperimentVisitId: string | null = null;
-let roomExperimentHeartbeatTimer: ReturnType<typeof setInterval> | undefined;
-let roomExperimentExitSent = false;
 let mobileViewportQuery: MediaQueryList | null = null;
-
-function getRoomExperimentVisitStorageKey(sessionId: string) {
-	return `room-experiment-visit:${sessionId}`;
-}
 
 const allPosts = $derived(mergeRoomPosts(data.posts, extraPosts, hiddenPostIds, replyCountOverrides));
 
@@ -176,180 +164,8 @@ function dispatchConnection(event: RoomConnectionEvent) {
 	connection = untrack(() => reduceRoomConnection(connection, event));
 }
 
-function getRoomExperimentClientVisitKey(sessionId: string) {
-	const storageKey = getRoomExperimentVisitStorageKey(sessionId);
-	const existingKey = sessionStorage.getItem(storageKey);
-	if (existingKey) return existingKey;
-	const generatedKey = crypto.randomUUID();
-	sessionStorage.setItem(storageKey, generatedKey);
-	return generatedKey;
-}
-
-function clearRoomExperimentHeartbeatTimer() {
-	if (!roomExperimentHeartbeatTimer) return;
-	clearInterval(roomExperimentHeartbeatTimer);
-	roomExperimentHeartbeatTimer = undefined;
-}
-
-async function startRoomExperimentTracking() {
-	const sessionId = data.roomExperiment?.sessionId;
-	if (!data.user || !data.roomExperiment?.enabled || !sessionId) return;
-	try {
-		const res = await fetch("/api/room-experiment-visits", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({
-				...(data.room.kind === "event" ? { event_id: sessionId } : { session_id: sessionId }),
-				client_visit_key: getRoomExperimentClientVisitKey(sessionId),
-			}),
-		});
-		if (res.status === 204 || !res.ok) return;
-		const body = (await res.json()) as {
-			visit_id?: string;
-			heartbeat_interval_ms?: number;
-		};
-		if (!body.visit_id) return;
-		roomExperimentVisitId = body.visit_id;
-		roomExperimentExitSent = false;
-		const intervalMs = body.heartbeat_interval_ms ?? 30_000;
-		clearRoomExperimentHeartbeatTimer();
-		roomExperimentHeartbeatTimer = setInterval(() => void sendRoomExperimentHeartbeat(), intervalMs);
-	} catch {
-		// Tracking is best-effort and must not affect room viewing.
-	}
-}
-
-async function sendRoomExperimentHeartbeat() {
-	if (!roomExperimentVisitId || roomExperimentExitSent) return;
-	try {
-		await fetch(`/api/room-experiment-visits/${roomExperimentVisitId}/heartbeat`, { method: "POST" });
-	} catch {
-		// Best-effort.
-	}
-}
-
-// 退出ビーコンの送信のみを担う。sessionStorage のキー削除はここでは行わない:
-// アプリ内遷移(onDestroy)や一時的な pagehide でも呼ばれるため、キーを残しておき、
-// 同一タブで戻ってきたときに同じ visit 行を再利用できるようにする。
-// 明示的な退出(退出ボタン→leaveRoom)でのみ clearRoomExperimentVisitKey() でキーを破棄する。
-function sendRoomExperimentExit() {
-	if (!roomExperimentVisitId || roomExperimentExitSent) return;
-	roomExperimentExitSent = true;
-	clearRoomExperimentHeartbeatTimer();
-	const url = `/api/room-experiment-visits/${roomExperimentVisitId}/exit`;
-	if (typeof navigator === "undefined") return;
-	if (navigator.sendBeacon?.(url)) return;
-	void fetch(url, { method: "POST", keepalive: true }).catch(() => undefined);
-}
-
-// 明示退出時のみ visit キーを破棄する。次回入場は新しい visit として扱われる。
-// 一時離席(アプリ内遷移)ではキーを残すため、再入場は同じ visit 行に集約される。
-function clearRoomExperimentVisitKey() {
-	const sessionId = data.roomExperiment?.sessionId;
-	if (sessionId) sessionStorage.removeItem(getRoomExperimentVisitStorageKey(sessionId));
-}
-
-function getStayedSeconds() {
-	return Math.max(0, Math.floor((Date.now() - enteredAt) / 1000));
-}
-
-function shouldShowExitSurvey() {
-	if (surveyHandled) return false;
-	if (!data.user) return false;
-	if (!data.roomExitSurvey.experimentRunId) return false;
-	if (data.roomExitSurvey.alreadyAnswered) return false;
-	return getStayedSeconds() >= 180 || surveyPostCount >= 1;
-}
-
-async function leaveRoom() {
-	clearRoomExperimentVisitKey();
-	sendRoomExperimentExit();
-	await goto("/");
-}
-
 async function handleExitRoom() {
-	if (shouldShowExitSurvey()) {
-		surveyErrorMessage = null;
-		surveyOpen = true;
-		return;
-	}
-	surveyHandled = true;
-	await leaveRoom();
-}
-
-type RoomExitSurveySubmitAnswers = {
-	overallRating: number;
-	sharedExperienceRating: number;
-	readabilityRating: number;
-	nextParticipation: RoomExitSurveyNextParticipation;
-	comparisonWithX: RoomExitSurveyComparisonWithX;
-	goodPoints: string | null;
-	improvementPoints: string | null;
-};
-
-async function postRoomExitSurvey(action: "submit" | "skip", answers?: RoomExitSurveySubmitAnswers) {
-	const res = await fetch("/api/room-exit-surveys", {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify({
-			action,
-			anime_id: data.anime?.id ?? null,
-			...(data.room.kind === "event"
-				? { event_id: data.room.session_id }
-				: { broadcast_room_session_id: data.room.session_id }),
-			experiment_run_id: data.roomExitSurvey.experimentRunId,
-			survey_version: data.roomExitSurvey.surveyVersion,
-			stayed_seconds: getStayedSeconds(),
-			post_count: surveyPostCount,
-			...(answers ? { answers } : {}),
-		}),
-	});
-	if (!res.ok) throw new Error(`room exit survey failed: ${res.status}`);
-}
-
-async function handleSurveySubmit(answers: RoomExitSurveySubmitAnswers) {
-	if (surveySubmitting) return;
-	surveySubmitting = true;
-	surveyErrorMessage = null;
-	try {
-		await postRoomExitSurvey("submit", answers);
-		surveyHandled = true;
-		surveyOpen = false;
-		await leaveRoom();
-	} catch (error) {
-		console.error("room exit survey submit failed:", error);
-		surveyErrorMessage = "送信に失敗しました。通信状況を確認してもう一度お試しください。";
-	} finally {
-		surveySubmitting = false;
-	}
-}
-
-async function handleSurveySkip() {
-	if (surveySubmitting) return;
-	surveySubmitting = true;
-	surveyErrorMessage = null;
-	try {
-		await postRoomExitSurvey("skip");
-	} catch (error) {
-		console.error("room exit survey skip failed:", error);
-	} finally {
-		surveyHandled = true;
-		surveySubmitting = false;
-		surveyOpen = false;
-		await leaveRoom();
-	}
-}
-
-function handleRoomExperimentPageHide(event: PageTransitionEvent) {
-	if (event.persisted) {
-		clearRoomExperimentHeartbeatTimer();
-		return;
-	}
-	sendRoomExperimentExit();
-}
-
-function handleRoomExperimentPageShow(event: PageTransitionEvent) {
-	if (event.persisted) void startRoomExperimentTracking();
+	await goto("/");
 }
 
 function shouldAutoFocusComposer() {
@@ -427,7 +243,7 @@ const handleCreatePost: SubmitFunction = ({ cancel, formData }) => {
 		if (result.type === "success") {
 			// update()（applyAction）は成功時にフォーカスをリセットして入力欄から外すので呼ばない。
 			// 連投中にフォーカスが外れ、その間に打った文字が入力欄に入らなくなるため
-			localSurveyPostCount += 1;
+			roomVisit?.posted();
 			const advanced = result.data?.["progressAdvance"] as RoomProgressAdvance | undefined;
 			if (advanced) progressAdvance = advanced;
 			// 最初の投稿でルームができたときは、ルームの ID から読み直す
@@ -656,13 +472,17 @@ onMount(() => {
 		void focusComposerTextarea();
 	}
 	window.addEventListener("pointerdown", handleWindowPointerDown, true);
-	window.addEventListener("pagehide", handleRoomExperimentPageHide);
-	window.addEventListener("pageshow", handleRoomExperimentPageShow);
 	window.addEventListener("online", handleOnline);
 	window.addEventListener("offline", handleOffline);
 	document.addEventListener("visibilitychange", handleVisibilityChange);
 	if (!navigator.onLine) dispatchConnection({ type: "offline" });
-	void startRoomExperimentTracking();
+	roomVisit = startRoomVisit({
+		room_kind: data.room.kind,
+		room_id: data.room.session_id || null,
+		anime_id: data.anime?.id ?? null,
+		episode_number: data.room.episode_number ?? null,
+		on_air: liveAiring != null,
+	});
 });
 
 onDestroy(() => {
@@ -673,17 +493,13 @@ onDestroy(() => {
 		virtualKeyboard.overlaysContent = previousVirtualKeyboardOverlaysContent;
 	}
 	clearInterval(intervalId);
-
-	clearRoomExperimentHeartbeatTimer();
+	roomVisit?.end();
 	if (typeof window !== "undefined") {
 		window.removeEventListener("pointerdown", handleWindowPointerDown, true);
-		window.removeEventListener("pagehide", handleRoomExperimentPageHide);
-		window.removeEventListener("pageshow", handleRoomExperimentPageShow);
 		window.removeEventListener("online", handleOnline);
 		window.removeEventListener("offline", handleOffline);
 		document.removeEventListener("visibilitychange", handleVisibilityChange);
 	}
-	sendRoomExperimentExit();
 });
 
 function handleMobileViewportChange(event: MediaQueryListEvent) {
@@ -1338,15 +1154,6 @@ function formatCompactDate(iso: string) {
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
 	</aside>
 </div>
-
-{#if surveyOpen}
-	<ExitSurveyModal
-		submitting={surveySubmitting}
-		errorMessage={surveyErrorMessage}
-		onSubmit={handleSurveySubmit}
-		onSkip={handleSurveySkip}
-	/>
-{/if}
 
 <style>
 .composer-note {

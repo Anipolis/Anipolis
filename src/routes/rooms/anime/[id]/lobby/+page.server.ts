@@ -47,16 +47,6 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		trending: trending.data ?? [],
 		animeTrending,
 		user,
-		roomExperiment: {
-			enabled: false,
-			sessionId: undefined,
-		},
-		roomExitSurvey: {
-			experimentRunId: null,
-			alreadyAnswered: false,
-			postCount: 0,
-			surveyVersion: "room_exit_v1",
-		},
 	};
 };
 

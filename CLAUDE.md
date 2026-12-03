@@ -17,6 +17,8 @@ For PR reviews, follow the `Code Review Rules` in `AGENTS.md`.
 
 When building or changing any screen, read `docs/ux-guidelines.md` first and follow it (colors, button kinds, wording, forms). It records UI decisions already made; change that document before changing a screen against it.
 
+Usage analytics, surveys and A/B experiments go through PostHog. Screen code only calls `track()` / `featureVariant()` from `#lib/analytics.ts`; do not write tracking, heartbeat or survey logic inside screens. Event names and properties are typed in `AnalyticsEvents`. See `docs/analytics.md`.
+
 ## Architecture
 
 ### Data Flow
