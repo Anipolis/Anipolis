@@ -1,4 +1,4 @@
-# macOS dummy files
+# macOS dummy file
 .DS_Store
 
 # Node.js dependencies
@@ -31,14 +31,6 @@ scripts/local/
 # Supabase temporary metadata
 supabase/.temp/
 
-# Environment variables
-.env
-.env.*
-!.env.example
-
-# Personal references
-refs/
-
 # ローカル同期(scripts/scheduled)のログ
 .sync-logs/
 
@@ -50,3 +42,11 @@ docs/professor-*.md
 
 # 個人の VS Code ワークスペース設定
 *.code-workspace
+
+# Variables
+.env
+.env.*
+!.env.example
+
+# Personal references
+refs/
