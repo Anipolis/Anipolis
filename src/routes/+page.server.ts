@@ -122,7 +122,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 			quoteAnimeId
 				? supabase
 						.from("anime")
-						.select("id, title, title_en, cover_url, official_hashtag")
+						.select("id, title, title_en, cover_url, official_hashtag, type, season")
 						.eq("id", Number(quoteAnimeId))
 						.single()
 				: Promise.resolve({ data: null }),

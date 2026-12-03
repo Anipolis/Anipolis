@@ -399,7 +399,7 @@ describe("PostComposer の引用作品", () => {
 				cover_url: null,
 				official_hashtag: ["#frieren"],
 				type: "TV",
-				aired_from: "2023-09-29",
+				season: "2023-fall",
 			},
 		});
 		await tick();
@@ -407,7 +407,7 @@ describe("PostComposer の引用作品", () => {
 		const card = target.querySelector(".composer-anime-preview .anime-quote-card");
 		expect(card?.tagName).toBe("DIV");
 		expect(card?.querySelector(".anime-quote-title")?.textContent).toBe("葬送のフリーレン");
-		expect(card?.querySelector(".anime-quote-meta")?.textContent).toContain("2023年");
+		expect(card?.querySelector(".anime-quote-meta")?.textContent?.trim()).toBe("TV・2023年秋");
 		expect(target.textContent).not.toContain("#frieren");
 		expect(target.querySelector("input[name=anime_id]")?.getAttribute("value")).toBe("a1");
 		await cleanup();

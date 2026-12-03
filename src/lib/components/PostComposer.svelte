@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
+import { animeCardMeta } from "#lib/anime-labels.ts";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import type { CollectionShare } from "#lib/collections.ts";
 import {
@@ -42,6 +43,8 @@ interface AnimeResult {
 	official_hashtag?: string[] | null;
 	type?: string | null;
 	aired_from?: string | null;
+	/** 「2026-spring」。引用カードの「TV・2026年春」に使う */
+	season?: string | null;
 }
 
 interface UserResult {
@@ -749,7 +752,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 						anime={{
 							title: chipAnimeTitle(selectedAnime),
 							cover_url: selectedAnime.cover_url,
-							meta: animePickMeta(selectedAnime),
+							meta: animeCardMeta(selectedAnime),
 						}}
 					/>
 					<button

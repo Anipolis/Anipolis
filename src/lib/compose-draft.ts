@@ -36,6 +36,9 @@ export interface ComposeDraftAnime {
 	title_en: string | null;
 	cover_url: string | null;
 	official_hashtag?: string[] | null;
+	/** 引用カードの「TV・2026年春」（下書きから戻したときもタイムラインと同じ書き方にする） */
+	type?: string | null;
+	season?: string | null;
 }
 
 export interface ComposeDraft {
