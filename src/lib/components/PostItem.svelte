@@ -102,7 +102,7 @@ function closeQuoteModal() {
 					href="/anime/{post.relatedAnime.id}"
 					class="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--accent-muted)] px-3 py-1 text-sm text-[var(--color-accent)] no-underline transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-accent-hover)]"
 				>
-					<span class="i-lucide-tv h-3.5 w-3.5"></span>
+					<span class="i-lucide-film h-3.5 w-3.5"></span>
 					{post.relatedAnime.title}
 				</a>
 			{/if}

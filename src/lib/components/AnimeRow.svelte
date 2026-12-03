@@ -36,7 +36,7 @@ let {
 		{#if coverUrl}
 			<img src={coverThumbSrc(coverUrl)} {@attach coverThumbFallback(coverUrl)} alt="" loading="lazy">
 		{:else}
-			<span class="anime-row-cover-empty i-lucide-clapperboard" aria-hidden="true"></span>
+			<span class="anime-row-cover-empty i-lucide-film" aria-hidden="true"></span>
 		{/if}
 	</span>
 	<span class="anime-row-text">

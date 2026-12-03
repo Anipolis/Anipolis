@@ -78,7 +78,7 @@ async function saveFavorites(animeIds: number[]) {
 								{#if anime.cover_url}
 									<img src={anime.cover_url} alt="" loading="lazy">
 								{:else}
-									<span class="favorite-cover-empty i-lucide-clapperboard" aria-hidden="true"></span>
+									<span class="favorite-cover-empty i-lucide-film" aria-hidden="true"></span>
 								{/if}
 							</span>
 							<span class="favorite-card-title">{anime.title}</span>

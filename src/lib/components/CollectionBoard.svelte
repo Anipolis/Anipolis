@@ -695,7 +695,7 @@ function onWindowKeyDown(event: KeyboardEvent) {
 					draggable="false"
 				>
 			{:else}
-				<span class="board-cover-empty i-lucide-clapperboard"></span>
+				<span class="board-cover-empty i-lucide-film"></span>
 			{/if}
 		</div>
 	{/if}
