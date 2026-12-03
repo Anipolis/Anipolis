@@ -388,3 +388,28 @@ describe("PostComposer draft persistence", () => {
 		await cleanup();
 	});
 });
+
+describe("PostComposer の引用作品", () => {
+	it("引用する作品はタグではなくタイムラインと同じカードで出す", async () => {
+		const { target, cleanup } = mountComposer({
+			initialAnime: {
+				id: "a1",
+				title: "葬送のフリーレン",
+				title_en: null,
+				cover_url: null,
+				official_hashtag: ["#frieren"],
+				type: "TV",
+				aired_from: "2023-09-29",
+			},
+		});
+		await tick();
+
+		const card = target.querySelector(".composer-anime-preview .anime-quote-card");
+		expect(card?.tagName).toBe("DIV");
+		expect(card?.querySelector(".anime-quote-title")?.textContent).toBe("葬送のフリーレン");
+		expect(card?.querySelector(".anime-quote-meta")?.textContent).toContain("2023年");
+		expect(target.textContent).not.toContain("#frieren");
+		expect(target.querySelector("input[name=anime_id]")?.getAttribute("value")).toBe("a1");
+		await cleanup();
+	});
+});

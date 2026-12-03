@@ -3002,6 +3002,13 @@ textarea {
 .anime-quote-card:hover {
 	background: var(--color-hover);
 }
+/* 投稿欄のプレビュー。リンクではないので押せる見た目にしない */
+.anime-quote-card--static {
+	cursor: default;
+}
+.anime-quote-card--static:hover {
+	background: var(--color-surface);
+}
 
 .exchange-share-inline {
 	position: relative;

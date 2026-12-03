@@ -26,6 +26,7 @@ import { enhance } from "$app/forms";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import AnimeExchangeResult from "./AnimeExchangeResult.svelte";
+import AnimeQuoteCard from "./AnimeQuoteCard.svelte";
 import AnimeRow from "./AnimeRow.svelte";
 import CollectionShareCard from "./CollectionShareCard.svelte";
 import ComposerRoomPicker from "./ComposerRoomPicker.svelte";
@@ -700,26 +701,8 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 				{/if}
 			</div>
 
-			{#if selectedAnime || selectedCwAnime || selectedRoom}
+			{#if selectedCwAnime || selectedRoom}
 				<div class="flex flex-wrap gap-2 mt-2 mb-0.5">
-					{#if selectedAnime}
-						<span class="composer-chip">
-							<span class="i-lucide-film shrink-0" aria-hidden="true"></span>
-							<span class="sr-only">引用作品:</span>
-							<span class="min-w-0 max-w-[18ch] truncate" title={selectedAnime.title}
-								>{chipAnimeTitle(selectedAnime)}</span
-							>
-							<button
-								type="button"
-								class="composer-chip-remove"
-								onclick={clearAnime}
-								aria-label="アニメ引用を削除"
-							>
-								✕
-							</button>
-						</span>
-					{/if}
-
 					{#if selectedCwAnime}
 						<span class="composer-chip">
 							<span class="i-lucide-eye-off shrink-0" aria-hidden="true"></span>
@@ -756,6 +739,27 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 							</button>
 						</span>
 					{/if}
+				</div>
+			{/if}
+
+			<!-- 引用する作品は、タイムラインと同じカードで出す -->
+			{#if selectedAnime}
+				<div class="composer-anime-preview">
+					<AnimeQuoteCard
+						anime={{
+							title: chipAnimeTitle(selectedAnime),
+							cover_url: selectedAnime.cover_url,
+							meta: animePickMeta(selectedAnime),
+						}}
+					/>
+					<button
+						type="button"
+						class="composer-anime-remove"
+						onclick={clearAnime}
+						aria-label="アニメ引用を削除"
+					>
+						✕
+					</button>
 				</div>
 			{/if}
 
@@ -1217,9 +1221,15 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 	border-radius: var(--radius-sm);
 	background: var(--color-bg);
 }
-.composer-collection-preview {
+.composer-collection-preview,
+.composer-anime-preview {
 	position: relative;
 }
+/* ✕と題名が重ならないよう、カードの右に✕の分を空ける */
+.composer-anime-preview :global(.anime-quote-card) {
+	padding-right: 40px;
+}
+.composer-anime-preview .composer-anime-remove,
 .composer-collection-preview .composer-anime-remove,
 .composer-exchange-preview .composer-anime-remove {
 	position: absolute;
