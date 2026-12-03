@@ -35,6 +35,8 @@ export type LiveRoomData = {
 		has_older_posts?: boolean;
 		/** 前へ読み足す境界（除外前の最古の行）。表示中の先頭投稿ではなくこれを使う */
 		older_cursor?: { createdAt: string; id: string } | null;
+		/** ルームの投稿の件数（返信を除く）。取れなかったときは null（画面は読み込んだ件数を出す） */
+		post_count?: number | null;
 	};
 	posts: Post[];
 	trending: TrendingHashtag[];

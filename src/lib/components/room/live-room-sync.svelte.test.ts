@@ -1,0 +1,193 @@
+import { mount, tick, unmount } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LiveRoomData } from "#lib/types/live-room.ts";
+import type { SubmitFunction } from "$app/forms";
+import LiveRoomView from "./LiveRoomView.svelte";
+
+const submitters = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock("$app/forms", () => ({
+	enhance: (form: HTMLFormElement, submit: unknown) => {
+		submitters.set(form.getAttribute("action") ?? "", submit);
+		return { destroy() {} };
+	},
+}));
+vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn() }));
+
+/** Realtime の INSERT の通知を、テストから送れるようにしたチャンネル */
+let realtimeInsert: (() => void) | null = null;
+const channel = {
+	on(_type: string, _filter: unknown, callback: () => void) {
+		realtimeInsert = callback;
+		return this;
+	},
+	subscribe() {
+		return this;
+	},
+};
+
+const user = {
+	id: "test",
+	aud: "authenticated",
+	app_metadata: {},
+	user_metadata: {},
+	created_at: "2026-09-08T00:00:00Z",
+};
+
+function roomData(room: Partial<LiveRoomData["room"]> = {}, anime: LiveRoomData["anime"] = null): LiveRoomData {
+	return {
+		supabase: { channel: () => channel, removeChannel: async () => "ok" } as unknown as LiveRoomData["supabase"],
+		anime,
+		room: {
+			session_id: "test",
+			date: "2026-09-08",
+			kind: "global",
+			hashtag: "test",
+			scheduled_at: "2026-09-08T00:00:00Z",
+			posting_opens_at: "2020-01-01T00:00:00Z",
+			posting_closes_at: "2099-01-01T00:00:00Z",
+			duration_minutes: null,
+			title: "テスト",
+			...room,
+		},
+		posts: [],
+		trending: [],
+		animeTrending: [],
+		user,
+	};
+}
+
+const emptyPage = () => new Response(JSON.stringify({ posts: [], nextCursor: null, hasMore: false }));
+let fetchMock: ReturnType<typeof vi.fn>;
+const roomPostFetches = () =>
+	fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/rooms/posts?")).length;
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | null = null;
+
+async function render(data: LiveRoomData) {
+	component = mount(LiveRoomView, { target, props: { data, form: null } });
+	await tick();
+}
+
+function setVisibility(state: "visible" | "hidden") {
+	Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+}
+
+beforeEach(() => {
+	submitters.clear();
+	realtimeInsert = null;
+	setVisibility("visible");
+	fetchMock = vi.fn(async () => emptyPage());
+	vi.stubGlobal("fetch", fetchMock);
+	target = document.body.appendChild(document.createElement("div"));
+});
+
+afterEach(async () => {
+	if (component) await unmount(component);
+	component = null;
+	target.remove();
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	setVisibility("visible");
+});
+
+describe("ライブ更新", () => {
+	it("取得中に投稿したら、取得が終わってからもう一度取る（自分の投稿が次の定期取得まで出ないことがない）", async () => {
+		let releaseFirst: () => void = () => {};
+		fetchMock.mockImplementationOnce(
+			() =>
+				new Promise<Response>((resolve) => {
+					releaseFirst = () => resolve(emptyPage());
+				}),
+		);
+		await render(roomData());
+		expect(roomPostFetches()).toBe(1);
+
+		const formData = new FormData();
+		formData.set("content", "きた");
+		const submit = submitters.get("?/createPost") as SubmitFunction;
+		const finish = submit({
+			cancel: () => {},
+			formData,
+		} as unknown as Parameters<SubmitFunction>[0]) as unknown as (input: unknown) => Promise<void>;
+		await finish({ result: { type: "success", data: { success: true } }, update: async () => {} });
+		// 取得中なので、まだ2回目は出さない
+		expect(roomPostFetches()).toBe(1);
+
+		releaseFirst();
+		await vi.waitFor(() => expect(roomPostFetches()).toBe(2));
+	});
+
+	it("Realtime の通知が続いても、少し待ってから1回だけ取る", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+		await render(roomData());
+		await vi.waitFor(() => expect(roomPostFetches()).toBe(1));
+		realtimeInsert?.();
+		realtimeInsert?.();
+		realtimeInsert?.();
+		expect(roomPostFetches()).toBe(1);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(roomPostFetches()).toBe(2);
+	});
+
+	it("裏に回したタブでは、通知も定期取得も取りに行かない", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+		await render(roomData());
+		await vi.waitFor(() => expect(roomPostFetches()).toBe(1));
+		setVisibility("hidden");
+		realtimeInsert?.();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(roomPostFetches()).toBe(1);
+	});
+});
+
+describe("古い投稿の読み足し", () => {
+	it("新しい順で一番下まで来たら、前の投稿を自動で読み足す（話数ルーム以外でも）", async () => {
+		await render(
+			roomData({ has_older_posts: true, older_cursor: { createdAt: "2026-09-08T00:00:00Z", id: "p1" } }),
+		);
+		const newest = [...target.querySelectorAll<HTMLButtonElement>(".room-order-toggle button")].find(
+			(button) => button.textContent?.trim() === "新しい順",
+		);
+		newest?.click();
+		await tick();
+		target.querySelector(".room-post-list")?.dispatchEvent(new Event("scroll"));
+		await vi.waitFor(() =>
+			expect(fetchMock.mock.calls.some(([url]) => String(url).includes("before_created_at="))).toBe(true),
+		);
+	});
+
+	it("時系列順では、ロビーでも「前の投稿を読み込む」を出す", async () => {
+		await render(roomData({ has_older_posts: true, older_cursor: null }));
+		expect(target.querySelector(".room-load-older")).not.toBeNull();
+	});
+});
+
+describe("表示", () => {
+	it("件数はルーム全体の数を出す", async () => {
+		await render(roomData({ post_count: 1234 }));
+		expect(target.querySelector(".event-posts-count")?.textContent).toBe("1,234件の実況");
+	});
+
+	it("開場まで24時間以上あるときは、残り時間ではなく日時を出す", async () => {
+		const opens = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+		await render(roomData({ kind: "episode", posting_opens_at: opens, scheduled_at: opens }));
+		const timer = target.querySelector(".room-mobile-timer")?.textContent ?? "";
+		expect(timer).toMatch(/^\d+\/\d+\(.\) \d\d:\d\dに開場$/);
+	});
+
+	it("開場まで24時間を切ったら、残り時間を出す", async () => {
+		const opens = new Date(Date.now() + 2 * 60 * 60 * 1000 + 30_000).toISOString();
+		await render(roomData({ kind: "episode", posting_opens_at: opens, scheduled_at: opens }));
+		expect(target.querySelector(".room-mobile-timer")?.textContent).toMatch(/^開場まで 02:00:\d\d$/);
+	});
+
+	it("退出は前のページへ戻り、直前がサイトの外なら作品ページへ（作品の無いルームはカレンダーへ）", async () => {
+		await render(roomData({}, { id: "42", title: "作品" } as LiveRoomData["anime"]));
+		expect(target.querySelector<HTMLAnchorElement>(".room-mobile-exit")?.getAttribute("href")).toBe("/anime/42");
+		if (component) await unmount(component);
+		await render(roomData());
+		expect(target.querySelector<HTMLAnchorElement>(".room-mobile-exit")?.getAttribute("href")).toBe("/schedule");
+	});
+});
