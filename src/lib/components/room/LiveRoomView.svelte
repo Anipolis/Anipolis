@@ -165,6 +165,15 @@ const postCount = $derived(
 );
 const postCountLabel = $derived(postCount.toLocaleString("ja-JP"));
 
+/**
+ * 件数を数えたあとに作られた投稿の数。最初の100件より後ろの既存の投稿もライブ更新で取り込むので、
+ * 画面に無かった投稿をすべて足すと、件数に含まれている投稿を二重に数える
+ */
+function countPostsAfterCount(posts: readonly Post[]): number {
+	const countedAt = data.room.post_count_at ? Date.parse(data.room.post_count_at) : Number.NEGATIVE_INFINITY;
+	return posts.filter((post) => Date.parse(post.created_at) > countedAt).length;
+}
+
 let fetchingLive = false;
 // 取得中にまた取りに行く理由（新着の通知・自分の投稿）ができた。終わったらもう一度取る。
 // 捨てると、取得中に届いた投稿が次の通知か定期取得（最大15〜60秒）まで出ない
@@ -381,7 +390,7 @@ async function fetchNewPosts() {
 		const fresh = result.posts.filter((p) => !seen.has(p.id) && !hiddenPostIds.has(p.id));
 		if (fresh.length > 0) {
 			extraPosts = [...extraPosts, ...fresh];
-			liveAddedCount += fresh.length;
+			liveAddedCount += countPostsAfterCount(fresh);
 		}
 		dispatchConnection(
 			result.ok ? { type: "fetch_success", at: Date.now() } : { type: "fetch_failure", at: Date.now() },

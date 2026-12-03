@@ -2,6 +2,7 @@ import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveRoomData } from "#lib/types/live-room.ts";
 import type { SubmitFunction } from "$app/forms";
+import { makeTimelinePosts } from "../fixtures/timeline";
 import LiveRoomView from "./LiveRoomView.svelte";
 
 const submitters = vi.hoisted(() => new Map<string, unknown>());
@@ -168,6 +169,20 @@ describe("表示", () => {
 	it("件数はルーム全体の数を出す", async () => {
 		await render(roomData({ post_count: 1234 }));
 		expect(target.querySelector(".event-posts-count")?.textContent).toBe("1,234件の実況");
+	});
+
+	it("数えたあとに読み込んだ既存の投稿は件数に足さず、数えたあとに作られた投稿だけを足す", async () => {
+		const [existing, fresh] = makeTimelinePosts();
+		if (!existing || !fresh) throw new Error("Missing fixture posts");
+		const posts = [
+			{ ...existing, id: "00000000-0000-4000-8000-000000000001", created_at: "2026-12-01T00:00:00.000Z" },
+			{ ...fresh, id: "00000000-0000-4000-8000-000000000002", created_at: "2026-12-04T00:00:00.000Z" },
+		];
+		fetchMock.mockImplementationOnce(
+			async () => new Response(JSON.stringify({ posts, nextCursor: null, hasMore: false })),
+		);
+		await render(roomData({ post_count: 200, post_count_at: "2026-12-02T00:00:00.000Z" }));
+		await vi.waitFor(() => expect(target.querySelector(".event-posts-count")?.textContent).toBe("201件の実況"));
 	});
 
 	it("開場まで24時間以上あるときは、残り時間ではなく日時を出す", async () => {

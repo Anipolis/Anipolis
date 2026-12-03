@@ -1595,9 +1595,15 @@ export async function getLatestRoomPosts(
 
 /**
  * ルームの投稿の件数（返信を除く）。RLS で見えない投稿（削除・非表示・鍵アカウント）は数えない。
- * ミュート・ブロックで画面から外す投稿は含むので、画面の件数より少し多いことがある。取れなければ null
+ * ミュート・ブロックで画面から外す投稿は含むので、画面の件数より少し多いことがある。取れなければ null。
+ * countedAt は数え始めた時刻。画面はこれより後に作られた投稿だけを件数に足す
+ * （それ以前の投稿は、あとから読み込んでも件数に含まれている）
  */
-export async function countRoomPosts(supabase: SupabaseClient<Database>, room: RoomRef): Promise<number | null> {
+export async function countRoomPosts(
+	supabase: SupabaseClient<Database>,
+	room: RoomRef,
+): Promise<{ count: number; countedAt: string } | null> {
+	const countedAt = new Date().toISOString();
 	const { count, error } = await roomPostsQuery(
 		supabase.from("posts").select("id", { count: "exact", head: true }),
 		room,
@@ -1606,7 +1612,7 @@ export async function countRoomPosts(supabase: SupabaseClient<Database>, room: R
 		console.error("countRoomPosts error:", error);
 		return null;
 	}
-	return count;
+	return count == null ? null : { count, countedAt };
 }
 
 /** 取得済みの境界（created_at と id）より後ろだけに絞る。同じ created_at の投稿を落とさないよう id でも比べる */
