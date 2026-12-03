@@ -18,6 +18,7 @@ let { data }: PageProps = $props();
 
 const collection = $derived(data.collection);
 const ownerName = $derived(collection.owner.display_name || collection.owner.username);
+const shareTitle = $derived(`${collection.title}（${ownerName}のコレクション）`);
 const updatedLabel = $derived(
 	new Date(collection.updated_at).toLocaleDateString("ja-JP", {
 		year: "numeric",
@@ -372,6 +373,9 @@ $effect(() => {
 								/>
 							</div>
 						{/if}
+						{#if collection.is_public}
+							<ShareMenu title={shareTitle} />
+						{/if}
 						<button
 							type="button"
 							class="collection-tool"
@@ -382,18 +386,24 @@ $effect(() => {
 							<span class="i-lucide-settings" aria-hidden="true"></span>
 						</button>
 					</div>
-				{:else if data.user}
-					<!-- 他の人のコレクションは、自分のコレクションとして取り込める（194） -->
+				{:else if data.user || collection.is_public}
 					<div class="collection-tools">
-						<button
-							type="button"
-							class="btn btn-secondary collection-import"
-							disabled={importing}
-							onclick={importCollection}
-						>
-							<span class="i-lucide-copy-plus" aria-hidden="true"></span>
-							{importing ? "取り込み中..." : "取り込む"}
-						</button>
+						<!-- 共有（#271）。メニューは右端そろえで開くので、右上の道具の並びに置く -->
+						{#if collection.is_public}
+							<ShareMenu title={shareTitle} />
+						{/if}
+						<!-- 他の人のコレクションは、自分のコレクションとして取り込める（194） -->
+						{#if data.user}
+							<button
+								type="button"
+								class="btn btn-secondary collection-import"
+								disabled={importing}
+								onclick={importCollection}
+							>
+								<span class="i-lucide-copy-plus" aria-hidden="true"></span>
+								{importing ? "取り込み中..." : "取り込む"}
+							</button>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -409,13 +419,6 @@ $effect(() => {
 			<p class="collection-meta">
 				{collectionKindPrefix(collection.kind)}{collection.items.length}作品・{updatedLabel}更新
 			</p>
-
-			<!-- 共有（#271）。非公開のコレクションは本人しか開けないので出さない -->
-			{#if collection.is_public}
-				<div class="collection-actions">
-					<ShareMenu title="{collection.title}（{ownerName}のコレクション）" />
-				</div>
-			{/if}
 		</header>
 
 		{#if data.isOwn}
@@ -645,12 +648,6 @@ $effect(() => {
 	margin: 0;
 	color: var(--color-text-muted);
 	font-size: 13px;
-}
-.collection-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin-top: 4px;
 }
 .collection-grid {
 	display: grid;
