@@ -74,10 +74,7 @@ const stripItems = $derived(stripOverflow > 0 ? share.items.slice(0, stripColumn
 		<span class="collection-share-strip" bind:clientWidth={stripWidth}>
 			{#each stripItems as item, index (item.id)}
 				{#if stripOverflow > 0 && index === stripItems.length - 1}
-					<span class="collection-share-more">
-						{@render cover(item, false)}
-						<span class="collection-share-more-count">+{stripOverflow}</span>
-					</span>
+					<span class="collection-share-cover collection-share-more">+{stripOverflow}</span>
 				{:else}
 					{@render cover(item)}
 				{/if}
@@ -172,24 +169,9 @@ a.collection-share:hover {
 	width: auto;
 	border-radius: 4px;
 }
-/* 右端の「+残りの数」。その枠のカバーを暗くして数を重ねる */
+/* 右端の「+残りの数」。カバーの無い作品と同じ灰色の枠に数だけ出す */
 .collection-share-more {
-	position: relative;
-	display: flex;
-	min-width: 0;
-}
-.collection-share-more .collection-share-cover {
-	flex: 1;
-}
-.collection-share-more-count {
-	position: absolute;
-	inset: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 4px;
-	background: rgba(0, 0, 0, 0.6);
-	color: #fff;
+	color: var(--color-text);
 	font-size: 16px;
 	font-weight: 800;
 }
