@@ -706,7 +706,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 						<span
 							class="inline-flex items-center gap-1.5 max-w-full rounded-full border border-blue-500/50 bg-blue-950/40 px-3 py-1 text-sm font-semibold leading-tight text-blue-300"
 						>
-							<span class="i-lucide-clapperboard shrink-0" aria-hidden="true"></span>
+							<span class="i-lucide-film shrink-0" aria-hidden="true"></span>
 							<span class="sr-only">引用作品:</span>
 							<span class="min-w-0 max-w-[18ch] truncate" title={selectedAnime.title}
 								>{animeQuoteChipLabel(selectedAnime)}</span
@@ -876,7 +876,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					aria-label="アニメを引用"
 					title="アニメを引用"
 				>
-					<span class="i-lucide-clapperboard" aria-hidden="true"></span>
+					<span class="i-lucide-film" aria-hidden="true"></span>
 					<span class="composer-tool-label">アニメ</span>
 				</button>
 

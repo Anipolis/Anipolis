@@ -193,8 +193,10 @@ function isActive(path: string): boolean {
 					stroke-linejoin="round"
 					aria-hidden="true"
 				>
-					<rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-					<path d="M16 2l-4 5-4-5" />
+					<path d="M8 2v4" />
+					<path d="M16 2v4" />
+					<rect width="18" height="18" x="3" y="4" rx="2" />
+					<path d="M3 10h18" />
 				</svg>
 				{#if unreadReminderCount > 0}
 					<span class="mobile-tab-dot" role="status" aria-label="放送前のお知らせがあります"></span>
