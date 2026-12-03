@@ -26,9 +26,6 @@
 | `/api/anime/search`, `/api/users/search` | 全 | 30 / 10s | 60 / 10s |
 | `/api/anime/count` | 全 | 30 / 10s | 60 / 10s |
 | `/api/rooms/posts` | 全 | 60 / 60s | 120 / 60s |
-| `/api/room-experiment-visits` | POST | 60 / 60s | 120 / 60s |
-| `/api/room-experiment-visits/*/(heartbeat\|exit)` | POST | 180 / 60s | 300 / 60s |
-| `/api/room-exit-surveys` | POST | 20 / 60s | 40 / 60s |
 | `/api/account-switch` | POST | 10 / 60s | 20 / 60s |
 
 > WAF 側はコード側より**やや緩め**の閾値にして、正常系を巻き込まずにインメモリ制限をすり抜けた濫用だけを止める二段構えにするのが安全。運用ログを見て調整する。

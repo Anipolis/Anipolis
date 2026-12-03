@@ -224,6 +224,8 @@ Error handling:
 
 `docs/ux-guidelines.md` holds the concrete UI rules already decided for Anipolis (accent color usage, button kinds, wording, forms, external links). Follow it when building or changing screens, and when reviewing a PR that touches UI, report places that contradict it.
 
+Usage analytics, surveys and A/B experiments go through PostHog (`docs/analytics.md`). Screen code only calls `track()` / `featureVariant()` from `#lib/analytics.ts`. When reviewing, report tracking, heartbeat or survey logic written directly in a screen, and new collected data that is not reflected in the privacy policy.
+
 Anipolis should feel modern, socially alive, anime-community oriented, dense but readable, and emotionally expressive.
 
 Good UI direction:

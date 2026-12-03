@@ -75,32 +75,4 @@ describe("isApiRateLimited", () => {
 		expect(isApiRateLimited("/api/anime/search", "GET", ipA)).toBe(true);
 		expect(isApiRateLimited("/api/anime/search", "GET", ipB)).toBe(false);
 	});
-
-	it("limits room experiment visit creation by POST", () => {
-		const ip = `ip-room-experiment-create-${Math.random()}`;
-		for (let i = 0; i < 60; i += 1) {
-			expect(isApiRateLimited("/api/room-experiment-visits", "POST", ip)).toBe(false);
-		}
-		expect(isApiRateLimited("/api/room-experiment-visits", "POST", ip)).toBe(true);
-		expect(isApiRateLimited("/api/room-experiment-visits", "GET", ip)).toBe(false);
-	});
-
-	it("shares a bucket for room experiment heartbeat and exit", () => {
-		const ip = `ip-room-experiment-update-${Math.random()}`;
-		const visitId = "00000000-0000-4000-8000-000000000001";
-		for (let i = 0; i < 180; i += 1) {
-			expect(isApiRateLimited(`/api/room-experiment-visits/${visitId}/heartbeat`, "POST", ip)).toBe(false);
-		}
-		expect(isApiRateLimited(`/api/room-experiment-visits/${visitId}/exit`, "POST", ip)).toBe(true);
-		expect(isApiRateLimited(`/api/room-experiment-visits/${visitId}/heartbeat`, "GET", ip)).toBe(false);
-	});
-
-	it("limits room exit survey submissions by POST", () => {
-		const ip = `ip-room-exit-survey-${Math.random()}`;
-		for (let i = 0; i < 20; i += 1) {
-			expect(isApiRateLimited("/api/room-exit-surveys", "POST", ip)).toBe(false);
-		}
-		expect(isApiRateLimited("/api/room-exit-surveys", "POST", ip)).toBe(true);
-		expect(isApiRateLimited("/api/room-exit-surveys", "GET", ip)).toBe(false);
-	});
 });

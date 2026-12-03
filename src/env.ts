@@ -11,6 +11,9 @@ export const variables = defineEnvVars({
 	PUBLIC_ANIPOLIS_ENV: { public: true, schema: optional },
 	PUBLIC_CLOSED_BETA: { public: true, schema: optional },
 	PUBLIC_PASSKEY_ENABLED: { public: true, schema: optional },
+	// 利用状況の計測（PostHog）。鍵が無ければ計測しない。地域は us（既定）か eu
+	PUBLIC_POSTHOG_KEY: { public: true, schema: optional },
+	PUBLIC_POSTHOG_REGION: { public: true, schema: optional },
 
 	// サーバーだけ。実行時に読む
 	SUPABASE_SECRET_KEY: { schema: optional },
