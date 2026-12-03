@@ -746,7 +746,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 						<span
 							class="inline-flex items-center gap-1.5 max-w-full rounded-full border border-green-500/50 bg-green-950/40 px-3 py-1 text-sm font-semibold leading-tight text-green-300"
 						>
-							<span class="i-lucide-door-open shrink-0" aria-hidden="true"></span>
+							<span class="i-lucide-messages-square shrink-0" aria-hidden="true"></span>
 							<span class="min-w-0 max-w-[28ch] truncate"
 								>{[selectedRoom.anime?.title, selectedRoom.label].filter(Boolean).join(" ")}</span
 							>
@@ -900,7 +900,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					aria-label="ルームにリンク"
 					title="ルームにリンク"
 				>
-					<span class="i-lucide-door-open" aria-hidden="true"></span>
+					<span class="i-lucide-messages-square" aria-hidden="true"></span>
 					<span class="composer-tool-label">ルーム</span>
 				</button>
 			</fieldset>

@@ -45,7 +45,7 @@ function handleKeydown(event: KeyboardEvent) {
 >
 	{#if roomContext}
 		<a href={roomContext.href} class="post-detail-room">
-			<span class="i-lucide-door-open" aria-hidden="true"></span>
+			<span class="i-lucide-messages-square" aria-hidden="true"></span>
 			<span>{roomContext.title}</span>
 		</a>
 	{/if}
