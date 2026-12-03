@@ -17,6 +17,17 @@ const tierRows = $derived(
 			}))
 		: [],
 );
+
+// リストの1列に入る数（minmax(60px, 1fr)・間 6px）。幅がまだ分からないうち（SSR）は 0
+let stripWidth = $state(0);
+const stripColumns = $derived(stripWidth > 0 ? Math.max(1, Math.floor((stripWidth + 6) / 66)) : 0);
+// 入りきらないときは、右端の1枠を「+残りの数」にする。数は先頭12件ではなく全体（count）から出す
+const stripOverflow = $derived(
+	stripColumns > 0 && Math.max(share.count, share.items.length) > stripColumns
+		? Math.max(share.count, share.items.length) - (stripColumns - 1)
+		: 0,
+);
+const stripItems = $derived(stripOverflow > 0 ? share.items.slice(0, stripColumns) : share.items);
 </script>
 
 <!-- カバーが無い作品は、枠の真ん中に題名を出す（ランキングは横に題名があるので出さない） -->
@@ -60,9 +71,16 @@ const tierRows = $derived(
 			{/each}
 		</span>
 	{:else}
-		<span class="collection-share-strip">
-			{#each share.items as item (item.id)}
-				{@render cover(item)}
+		<span class="collection-share-strip" bind:clientWidth={stripWidth}>
+			{#each stripItems as item, index (item.id)}
+				{#if stripOverflow > 0 && index === stripItems.length - 1}
+					<span class="collection-share-more">
+						{@render cover(item, false)}
+						<span class="collection-share-more-count">+{stripOverflow}</span>
+					</span>
+				{:else}
+					{@render cover(item)}
+				{/if}
 			{/each}
 		</span>
 	{/if}
@@ -153,6 +171,27 @@ a.collection-share:hover {
 .collection-share-strip .collection-share-cover {
 	width: auto;
 	border-radius: 4px;
+}
+/* 右端の「+残りの数」。その枠のカバーを暗くして数を重ねる */
+.collection-share-more {
+	position: relative;
+	display: flex;
+	min-width: 0;
+}
+.collection-share-more .collection-share-cover {
+	flex: 1;
+}
+.collection-share-more-count {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	font-size: 16px;
+	font-weight: 800;
 }
 .collection-share-tiers,
 .collection-share-ranking {
