@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Anime } from "#lib/types.ts";
+import type { Anime, TrendingHashtag } from "#lib/types.ts";
 
 vi.mock("$app/state", () => ({ page: { data: { user: { id: "user-1" } } } }));
 
@@ -13,12 +13,12 @@ afterEach(async () => {
 	cleanup = null;
 });
 
-function renderPanel(animeTrending: Partial<Anime>[]) {
+function renderPanel(animeTrending: Partial<Anime>[], trending: TrendingHashtag[] = []) {
 	const target = document.createElement("div");
 	document.body.appendChild(target);
 	const component = mount(TrendingPanel, {
 		target,
-		props: { trending: [], animeTrending: animeTrending as Anime[] },
+		props: { trending, animeTrending: animeTrending as Anime[] },
 	});
 	flushSync();
 	cleanup = async () => {
@@ -53,5 +53,31 @@ describe("アニメトレンドの画像の並び", () => {
 		]);
 		const rows = [...target.querySelectorAll<HTMLElement>(".anime-trending-grid li")].map((li) => li.style.gridRow);
 		expect(rows).toEqual(["1 / span 2", "2 / span 2"]);
+	});
+});
+
+describe("トレンドの小見出し", () => {
+	const subheadings = (target: HTMLElement) =>
+		[...target.querySelectorAll(".trending-subheader")].map((el) => el.firstChild?.textContent?.trim());
+
+	it("ハッシュタグとアニメを同じ小見出しで並べ、アニメには作品一覧のトレンドへの続きを置く", () => {
+		const target = renderPanel(
+			[{ id: "1", title: "作品A", cover_url: null, recent_count: 3 }],
+			[{ name: "タグA", post_count: 5 } as TrendingHashtag],
+		);
+		expect(target.querySelector(".trending-header")?.textContent?.trim()).toBe("トレンド");
+		expect(subheadings(target)).toEqual(["ハッシュタグ", "アニメ"]);
+		expect(target.querySelector(".trending-more")?.getAttribute("href")).toBe("/anime?tab=trending");
+	});
+
+	it("空の小見出しは出さない", () => {
+		const target = renderPanel([{ id: "1", title: "作品A", cover_url: null, recent_count: 3 }]);
+		expect(subheadings(target)).toEqual(["アニメ"]);
+		expect(target.querySelector(".trending-empty")).toBeNull();
+	});
+
+	it("ハッシュタグも話題の作品も無いときはパネルごと出さない", () => {
+		const target = renderPanel([{ id: "1", title: "作品A", cover_url: null, recent_count: 0 }]);
+		expect(target.querySelector(".trending-panel")).toBeNull();
 	});
 });
