@@ -89,6 +89,30 @@ describe("shared reaction rows", () => {
 		// 行の中で合計 1 になるよう割るので、隣（測る前は 4:3）と縦横比の割合で幅を分ける
 		expect(Number(img.parentElement?.style.flexGrow)).toBeCloseTo(0.5 / (0.5 + 4 / 3));
 	});
+	it("keeps a measured image ratio when the signed URL is reissued on reload", async () => {
+		const signed = (token: string) =>
+			`https://example.supabase.co/storage/v1/object/sign/post-images/u/a.png?token=${token}`;
+		const props = $state({ post: { ...fixturePost(0), image_urls: [signed("first")] } });
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, { target, props });
+		cleanup.push(() => unmount(component));
+		await tick();
+		const img = target.querySelector<HTMLImageElement>(".post-image-row img");
+		if (!img) throw new Error("Missing image");
+		let loaded = true;
+		Object.defineProperty(img, "naturalWidth", { get: () => (loaded ? 600 : 0) });
+		Object.defineProperty(img, "naturalHeight", { get: () => (loaded ? 1200 : 0) });
+		img.dispatchEvent(new Event("load"));
+		await tick();
+
+		// タイムラインを読み直すと、同じ画像でも token だけが違う URL になる。新しい URL はまだ読み込み中
+		loaded = false;
+		props.post = { ...props.post, image_urls: [signed("second")] };
+		await tick();
+		const link = target.querySelector<HTMLElement>(".post-image-natural-link");
+		expect(link?.querySelector("img")?.getAttribute("src")).toBe(signed("second"));
+		expect(link?.style.aspectRatio).toBe("0.5 / 1");
+	});
 	it("keeps images and per-post likes in the room while suppressing repeated anime context", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(LiveRoomPostCard, {

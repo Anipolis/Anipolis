@@ -23,6 +23,12 @@ const post = $derived(controller.post);
 const PLACEHOLDER_RATIO = 4 / 3;
 let imageRatios = $state<Record<string, number>>({});
 
+// 画像の URL は期限付きで、ページを読み直すとクエリ（token）だけが変わることがある。
+// 測った比率はクエリを除いた URL で覚え、読み直しても仮の比率に戻らないようにする
+function ratioKey(url: string) {
+	return url.split("?")[0] ?? url;
+}
+
 const imageRows = $derived.by(() => {
 	const urls = post.image_urls ?? [];
 	const rows: { url: string; index: number }[][] = [];
@@ -33,14 +39,14 @@ const imageRows = $derived.by(() => {
 });
 
 function ratioOf(url: string) {
-	return imageRatios[url] ?? PLACEHOLDER_RATIO;
+	return imageRatios[ratioKey(url)] ?? PLACEHOLDER_RATIO;
 }
 
 function measureRatio(url: string): Attachment<HTMLImageElement> {
 	return (img) => {
 		const read = () => {
 			if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-				imageRatios[url] = img.naturalWidth / img.naturalHeight;
+				imageRatios[ratioKey(url)] = img.naturalWidth / img.naturalHeight;
 			}
 		};
 		if (img.complete) read();
