@@ -117,7 +117,7 @@ function handleKeydown(event: KeyboardEvent) {
 	<!-- CW 中は本文と画像・引用・トレード結果をまとめて隠す（#318） -->
 	<PostCwGuard {post}>
 		<PostText {content} />
-		<PostEmbeds {controller} animeCard={!roomContext} naturalImages />
+		<PostEmbeds {controller} animeCard={!roomContext} />
 	</PostCwGuard>
 	<ReactionErrorNotice feedback={controller.reactionFeedback} />
 	<PostActionBar {controller} id="post-actions-{post.id}" detail />

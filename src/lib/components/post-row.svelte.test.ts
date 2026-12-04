@@ -65,16 +65,18 @@ describe("shared reaction rows", () => {
 		}
 		expect(target.querySelector(".post-display-name")?.textContent).toContain("@");
 	});
-	it("lays detail images out in rows of two sized by each image's own ratio", async () => {
+	it.each([
+		["detail", PostDetail],
+		["timeline", PostRow],
+	] as const)("lays %s images out in rows of two sized by each image's own ratio", async (_, Component) => {
 		const urls = ["https://example.com/a.png", "https://example.com/b.png", "https://example.com/c.png"];
 		const target = document.body.appendChild(document.createElement("div"));
-		const component = mount(PostDetail, {
+		const component = mount(Component, {
 			target,
 			props: { post: { ...fixturePost(0), image_urls: urls } },
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		expect(target.querySelector(".post-images")).toBeNull();
 		const rows = [...target.querySelectorAll<HTMLElement>(".post-image-row")];
 		expect(rows.map((row) => row.querySelectorAll("img").length)).toEqual([2, 1]);
 		const img = rows[0]?.querySelector("img");
@@ -96,7 +98,7 @@ describe("shared reaction rows", () => {
 		cleanup.push(() => unmount(component));
 		await tick();
 		expect(target.querySelector(".post-inline-context")).toBeNull();
-		expect(target.querySelector(".post-image")?.getAttribute("width")).toBe("480");
+		expect(target.querySelector(".post-image-row img[alt='投稿画像 1']")).not.toBeNull();
 		expect(target.querySelector('[aria-label="いいね"]')).not.toBeNull();
 		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
@@ -193,7 +195,6 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 			expect(hidden?.getAttribute("aria-hidden")).toBe("true");
 			expect(hidden?.hasAttribute("inert")).toBe(true);
 			// 画像は折り畳みの中にある（外に出ていない）
-			// 詳細は元の比率で並べる別の部品（.post-image-natural）
 			expect(target.querySelector(".post-cw-content img[alt='投稿画像 1']")).not.toBeNull();
 			expect(target.querySelectorAll("img[alt='投稿画像 1']")).toHaveLength(1);
 

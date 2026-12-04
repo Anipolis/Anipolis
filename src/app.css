@@ -773,44 +773,6 @@ textarea {
 	background: rgba(0, 0, 0, 0.85);
 }
 
-/* --- 謚慕ｨｿ逕ｻ蜒上げ繝ｪ繝・ラ --- */
-.post-images {
-	display: grid;
-	grid-template-columns: repeat(2, 1fr);
-	gap: 4px;
-	margin-top: 10px;
-	border-radius: var(--radius);
-	overflow: hidden;
-}
-.post-images-single {
-	grid-template-columns: 1fr;
-}
-.post-image-link {
-	display: block;
-	aspect-ratio: 16 / 9;
-	overflow: hidden;
-	background: var(--color-border);
-	padding: 0;
-	border: none;
-	cursor: zoom-in;
-}
-.post-images-single .post-image-link {
-	aspect-ratio: auto;
-	max-height: 400px;
-}
-.post-image {
-	width: 100%;
-	aspect-ratio: 16 / 9;
-	object-fit: cover;
-	transition: opacity 0.15s;
-}
-.post-images-single .post-image {
-	aspect-ratio: auto;
-}
-.post-image:hover {
-	opacity: 0.9;
-}
-
 /* 繝ｩ繧､繝医・繝・け繧ｹ */
 .lightbox-content {
 	display: flex;
@@ -3675,11 +3637,6 @@ form + .repost-menu-item {
 	.global-search-form {
 		align-items: stretch;
 		flex-direction: column;
-	}
-
-	/* Post images: ensure full width on small screens */
-	.post-images {
-		max-width: 100%;
 	}
 }
 
