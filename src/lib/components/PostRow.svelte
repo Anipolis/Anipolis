@@ -372,6 +372,8 @@ function handleKeydown(event: KeyboardEvent) {
 	padding-left: var(--post-row-indent);
 }
 .post-row-body {
+	/* 一覧では画像の行を低めに止める（詳細は画面の 7 割まで） */
+	--post-image-row-max-height: min(400px, 60vh);
 	flex: 1;
 	min-width: 0;
 }
@@ -381,20 +383,8 @@ function handleKeydown(event: KeyboardEvent) {
 	line-height: 24px;
 	overflow-wrap: anywhere;
 }
-.post-row-body :global(.post-images) {
+.post-row-body :global(.post-images-natural) {
 	margin: 6px 0;
-	gap: 4px;
-}
-.post-row-body :global(.post-image-link) {
-	aspect-ratio: 16 / 9;
-	height: auto;
-	max-height: 300px;
-	border-radius: 4px;
-}
-.post-row-body :global(.post-image) {
-	width: 100%;
-	height: 100%;
-	object-fit: contain;
 }
 /* Fixed width so a growing like count never squeezes the text column. */
 .post-row-main :global(.post-footer-like) {

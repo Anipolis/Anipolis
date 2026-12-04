@@ -13,17 +13,21 @@ interface Props {
 	controller: PostController;
 	/** 引用した作品をカードで出す（ルームの中やルームの投稿では出さない） */
 	animeCard?: boolean;
-	/** 投稿詳細: 画像を切らず元の比率のまま、2列で行ごとに高さをそろえて並べる */
-	naturalImages?: boolean;
 }
 
-let { controller, animeCard = false, naturalImages = false }: Props = $props();
+let { controller, animeCard = false }: Props = $props();
 
 const post = $derived(controller.post);
 
 // 縦横比はデータに無いので、読み込んでから測る。測るまでは仮の比率で場所を取る
 const PLACEHOLDER_RATIO = 4 / 3;
 let imageRatios = $state<Record<string, number>>({});
+
+// 画像の URL は期限付きで、ページを読み直すとクエリ（token）だけが変わることがある。
+// 測った比率はクエリを除いた URL で覚え、読み直しても仮の比率に戻らないようにする
+function ratioKey(url: string) {
+	return url.split("?")[0] ?? url;
+}
 
 const imageRows = $derived.by(() => {
 	const urls = post.image_urls ?? [];
@@ -35,14 +39,14 @@ const imageRows = $derived.by(() => {
 });
 
 function ratioOf(url: string) {
-	return imageRatios[url] ?? PLACEHOLDER_RATIO;
+	return imageRatios[ratioKey(url)] ?? PLACEHOLDER_RATIO;
 }
 
 function measureRatio(url: string): Attachment<HTMLImageElement> {
 	return (img) => {
 		const read = () => {
 			if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-				imageRatios[url] = img.naturalWidth / img.naturalHeight;
+				imageRatios[ratioKey(url)] = img.naturalWidth / img.naturalHeight;
 			}
 		};
 		if (img.complete) read();
@@ -145,7 +149,8 @@ function openLightbox(event: MouseEvent, url: string) {
 	</p>
 {/if}
 
-{#if naturalImages && imageRows.length > 0}
+<!-- 画像は切らず元の比率のまま、2列で行ごとに高さをそろえて並べる -->
+{#if imageRows.length > 0}
 	<div class="post-images-natural">
 		{#each imageRows as row, r (r)}
 			{@const rowRatio = row.reduce((sum, image) => sum + ratioOf(image.url), 0)}
@@ -171,19 +176,6 @@ function openLightbox(event: MouseEvent, url: string) {
 			</div>
 		{/each}
 	</div>
-{:else if post.image_urls && post.image_urls.length > 0}
-	<div class="post-images" class:post-images-single={post.image_urls.length === 1}>
-		{#each post.image_urls as url, i}
-			<button
-				type="button"
-				class="post-image-link"
-				aria-label="画像 {i + 1} を拡大"
-				onclick={(e) => openLightbox(e, url)}
-			>
-				<img src={url} alt="投稿画像 {i + 1}" class="post-image" loading="lazy" width="480" height="270">
-			</button>
-		{/each}
-	</div>
 {/if}
 
 <style>
@@ -194,12 +186,12 @@ function openLightbox(event: MouseEvent, url: string) {
 	margin-top: 10px;
 }
 /* 横に並ぶ画像は幅を縦横比で分けるので、同じ高さになり、切れず余白も出ない。
-   行の高さは画面の 7 割までで、止めた分は行の幅が縮む */
+   行の高さは --post-image-row-max-height（既定は画面の 7 割）までで、止めた分は行の幅が縮む */
 .post-image-row {
 	display: flex;
 	align-items: flex-start;
 	gap: 4px;
-	max-width: calc(70vh * var(--row-ratio) + 4px * var(--row-gaps));
+	max-width: calc(var(--post-image-row-max-height, 70vh) * var(--row-ratio) + 4px * var(--row-gaps));
 }
 .post-image-natural-link {
 	display: block;

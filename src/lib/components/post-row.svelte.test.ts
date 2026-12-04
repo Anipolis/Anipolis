@@ -65,16 +65,18 @@ describe("shared reaction rows", () => {
 		}
 		expect(target.querySelector(".post-display-name")?.textContent).toContain("@");
 	});
-	it("lays detail images out in rows of two sized by each image's own ratio", async () => {
+	it.each([
+		["detail", PostDetail],
+		["timeline", PostRow],
+	] as const)("lays %s images out in rows of two sized by each image's own ratio", async (_, Component) => {
 		const urls = ["https://example.com/a.png", "https://example.com/b.png", "https://example.com/c.png"];
 		const target = document.body.appendChild(document.createElement("div"));
-		const component = mount(PostDetail, {
+		const component = mount(Component, {
 			target,
 			props: { post: { ...fixturePost(0), image_urls: urls } },
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		expect(target.querySelector(".post-images")).toBeNull();
 		const rows = [...target.querySelectorAll<HTMLElement>(".post-image-row")];
 		expect(rows.map((row) => row.querySelectorAll("img").length)).toEqual([2, 1]);
 		const img = rows[0]?.querySelector("img");
@@ -87,6 +89,30 @@ describe("shared reaction rows", () => {
 		// 行の中で合計 1 になるよう割るので、隣（測る前は 4:3）と縦横比の割合で幅を分ける
 		expect(Number(img.parentElement?.style.flexGrow)).toBeCloseTo(0.5 / (0.5 + 4 / 3));
 	});
+	it("keeps a measured image ratio when the signed URL is reissued on reload", async () => {
+		const signed = (token: string) =>
+			`https://example.supabase.co/storage/v1/object/sign/post-images/u/a.png?token=${token}`;
+		const props = $state({ post: { ...fixturePost(0), image_urls: [signed("first")] } });
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, { target, props });
+		cleanup.push(() => unmount(component));
+		await tick();
+		const img = target.querySelector<HTMLImageElement>(".post-image-row img");
+		if (!img) throw new Error("Missing image");
+		let loaded = true;
+		Object.defineProperty(img, "naturalWidth", { get: () => (loaded ? 600 : 0) });
+		Object.defineProperty(img, "naturalHeight", { get: () => (loaded ? 1200 : 0) });
+		img.dispatchEvent(new Event("load"));
+		await tick();
+
+		// タイムラインを読み直すと、同じ画像でも token だけが違う URL になる。新しい URL はまだ読み込み中
+		loaded = false;
+		props.post = { ...props.post, image_urls: [signed("second")] };
+		await tick();
+		const link = target.querySelector<HTMLElement>(".post-image-natural-link");
+		expect(link?.querySelector("img")?.getAttribute("src")).toBe(signed("second"));
+		expect(link?.style.aspectRatio).toBe("0.5 / 1");
+	});
 	it("keeps images and per-post likes in the room while suppressing repeated anime context", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(LiveRoomPostCard, {
@@ -96,7 +122,7 @@ describe("shared reaction rows", () => {
 		cleanup.push(() => unmount(component));
 		await tick();
 		expect(target.querySelector(".post-inline-context")).toBeNull();
-		expect(target.querySelector(".post-image")?.getAttribute("width")).toBe("480");
+		expect(target.querySelector(".post-image-row img[alt='投稿画像 1']")).not.toBeNull();
 		expect(target.querySelector('[aria-label="いいね"]')).not.toBeNull();
 		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
@@ -193,7 +219,6 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 			expect(hidden?.getAttribute("aria-hidden")).toBe("true");
 			expect(hidden?.hasAttribute("inert")).toBe(true);
 			// 画像は折り畳みの中にある（外に出ていない）
-			// 詳細は元の比率で並べる別の部品（.post-image-natural）
 			expect(target.querySelector(".post-cw-content img[alt='投稿画像 1']")).not.toBeNull();
 			expect(target.querySelectorAll("img[alt='投稿画像 1']")).toHaveLength(1);
 
