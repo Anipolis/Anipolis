@@ -144,7 +144,7 @@ describe("enrichPostsWithCounts の引用枠（#290）", () => {
 		const [post] = await enrichPostsWithCounts(client, [quotingPost()], "viewer");
 		expect(selects[0]).toContain("image_urls");
 		expect(selects[0]).toContain("anime:anime!posts_anime_id_fkey ( id, title )");
-		// 自己参照の JOIN は使わない（CLAUDE.md）
+		// 自己参照の JOIN は使わない（AGENTS.md）
 		expect(selects[0]).not.toContain("posts_quoted_post_id_fkey");
 		expect(post?.quoted_post?.image_urls).toEqual([
 			"https://signed.example/1760000000000-a.png",
