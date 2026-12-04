@@ -18,14 +18,16 @@ Stack: SvelteKit 3 + Svelte 5 (runes) + Vite 8 (`vite.config.js`, no `svelte.con
 - **Server DB**: Reads in `src/lib/server/queries.ts`, writes in `src/lib/server/actions.ts`, or a focused `src/lib/server/<feature>.ts`. Keep `+page.server.ts` thin; avoid route-local Supabase queries unless tiny and explicitly justified.
 - **Components**: Shared UI in `src/lib/components/` (PascalCase, local `Props`, no route `$types`, no direct DB calls).
 - **TS / Svelte 5**: Keep `@tsconfig/strictest`, avoid `any`, use `import type`, runes (`$props`/`$state`/`$derived`), form actions returning `fail(status, { message })`, reversible optimistic UI, and Japanese user-facing copy matching surrounding UI.
-- **Styling & a11y**: Follow `docs/ux-guidelines.md`. Use `src/app.css` CSS variables; preserve dark (primary) + `[data-theme="light"]`; mobile-first. No `autofocus`; icon-only buttons need `aria-label`; modals need `role="dialog"`, `aria-modal="true"`, labelled heading, `trapFocus`, Escape close.
-- **Reference docs**: `CLAUDE.md` (Supabase CLI & hazards), `docs/ux-guidelines.md`, `docs/branching.md`, `docs/staging.md`.
+- **Styling & a11y**: Follow `docs/ux-guidelines.md` (update it first before diverging). Use `src/app.css` CSS variables; preserve dark (primary) + `[data-theme="light"]`; mobile-first. No `autofocus`; icon-only buttons need `aria-label`; modals need `role="dialog"`, `aria-modal="true"`, labelled heading, `trapFocus`, Escape close.
+- **Analytics (PostHog)**: Route usage analytics, surveys, and A/B experiments through PostHog via `track()` / `featureVariant()` in `#lib/analytics.ts` (typed in `AnalyticsEvents`); never write tracking, heartbeat, or survey logic in screens (`docs/analytics.md`).
+- **Reference docs**: `docs/ux-guidelines.md`, `docs/analytics.md`, `docs/branching.md`, `docs/staging.md`.
 
 ## Supabase & Migrations
 
-- **Files**: `supabase/migrations/<NNN>_<name>.sql` using the **next unique sequential number** (e.g., `211_foo.sql`, **NOT** timestamps). Include RLS policies.
+- **Files**: `supabase/migrations/<NNN>_<name>.sql` using the **next unique sequential number** (e.g., `211_foo.sql`, **NOT** timestamps). Include RLS policies. First-time CLI setup: `pnpm exec supabase login` → `pnpm exec supabase link --project-ref <ref>` (demo seeds disabled by default).
 - **Apply order**: `pnpm staging:db-push` (dry-run) → `pnpm staging:db-push -- --apply` → `pnpm exec supabase db push --dry-run` → `pnpm exec supabase db push` → `pnpm supabase:types` (if altering `anime`, sync `anime_with_computed_broadcast_status` for `pnpm check:anime-view`).
-- **Prohibited**: Dashboard SQL Editor, `--include-all`, `supabase db reset` on linked project, re-applying `supabase/migrations_archive/`, and `CREATE INDEX CONCURRENTLY` (use plain `CREATE INDEX`; see `CLAUDE.md` for exceptions & `migration repair`).
+- **CLI transactions & repair**: Each migration file + history row runs as one implicit transaction (`LOCK TABLE` holds to EOF; no `BEGIN`/`COMMIT` needed; ignore the wrong autocommit comment in `132_like_repost_notification_dedupe.sql`). Use plain `CREATE INDEX`—avoid `CREATE INDEX CONCURRENTLY` (fails in batch tx; if truly required, isolate in its own file, run manually outside a tx, then `pnpm exec supabase migration repair --status applied <NNN>`). Newer CLIs (Aug 2026+) run `CONCURRENTLY`/`VACUUM`/`CLUSTER`/`ALTER SYSTEM` outside the batch after committing prior statements—keep them out of atomic files. Before any `migration repair`, verify real remote state (function bodies, policies, indexes), not just object presence or history rows.
+- **Prohibited**: Dashboard SQL Editor, `--include-all`, `supabase db reset` on linked project, and re-applying `supabase/migrations_archive/` (already applied in prod; kept for history).
 
 ## Tests, Commands & Workflow
 
@@ -35,7 +37,7 @@ Stack: SvelteKit 3 + Svelte 5 (runes) + Vite 8 (`vite.config.js`, no `svelte.con
   - `pnpm check` (read-only: biome + svelte-check + tsc + anime-view + node-version + corner-shape; does **not** auto-fix)
   - `pnpm lint:fix` / `pnpm format`, `pnpm test`, `pnpm build`, `pnpm deploy:dry-run` (CI), `pnpm supabase:migrations`, `pnpm supabase:types`
 - **Git & PRs** (`docs/branching.md`): Branch from `origin/master`; PR base is `master` (no `develop`, no direct push to `master`); **Squash merge** only.
-- **Scope & Safety**: Read nearby files + `CLAUDE.md` first; keep diffs minimal (no opportunistic refactors, mojibake cleanup, or hand-edited `pnpm-lock.yaml`). Run `pnpm check` (and `pnpm test` when justified) before finishing; report anything unverified. NEVER expose/commit `.env*` or secrets; QA only on staging; validate upload type/size & bucket policies; ask before destructive ops or prod data migrations.
+- **Scope & Safety**: Read nearby files first; keep diffs minimal (no opportunistic refactors, mojibake cleanup, or hand-edited `pnpm-lock.yaml`). Run `pnpm check` (and `pnpm test` when justified) before finishing; report anything unverified. NEVER expose/commit `.env*` or secrets; QA only on staging; validate upload type/size & bucket policies; ask before destructive ops or prod data migrations.
 
 ## Code Review Rules
 
