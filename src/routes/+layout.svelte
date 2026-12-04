@@ -9,7 +9,7 @@ import MobileSwipeNavigation from "#lib/components/MobileSwipeNavigation.svelte"
 import RoomReminderToasts from "#lib/components/RoomReminderToasts.svelte";
 import RouteNavigationSkeleton from "#lib/components/RouteNavigationSkeleton.svelte";
 import Sidebar from "#lib/components/Sidebar.svelte";
-import { navigationSkeletonPath } from "#lib/navigation-skeleton.ts";
+import { isSamePageRefresh, navigationSkeletonPath } from "#lib/navigation-skeleton.ts";
 import { type RoomReminder, unreadRoomReminderCount } from "#lib/room-reminders.ts";
 import { isNoindexPath } from "#lib/seo.ts";
 import { composeOpen } from "#lib/stores/compose.ts";
@@ -63,6 +63,25 @@ $effect(() => {
 // 下までスクロールした状態でスケルトンに差し替えると、短いスケルトンの末尾だけが見えてしまう
 $effect(() => {
 	if (showNavigationSkeleton) window.scrollTo({ top: 0 });
+});
+
+// 同じページのままクエリだけが変わる遷移（タブ・週送り・ページ送りなど）はページを残すので、
+// 代わりに画面の上に細い読み込みバーを出し、押したのに無反応に見えないようにする（#297）。
+// すぐ終わる遷移ではチラつかないよう、少し待ってから出す
+const samePageRefreshing = $derived(isSamePageRefresh(navigating, page.url.pathname));
+const SAME_PAGE_PROGRESS_DELAY_MS = 150;
+let samePageProgressDelayElapsed = $state(false);
+const showSamePageProgress = $derived(samePageRefreshing && samePageProgressDelayElapsed);
+
+$effect(() => {
+	if (!samePageRefreshing) {
+		samePageProgressDelayElapsed = false;
+		return;
+	}
+	const timer = setTimeout(() => {
+		samePageProgressDelayElapsed = true;
+	}, SAME_PAGE_PROGRESS_DELAY_MS);
+	return () => clearTimeout(timer);
 });
 
 async function refreshNotificationCounts() {
@@ -196,7 +215,10 @@ function handleFabClick() {
 		extraAccounts={data.extraAccounts}
 		minimal={minimalChrome}
 	/>
-	<main class="app-main" id="main-content" tabindex="-1">
+	{#if showSamePageProgress}
+		<div class="navigation-progress" role="progressbar" aria-label="読み込み中"></div>
+	{/if}
+	<main class="app-main" id="main-content" tabindex="-1" aria-busy={showSamePageProgress || undefined}>
 		{#if showNavigationSkeleton && navigationTargetPath}
 			<RouteNavigationSkeleton pathname={navigationTargetPath} />
 		{:else}
@@ -237,6 +259,41 @@ function handleFabClick() {
 {/if}
 
 <style>
+.navigation-progress {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 10001;
+	height: 3px;
+	overflow: hidden;
+	pointer-events: none;
+}
+.navigation-progress::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	width: 40%;
+	background: var(--color-accent);
+	animation: navigation-progress-slide 1s ease-in-out infinite;
+}
+@keyframes navigation-progress-slide {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	/* 動かさず、全幅の薄いバーで読み込み中を示す */
+	.navigation-progress::before {
+		width: 100%;
+		opacity: 0.6;
+		animation: none;
+	}
+}
+
 .mobile-fab {
 	display: none;
 	position: fixed;
