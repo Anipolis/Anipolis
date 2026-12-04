@@ -113,6 +113,29 @@ export interface EpisodeRoomBounds {
 	openableUpTo: number;
 }
 
+/** 話数ルームの前後の話（右のカードのリンク）。開けるページが無い側は null */
+export interface EpisodeRoomNeighbors {
+	prev: number | null;
+	next: number | null;
+}
+
+/**
+ * 話数ルームの前後の話。範囲はシーズン（通算の作品）か、第1話〜作品の話数。
+ * 話数が決まっていない作品は、まだ放送されていない次の1話（開けるページの次）までをリンクにする
+ */
+export function episodeRoomNeighbors(
+	episodeNumber: number,
+	bounds: EpisodeRoomBounds | null,
+	episodeTotal: number | null | undefined,
+): EpisodeRoomNeighbors {
+	const first = bounds?.season?.first ?? 1;
+	const last = bounds?.season?.last ?? episodeTotal ?? null;
+	const prev = episodeNumber - 1 >= first ? episodeNumber - 1 : null;
+	const nextLimit = last ?? (bounds ? bounds.openableUpTo + 1 : 0);
+	const next = episodeNumber + 1 <= Math.min(nextLimit, MAX_EPISODE_NUMBER) ? episodeNumber + 1 : null;
+	return { prev, next };
+}
+
 /**
  * 作品ページに並べる話数ルームの一覧。第1話から作品の話数（無ければ作られたルームの最大話数）までと、特番。
  * ルームがまだ無い話は、開ける話（openableUpTo 以下）なら投稿できる行、それ以外は未放送の行として出す。

@@ -1,4 +1,4 @@
-import { airingHeading, formatAiringTime } from "#lib/episode-room.ts";
+import { airingKindLabel, formatAiringTime } from "#lib/episode-room.ts";
 import type { RoomAiring } from "#lib/types.ts";
 
 /** ルームの受付の状態。開場前・受付中・終了 */
@@ -53,7 +53,8 @@ export function roomTimerLabel(input: {
 		if (liveAiring && airingStartMs != null && now < airingStartMs) {
 			return `放送開始まで ${formatHMS(airingStartMs - now)}`;
 		}
-		if (liveAiring) return `${airingHeading(liveAiring)} の実況中`;
+		// 日時と局は右のカード・放送枠の見出しに出ているので、種類（初回放送・再放送など）だけ
+		if (liveAiring) return `${airingKindLabel(liveAiring)}の実況中`;
 		return "いつでも実況・感想を投稿できます";
 	}
 	if (status === "not_open") return untilLabel(now, "開場まで", openMs, (when) => `${when}に開場`);

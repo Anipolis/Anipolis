@@ -108,6 +108,7 @@ function handleKeydown(event: KeyboardEvent) {
 <!-- biome-ignore lint/a11y/useKeyWithClickEvents: 行内のボタンで操作できるため、行全体のクリックは補助 -->
 <article
 	class="post-row"
+	class:post-row--room={insideRoom}
 	class:post-row--join-previous={joinPrevious}
 	class:post-row--join-next={joinNext}
 	class:post-row--quiet-like={quietLike}
@@ -307,6 +308,18 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row-name:hover {
 	color: var(--color-text-secondary);
 	text-decoration: underline;
+}
+/*
+ * タイムライン（フォローした人の投稿を読む場所）は、誰の投稿かを先に見せるため名前を本文の色・太字にする。
+ * 実況ルーム（insideRoom）は本文が主役なので、名前は薄い小さな文字のまま（ux-guidelines）
+ */
+.post-row:not(.post-row--room) .post-row-name {
+	color: var(--color-text);
+	font-size: 13px;
+	font-weight: 600;
+}
+.post-row:not(.post-row--room) .post-row-name:hover {
+	color: var(--color-text);
 }
 .post-row-time {
 	flex-shrink: 0;

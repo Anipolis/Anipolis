@@ -7,6 +7,7 @@ import {
 	type EpisodeRoomListEntry,
 	episodeRoomChipLabels,
 	episodeRoomEntryState,
+	episodeRoomNeighbors,
 	episodeRoomPath,
 	formatAiringDate,
 	formatAiringTime,
@@ -236,5 +237,29 @@ describe("buildEpisodeRoomList（作品ページの話数ルーム一覧）", ()
 			episodeTotal: 1,
 		});
 		expect(withoutDate[0]?.firstAiredOn).toBe("2026-10-14");
+	});
+});
+
+describe("episodeRoomNeighbors", () => {
+	it("第1話〜作品の話数の範囲で前後の話を返す", () => {
+		expect(episodeRoomNeighbors(1, { season: null, openableUpTo: 12 }, 12)).toEqual({ prev: null, next: 2 });
+		expect(episodeRoomNeighbors(5, { season: null, openableUpTo: 5 }, 12)).toEqual({ prev: 4, next: 6 });
+		expect(episodeRoomNeighbors(12, { season: null, openableUpTo: 12 }, 12)).toEqual({ prev: 11, next: null });
+	});
+
+	it("通算の話数の作品は、シーズンの範囲だけをリンクにする", () => {
+		const bounds = { season: { first: 25, last: 48 }, openableUpTo: 30 };
+		expect(episodeRoomNeighbors(25, bounds, 48)).toEqual({ prev: null, next: 26 });
+		expect(episodeRoomNeighbors(48, bounds, 48)).toEqual({ prev: 47, next: null });
+	});
+
+	it("話数が決まっていない作品は、開ける話の次の1話までをリンクにする", () => {
+		expect(episodeRoomNeighbors(3, { season: null, openableUpTo: 3 }, null)).toEqual({ prev: 2, next: 4 });
+		expect(episodeRoomNeighbors(4, { season: null, openableUpTo: 3 }, null)).toEqual({ prev: 3, next: null });
+	});
+
+	it("範囲を取れなかったときは、話数が無ければ次の話を出さない", () => {
+		expect(episodeRoomNeighbors(3, null, null)).toEqual({ prev: 2, next: null });
+		expect(episodeRoomNeighbors(3, null, 12)).toEqual({ prev: 2, next: 4 });
 	});
 });

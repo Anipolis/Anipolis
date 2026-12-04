@@ -66,7 +66,7 @@ describe("roomTimerLabel", () => {
 		} as unknown as RoomAiring;
 		const room = { ...base, kind: "episode_room", openMs: now - HOUR, scheduledMs: 0, closeMs: Infinity } as const;
 		expect(roomTimerLabel({ ...room, liveAiring: airing })).toBe("放送開始まで 00:05:00");
-		expect(roomTimerLabel({ ...room, now: now + 10 * 60 * 1000, liveAiring: airing })).toContain("の実況中");
+		expect(roomTimerLabel({ ...room, now: now + 10 * 60 * 1000, liveAiring: airing })).toBe("初回放送の実況中");
 		expect(roomTimerLabel(room)).toBe("いつでも実況・感想を投稿できます");
 	});
 

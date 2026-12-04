@@ -148,10 +148,10 @@ describe("古い投稿の読み足し", () => {
 		await render(
 			roomData({ has_older_posts: true, older_cursor: { createdAt: "2026-09-08T00:00:00Z", id: "p1" } }),
 		);
-		const newest = [...target.querySelectorAll<HTMLButtonElement>(".room-order-toggle button")].find(
-			(button) => button.textContent?.trim() === "新しい順",
-		);
-		newest?.click();
+		const order = target.querySelector<HTMLSelectElement>('select[aria-label="投稿の表示順"]');
+		if (!order) throw new Error("Missing order select");
+		order.value = "newest";
+		order.dispatchEvent(new Event("change", { bubbles: true }));
 		await tick();
 		target.querySelector(".room-post-list")?.dispatchEvent(new Event("scroll"));
 		await vi.waitFor(() =>

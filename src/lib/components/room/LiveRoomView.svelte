@@ -8,10 +8,11 @@ import LiveRoomPostCard from "#lib/components/LiveRoomPostCard.svelte";
 import RoomComposer from "#lib/components/room/RoomComposer.svelte";
 import RoomConnectionStatus from "#lib/components/room/RoomConnectionStatus.svelte";
 import { RoomLiveFeed } from "#lib/components/room/room-live-feed.svelte.ts";
+import SelectControl from "#lib/components/SelectControl.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import { airingAt, airingHeading, airingOnAirAt, formatAiringTime } from "#lib/episode-room.ts";
+import { airingAt, airingHeading, airingOnAirAt, episodeRoomPath, formatAiringTime } from "#lib/episode-room.ts";
 import { installRoomKeyboardTracking } from "#lib/room-keyboard.ts";
 import { comparePostsAsc } from "#lib/room-live-sync.ts";
 import { roomStatus, roomTimerLabel } from "#lib/room-timer.ts";
@@ -40,6 +41,8 @@ let postOrder = $state<PostOrder>("oldest");
 let knownPostIds = new Set<string>();
 let isFollowingLatest = $state(true);
 let unreadNewPostCount = $state(0);
+/** 放送中の枠の最初の投稿が一覧の外にあるか（「ライブ開始地点へ」を出すか） */
+let liveStartOffscreen = $state(false);
 // 滞在の計測（入った・投稿した・出た）。送り方は room-visit-analytics.ts に任せる
 let roomVisit: RoomVisit | undefined;
 let removeKeyboardTracking: (() => void) | undefined;
@@ -57,12 +60,16 @@ const isEpisodeRoom = $derived(data.room.kind === "episode_room");
 const airings = $derived<RoomAiring[]>(data.room.airings ?? []);
 /** いま放送中（開場から放送の終わりまで）の放送枠（話数ルームだけ）。放送後の感想受付の時間は含めない */
 const liveAiring = $derived(isEpisodeRoom ? airingOnAirAt(airings, now) : null);
+/** 放送枠の見出しは、枠が2つ以上あるときだけ区切りとして出す（1つなら上のバーと右のカードで足りる） */
+const showAiringHeadings = $derived(isEpisodeRoom && airings.length > 1);
 // 話数ルームは放送時間外も開いたままなので、放送枠の外ではポーリングの間隔を延ばす（Realtime は続ける）
 const EPISODE_ROOM_IDLE_POLL_MS = 60_000;
 const livePollIntervalMs = $derived(
 	isEpisodeRoom && !liveAiring ? EPISODE_ROOM_IDLE_POLL_MS : ROOM_LIVE_POLL_INTERVAL_MS,
 );
 const status = $derived(roomStatus(now, openMs, closeMs));
+/** 放送が始まっている（開場前の待ち時間ではない）。上のバーに電波の記号を出す */
+const onAir = $derived(status === "open" && liveAiring != null && now >= Date.parse(liveAiring.scheduled_at));
 const timerLabel = $derived(
 	roomTimerLabel({
 		kind: data.room.kind,
@@ -92,6 +99,7 @@ const displayedPosts = $derived(
 );
 const postCountLabel = $derived(feed.postCount.toLocaleString("ja-JP"));
 const showLatestJumpButton = $derived(status === "open" && (!isFollowingLatest || unreadNewPostCount > 0));
+const episodeNeighbors = $derived(isEpisodeRoom && data.anime ? (data.room.episode_neighbors ?? null) : null);
 /** 「退出」の行き先。来たページへ戻り、直前がサイトの外なら作品ページ（作品の無いイベントはカレンダー）へ */
 const exitFallbackHref = $derived(data.anime ? `/anime/${data.anime.id}` : "/schedule");
 
@@ -243,6 +251,7 @@ const OLDER_EDGE_THRESHOLD = 300;
 
 function handlePostListScroll() {
 	if (!mounted) return;
+	updateLiveStartOffscreen();
 	if (postOrder === "newest" && postListEl && feed.hasOlderPosts && !feed.loadingOlder) {
 		const distanceToBottom = postListEl.scrollHeight - (postListEl.scrollTop + postListEl.clientHeight);
 		if (distanceToBottom <= OLDER_EDGE_THRESHOLD) void loadOlderPosts();
@@ -252,6 +261,44 @@ function handlePostListScroll() {
 	isFollowingLatest = nearLatest;
 	if (nearLatest) unreadNewPostCount = 0;
 }
+
+/**
+ * 放送中の枠の最初の投稿が見えていないか。読み込んだ分より前から始まっているときも「見えていない」。
+ * 枠にまだ投稿が無ければ飛び先が無いので出さない
+ */
+function updateLiveStartOffscreen() {
+	const airing = liveAiring;
+	if (!postListEl || !airing) {
+		liveStartOffscreen = false;
+		return;
+	}
+	const first = feed.allPosts.find((post) => airingOfPost(post)?.id === airing.id);
+	if (!first) {
+		liveStartOffscreen = false;
+		return;
+	}
+	if (first === feed.allPosts[0] && feed.hasOlderPosts) {
+		liveStartOffscreen = true;
+		return;
+	}
+	const target = postListEl.querySelector<HTMLElement>(`[data-post-id="${first.id}"]`);
+	if (!target) {
+		liveStartOffscreen = false;
+		return;
+	}
+	const list = postListEl.getBoundingClientRect();
+	const rect = target.getBoundingClientRect();
+	liveStartOffscreen = rect.bottom <= list.top || rect.top >= list.bottom;
+}
+
+// 投稿が増えた・並び順を変えた・放送枠が変わったときにも、開始地点が見えているか確かめ直す
+$effect(() => {
+	void feed.allPosts;
+	void postOrder;
+	void liveAiring?.id;
+	if (!mounted) return;
+	void tick().then(() => updateLiveStartOffscreen());
+});
 
 async function focusLatestPost(order: PostOrder = postOrder) {
 	await tick();
@@ -286,7 +333,7 @@ function airingOfPost(post: Post): RoomAiring | null {
 
 /** 時系列順の一覧で、その放送枠の最初の投稿の前に見出しを出す */
 function airingHeadingBefore(post: Post, previous: Post | undefined): RoomAiring | null {
-	if (!isEpisodeRoom || postOrder !== "oldest") return null;
+	if (!showAiringHeadings || postOrder !== "oldest") return null;
 	const airing = airingOfPost(post);
 	if (!airing) return null;
 	return previous && airingOfPost(previous)?.id === airing.id ? null : airing;
@@ -377,7 +424,7 @@ function formatCompactDate(iso: string) {
 	<div class="feed-column">
 		<div class="room-mobile-bar">
 			<div class="header-top-row">
-				<span class="room-mobile-title">
+				<h1 class="room-mobile-title">
 					{#if data.anime}
 						<a href="/anime/{data.anime.id}" class="anime-title-link">{data.anime.title}</a
 						><span class="hierarchy-separator" aria-hidden="true"> ❯ </span
@@ -385,7 +432,7 @@ function formatCompactDate(iso: string) {
 					{:else}
 						{data.room.title}
 					{/if}
-				</span>
+				</h1>
 				{@render headerActions?.()}
 				<BackLink fallbackHref={exitFallbackHref} class="room-mobile-exit">
 					<span class="i-lucide-log-out" aria-hidden="true"></span>
@@ -394,7 +441,12 @@ function formatCompactDate(iso: string) {
 			</div>
 			{#if !isGlobalLobby && status !== "ended"}
 				<div class="header-bottom-row">
-					<span class="room-mobile-timer event-timer--{status}">{timerLabel}</span>
+					<!-- 記号と文言の間に空白を入れない（文言だけを読み上げ・テストで扱う） -->
+					<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
+						>{#if onAir}
+							<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
+						{/if}{timerLabel}</span
+					>
 				</div>
 			{/if}
 		</div>
@@ -426,6 +478,14 @@ function formatCompactDate(iso: string) {
 
 		<div class="event-posts-header">
 			<span class="event-posts-count">{postCountLabel}件の実況</span>
+			<SelectControl
+				aria-label="投稿の表示順"
+				value={postOrder}
+				onchange={(event) => setPostOrder(event.currentTarget.value === "newest" ? "newest" : "oldest")}
+			>
+				<option value="oldest">時系列順</option>
+				<option value="newest">新しい順</option>
+			</SelectControl>
 			<!-- 接続状態は、問題があるとき（15秒ごとの更新に落ちた・止まった・失敗・オフライン・再接続中）だけ出す -->
 			{#if status === "open"}
 				<RoomConnectionStatus
@@ -437,25 +497,6 @@ function formatCompactDate(iso: string) {
 				/>
 			{/if}
 		</div>
-
-		<fieldset class="room-order-toggle fieldset-reset" aria-label="投稿の表示順">
-			<button
-				type="button"
-				class:active={postOrder === "oldest"}
-				aria-pressed={postOrder === "oldest"}
-				onclick={() => setPostOrder("oldest")}
-			>
-				時系列順
-			</button>
-			<button
-				type="button"
-				class:active={postOrder === "newest"}
-				aria-pressed={postOrder === "newest"}
-				onclick={() => setPostOrder("newest")}
-			>
-				新しい順
-			</button>
-		</fieldset>
 
 		<div class="room-post-list-shell">
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex (The scroll region supports keyboard scrolling.) -->
@@ -488,7 +529,9 @@ function formatCompactDate(iso: string) {
 								<div class="room-airing-heading" data-airing-id={heading.id}>
 									<span class="room-airing-heading-label">{airingHeading(heading)}</span>
 									{#if heading.id === liveAiring?.id}
-										<span class="room-airing-heading-live">放送中</span>
+										<span class="room-airing-heading-live"
+											><span class="i-lucide-radio" aria-hidden="true"></span>放送中</span
+										>
 									{/if}
 								</div>
 							{/if}
@@ -509,9 +552,13 @@ function formatCompactDate(iso: string) {
 				</div>
 			</section>
 
-			<!-- 投稿が無いと飛び先が無く、空の表示に重なるだけなので出さない（#432） -->
-			{#if liveAiring && feed.allPosts.length > 0}
-				<button type="button" class="room-live-start-button" onclick={() => void jumpToLiveStart()}>
+			<!-- 開始地点が見えている（投稿が少ないときなど）と押しても動かないので、一覧の外にあるときだけ出す（#432） -->
+			{#if liveAiring && liveStartOffscreen}
+				<button
+					type="button"
+					class="btn btn-secondary room-live-start-button"
+					onclick={() => void jumpToLiveStart()}
+				>
 					<span class="i-lucide-radio" aria-hidden="true"></span>
 					<span>ライブ開始地点へ</span>
 				</button>
@@ -539,6 +586,7 @@ function formatCompactDate(iso: string) {
 	</div>
 
 	<aside class="sidebar-column scrollbar-thin-muted">
+		<!-- 作品名と話数は上のバーにあるので、カードは放送の日時・局と前後の話を受け持つ -->
 		<div class="room-summary-card mb-4 p-4">
 			<div class="flex items-start">
 				{#if data.anime}
@@ -559,17 +607,9 @@ function formatCompactDate(iso: string) {
 				{/if}
 				<div class="flex min-h-20 min-w-0 flex-1 flex-col justify-between pl-3">
 					<div class="min-w-0">
-						<h1 class="room-summary-title text-sm font-bold">
-							{#if data.anime}
-								<a href="/anime/{data.anime.id}" class="anime-title-link">{data.anime.title}</a
-								><span class="hierarchy-separator" aria-hidden="true"> ❯ </span
-								><span class="room-name-label">{roomNameLabel}</span>
-							{:else}
-								{data.room.title}
-							{/if}
-						</h1>
+						<div class="room-summary-title text-sm font-bold">{roomNameLabel || data.room.title}</div>
 						{#if !isGlobalLobby}
-							<div class="mt-2 flex min-w-0 items-center gap-2">
+							<div class="mt-1 flex min-w-0 items-center gap-2">
 								{#if status === "ended"}
 									<span class="room-summary-status rounded px-1.5 py-0.5 text-[10px] font-bold"
 										>終了</span
@@ -586,11 +626,35 @@ function formatCompactDate(iso: string) {
 							<div class="room-summary-muted mt-1 truncate text-xs">{broadcastMetaLine}</div>
 						{/if}
 					</div>
-					<div class="mt-2 flex items-center justify-end gap-2">
-						{@render headerActions?.()}
-					</div>
+					{#if headerActions}
+						<div class="mt-2 flex items-center justify-end gap-2">
+							{@render headerActions()}
+						</div>
+					{/if}
 				</div>
 			</div>
+			{#if data.anime && episodeNeighbors && (episodeNeighbors.prev != null || episodeNeighbors.next != null)}
+				<nav class="room-episode-nav" aria-label="前後の話">
+					{#if episodeNeighbors.prev != null}
+						<a
+							class="btn btn-secondary room-episode-nav-link"
+							href={episodeRoomPath(data.anime.id, episodeNeighbors.prev)}
+						>
+							<span class="i-lucide-chevron-left" aria-hidden="true"></span>
+							<span>第{episodeNeighbors.prev}話</span>
+						</a>
+					{/if}
+					{#if episodeNeighbors.next != null}
+						<a
+							class="btn btn-secondary room-episode-nav-link room-episode-nav-link--next"
+							href={episodeRoomPath(data.anime.id, episodeNeighbors.next)}
+						>
+							<span>第{episodeNeighbors.next}話</span>
+							<span class="i-lucide-chevron-right" aria-hidden="true"></span>
+						</a>
+					{/if}
+				</nav>
+			{/if}
 		</div>
 
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
@@ -609,7 +673,7 @@ function formatCompactDate(iso: string) {
 }
 
 .room-summary-title {
-	/* 右パネルは幅が狭く、1行だと「作品名 ❯ 第」で切れるので2行まで折り返す（#432） */
+	/* 右パネルは幅が狭いので、イベント名などの長い名前は2行まで折り返す（#432） */
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
@@ -619,10 +683,6 @@ function formatCompactDate(iso: string) {
 	overflow-wrap: anywhere;
 	color: var(--color-text);
 }
-.room-summary-title :is(.anime-title-link, .room-name-label) {
-	white-space: normal;
-}
-
 .room-name-label {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -667,6 +727,26 @@ function formatCompactDate(iso: string) {
 	color: var(--color-text-muted);
 }
 
+/* 前後の話（右のカードの下）。片方しか無いときも、前は左・次は右に置く */
+.room-episode-nav {
+	display: flex;
+	gap: 8px;
+	margin-top: 12px;
+}
+.room-episode-nav-link {
+	display: inline-flex;
+	flex: 0 1 50%;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	min-width: 0;
+	padding: 6px 8px;
+	font-size: 12px;
+}
+.room-episode-nav-link--next {
+	margin-left: auto;
+}
+
 .room-page-container {
 	max-width: none;
 	height: 100vh;
@@ -699,8 +779,7 @@ function formatCompactDate(iso: string) {
 	order: 0;
 }
 
-.event-posts-header,
-.room-order-toggle {
+.event-posts-header {
 	order: 1;
 	flex: 0 0 auto;
 }
@@ -734,12 +813,16 @@ function formatCompactDate(iso: string) {
 	font-weight: 700;
 }
 
+/* 状態の表示なのでピル。青は操作の色なので使わず、電波の記号で放送中を示す（ux-guidelines） */
 .room-airing-heading-live {
-	padding: 1px 6px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 1px 8px;
+	border: 1px solid var(--color-border-hover);
 	border-radius: 999px;
 	corner-shape: round;
-	background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-	color: var(--color-primary);
+	color: var(--color-text);
 	font-size: 11px;
 }
 
@@ -761,7 +844,7 @@ function formatCompactDate(iso: string) {
 	opacity: 0.6;
 }
 
-/* 放送中の枠の最初の投稿へ戻るボタン（一覧の右上） */
+/* 放送中の枠の最初の投稿へ戻るボタン（一覧の右上）。補助の操作なので灰色の枠、投稿に重なるので背景は塗る */
 .room-live-start-button {
 	position: absolute;
 	top: 8px;
@@ -770,19 +853,10 @@ function formatCompactDate(iso: string) {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	padding: 6px 10px;
-	border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
-	border-radius: 999px;
-	corner-shape: round;
-	background: color-mix(in srgb, var(--color-surface) 92%, var(--color-primary));
-	color: var(--color-primary);
+	padding: 5px 10px;
+	background: var(--color-surface);
+	box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
 	font-size: 12px;
-	font-weight: 700;
-	cursor: pointer;
-}
-
-.room-live-start-button:hover {
-	background: color-mix(in srgb, var(--color-surface) 84%, var(--color-primary));
 }
 
 .new-posts-badge {
@@ -847,38 +921,19 @@ function formatCompactDate(iso: string) {
 }
 
 /* ── ライブ更新の接続状態 ── */
+/* 件数・接続状態・並び順を1行に。並び順は表示の設定なので標準のプルダウン（ux-guidelines） */
 .event-posts-header {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: space-between;
 	gap: 6px 12px;
+	margin-bottom: 8px;
 }
 
-.room-order-toggle {
-	display: inline-flex;
-	align-self: flex-start;
-	gap: 2px;
-	padding: 3px;
-	margin: -4px 0 10px;
-	background: var(--color-surface);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
-}
-
-.room-order-toggle button {
-	min-width: 78px;
-	padding: 6px 10px;
-	border-radius: var(--radius-xs);
-	color: var(--color-text-muted);
-	font-size: 13px;
-	font-weight: 600;
-	line-height: 1.2;
-}
-
-.room-order-toggle button.active {
-	background: var(--color-accent);
-	color: white;
+.event-posts-header :global(.select-control) {
+	order: 1;
+	height: 30px;
+	margin-left: auto;
 }
 
 /* Shared room context remains above the reaction log at every viewport. */
@@ -911,7 +966,8 @@ function formatCompactDate(iso: string) {
 .room-mobile-title {
 	display: inline-flex;
 	align-items: center;
-	font-size: 13px;
+	margin: 0;
+	font-size: 14px;
 	font-weight: 600;
 	color: var(--color-text);
 	overflow: hidden;
@@ -920,6 +976,9 @@ function formatCompactDate(iso: string) {
 	min-width: 0;
 }
 .room-mobile-timer {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 	color: var(--color-text-muted);
@@ -944,9 +1003,15 @@ function formatCompactDate(iso: string) {
 .room-mobile-bar :global(.room-mobile-exit:hover) {
 	color: var(--color-accent-hover);
 }
-.room-mobile-timer.event-timer--open {
-	color: var(--color-primary);
+/* 放送中は電波の記号と本文の色で示す。青は操作の色なので使わない（ux-guidelines） */
+.room-mobile-timer--on-air {
+	color: var(--color-text);
 	font-weight: 600;
+}
+.room-on-air-icon {
+	width: 14px;
+	height: 14px;
+	flex-shrink: 0;
 }
 
 /* ── ログイン/空状態 ── */

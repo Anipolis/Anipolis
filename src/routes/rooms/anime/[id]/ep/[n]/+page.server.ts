@@ -1,5 +1,5 @@
 import { error, fail, redirect } from "@sveltejs/kit";
-import { episodeRoomPath, hasEpisodeRooms, parseEpisodeNumberParam } from "#lib/episode-room.ts";
+import { episodeRoomNeighbors, episodeRoomPath, hasEpisodeRooms, parseEpisodeNumberParam } from "#lib/episode-room.ts";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import {
 	buildEpisodeRoomPageData,
@@ -24,7 +24,11 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	if (!anime) throw error(404, "アニメが見つかりません");
 	const animeId = Number(anime.id);
 
-	const room = await findEpisodeRoom(supabase, animeId, episodeNumber);
+	// 範囲は、ルームがまだ無い話の判定と、右のカードの前後の話のリンクに使う
+	const [room, bounds] = await Promise.all([
+		findEpisodeRoom(supabase, animeId, episodeNumber),
+		getEpisodeRoomBounds(supabase, animeId),
+	]);
 	if (room && room.kind === "episode" && room.episode_number != null && room.episode_number !== episodeNumber) {
 		// 統合先の話数へ（元の URL のクエリは引き継がない）
 		redirect(302, episodeRoomPath(animeId, room.episode_number));
@@ -32,7 +36,6 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	let openable = false;
 	if (!room) {
 		// ルームがまだ無い話: 範囲内のページだけ出す。開ける話は最初の投稿でルームを作り、それ以外は「まだ投稿できない」
-		const bounds = await getEpisodeRoomBounds(supabase, animeId);
 		const season = bounds?.season ?? null;
 		const inRange =
 			hasEpisodeRooms(anime) &&
@@ -43,7 +46,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		openable = bounds != null && episodeNumber <= bounds.openableUpTo;
 	}
 
-	return buildEpisodeRoomPageData({
+	const page = await buildEpisodeRoomPageData({
 		supabase,
 		user,
 		url,
@@ -53,6 +56,10 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		title: `${anime.title} 第${episodeNumber}話`,
 		episodeNumber,
 	});
+	return {
+		...page,
+		room: { ...page.room, episode_neighbors: episodeRoomNeighbors(episodeNumber, bounds, anime.episode_total) },
+	};
 };
 
 export const actions: Actions = {
