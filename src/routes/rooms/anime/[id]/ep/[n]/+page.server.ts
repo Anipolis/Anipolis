@@ -1,5 +1,11 @@
 import { error, fail, redirect } from "@sveltejs/kit";
-import { episodeRoomNeighbors, episodeRoomPath, hasEpisodeRooms, parseEpisodeNumberParam } from "#lib/episode-room.ts";
+import {
+	episodeRoomNeighbors,
+	episodeRoomPath,
+	hasEpisodeRooms,
+	listedEpisodeNumbers,
+	parseEpisodeNumberParam,
+} from "#lib/episode-room.ts";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import {
 	buildEpisodeRoomPageData,
@@ -7,7 +13,7 @@ import {
 	findEpisodeRoom,
 	undoRoomProgressAdvance,
 } from "#lib/server/episode-room-page.ts";
-import { ensureEpisodeRoom, getAnime, getEpisodeRoomBounds } from "#lib/server/queries.ts";
+import { ensureEpisodeRoom, getAnime, getEpisodeRoomBounds, getEpisodeRoomsOfAnime } from "#lib/server/queries.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 /**
@@ -24,10 +30,11 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	if (!anime) throw error(404, "アニメが見つかりません");
 	const animeId = Number(anime.id);
 
-	// 範囲は、ルームがまだ無い話の判定と、右のカードの前後の話のリンクに使う
-	const [room, bounds] = await Promise.all([
+	// 範囲とルームの一覧は、ルームがまだ無い話の判定と、右のカードの前後の話のリンクに使う
+	const [room, bounds, allRooms] = await Promise.all([
 		findEpisodeRoom(supabase, animeId, episodeNumber),
 		getEpisodeRoomBounds(supabase, animeId),
+		getEpisodeRoomsOfAnime(supabase, animeId),
 	]);
 	if (room && room.kind === "episode" && room.episode_number != null && room.episode_number !== episodeNumber) {
 		// 統合先の話数へ（元の URL のクエリは引き継がない）
@@ -56,10 +63,15 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		title: `${anime.title} 第${episodeNumber}話`,
 		episodeNumber,
 	});
-	return {
-		...page,
-		room: { ...page.room, episode_neighbors: episodeRoomNeighbors(episodeNumber, bounds, anime.episode_total) },
-	};
+	// 前後の話は作品ページの一覧と同じ話数から選ぶ（統合して消えた話数は飛ばし、話数を超えて実在するルームも含める）。
+	// ルームの一覧を取れなかったときは出さない
+	const episodeNeighbors = allRooms
+		? episodeRoomNeighbors(
+				episodeNumber,
+				listedEpisodeNumbers({ rooms: allRooms, episodeTotal: anime.episode_total, bounds }),
+			)
+		: null;
+	return { ...page, room: { ...page.room, episode_neighbors: episodeNeighbors } };
 };
 
 export const actions: Actions = {

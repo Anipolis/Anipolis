@@ -13,6 +13,7 @@ import {
 	formatAiringTime,
 	hasEpisodeRooms,
 	isEpisodeRoomEntryLive,
+	listedEpisodeNumbers,
 	MAX_EPISODE_NUMBER,
 	parseEpisodeNumberParam,
 } from "./episode-room";
@@ -241,25 +242,42 @@ describe("buildEpisodeRoomList（作品ページの話数ルーム一覧）", ()
 });
 
 describe("episodeRoomNeighbors", () => {
-	it("第1話〜作品の話数の範囲で前後の話を返す", () => {
-		expect(episodeRoomNeighbors(1, { season: null, openableUpTo: 12 }, 12)).toEqual({ prev: null, next: 2 });
-		expect(episodeRoomNeighbors(5, { season: null, openableUpTo: 5 }, 12)).toEqual({ prev: 4, next: 6 });
-		expect(episodeRoomNeighbors(12, { season: null, openableUpTo: 12 }, 12)).toEqual({ prev: 11, next: null });
+	const room = (episode_number: number, merged_into: string | null = null) => ({
+		kind: "episode" as const,
+		episode_number,
+		merged_into,
+	});
+
+	it("一覧に並ぶ話数のうち、すぐ前とすぐ後を返す", () => {
+		const listed = listedEpisodeNumbers({ rooms: [], episodeTotal: 12, bounds: { season: null, openableUpTo: 5 } });
+		expect(episodeRoomNeighbors(1, listed)).toEqual({ prev: null, next: 2 });
+		expect(episodeRoomNeighbors(5, listed)).toEqual({ prev: 4, next: 6 });
+		expect(episodeRoomNeighbors(12, listed)).toEqual({ prev: 11, next: null });
+	});
+
+	it("統合して消えた話数は飛ばす（作品ページの一覧と同じ）", () => {
+		const listed = listedEpisodeNumbers({
+			rooms: [room(3), room(4, "room-3"), room(5)],
+			episodeTotal: 12,
+			bounds: null,
+		});
+		expect(listed).not.toContain(4);
+		expect(episodeRoomNeighbors(3, listed)).toEqual({ prev: 2, next: 5 });
+		expect(episodeRoomNeighbors(5, listed)).toEqual({ prev: 3, next: 6 });
+	});
+
+	it("作品の話数を超えて実在するルームにも進める", () => {
+		const listed = listedEpisodeNumbers({ rooms: [room(13)], episodeTotal: 12, bounds: null });
+		expect(episodeRoomNeighbors(12, listed)).toEqual({ prev: 11, next: 13 });
 	});
 
 	it("通算の話数の作品は、シーズンの範囲だけをリンクにする", () => {
-		const bounds = { season: { first: 25, last: 48 }, openableUpTo: 30 };
-		expect(episodeRoomNeighbors(25, bounds, 48)).toEqual({ prev: null, next: 26 });
-		expect(episodeRoomNeighbors(48, bounds, 48)).toEqual({ prev: 47, next: null });
-	});
-
-	it("話数が決まっていない作品は、開ける話の次の1話までをリンクにする", () => {
-		expect(episodeRoomNeighbors(3, { season: null, openableUpTo: 3 }, null)).toEqual({ prev: 2, next: 4 });
-		expect(episodeRoomNeighbors(4, { season: null, openableUpTo: 3 }, null)).toEqual({ prev: 3, next: null });
-	});
-
-	it("範囲を取れなかったときは、話数が無ければ次の話を出さない", () => {
-		expect(episodeRoomNeighbors(3, null, null)).toEqual({ prev: 2, next: null });
-		expect(episodeRoomNeighbors(3, null, 12)).toEqual({ prev: 2, next: 4 });
+		const listed = listedEpisodeNumbers({
+			rooms: [],
+			episodeTotal: 48,
+			bounds: { season: { first: 25, last: 48 }, openableUpTo: 30 },
+		});
+		expect(episodeRoomNeighbors(25, listed)).toEqual({ prev: null, next: 26 });
+		expect(episodeRoomNeighbors(48, listed)).toEqual({ prev: 47, next: null });
 	});
 });

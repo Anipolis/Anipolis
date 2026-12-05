@@ -100,6 +100,9 @@ const displayedPosts = $derived(
 const postCountLabel = $derived(feed.postCount.toLocaleString("ja-JP"));
 const showLatestJumpButton = $derived(status === "open" && (!isFollowingLatest || unreadNewPostCount > 0));
 const episodeNeighbors = $derived(isEpisodeRoom && data.anime ? (data.room.episode_neighbors ?? null) : null);
+const hasEpisodeNav = $derived(
+	episodeNeighbors != null && (episodeNeighbors.prev != null || episodeNeighbors.next != null),
+);
 /** 「退出」の行き先。来たページへ戻り、直前がサイトの外なら作品ページ（作品の無いイベントはカレンダー）へ */
 const exitFallbackHref = $derived(data.anime ? `/anime/${data.anime.id}` : "/schedule");
 
@@ -420,6 +423,36 @@ function formatCompactDate(iso: string) {
 	card={ogImage ? "summary_large_image" : null}
 />
 
+<!-- 前後の話。PC は右のカードの下、右のカードが隠れる幅では上のバーの2段目に出す（CSS で片方だけ見せる） -->
+{#snippet episodeNav(place: "card" | "bar")}
+	{#if data.anime && episodeNeighbors && hasEpisodeNav}
+		<nav class="room-episode-nav room-episode-nav--{place}" aria-label="前後の話">
+			{#if episodeNeighbors.prev != null}
+				<a
+					class="room-episode-nav-link"
+					class:btn={place === "card"}
+					class:btn-secondary={place === "card"}
+					href={episodeRoomPath(data.anime.id, episodeNeighbors.prev)}
+				>
+					<span class="i-lucide-chevron-left" aria-hidden="true"></span>
+					<span>第{episodeNeighbors.prev}話</span>
+				</a>
+			{/if}
+			{#if episodeNeighbors.next != null}
+				<a
+					class="room-episode-nav-link room-episode-nav-link--next"
+					class:btn={place === "card"}
+					class:btn-secondary={place === "card"}
+					href={episodeRoomPath(data.anime.id, episodeNeighbors.next)}
+				>
+					<span>第{episodeNeighbors.next}話</span>
+					<span class="i-lucide-chevron-right" aria-hidden="true"></span>
+				</a>
+			{/if}
+		</nav>
+	{/if}
+{/snippet}
+
 <div class="page-container room-page-container">
 	<div class="feed-column">
 		<div class="room-mobile-bar">
@@ -439,14 +472,18 @@ function formatCompactDate(iso: string) {
 					<span>退出</span>
 				</BackLink>
 			</div>
-			{#if !isGlobalLobby && status !== "ended"}
+			{#if (!isGlobalLobby && status !== "ended") || hasEpisodeNav}
 				<div class="header-bottom-row">
-					<!-- 記号と文言の間に空白を入れない（文言だけを読み上げ・テストで扱う） -->
-					<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
-						>{#if onAir}
-							<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
-						{/if}{timerLabel}</span
-					>
+					{#if !isGlobalLobby && status !== "ended"}
+						<!-- 記号と文言の間に空白を入れない（文言だけを読み上げ・テストで扱う） -->
+						<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
+							>{#if onAir}
+								<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
+							{/if}{timerLabel}</span
+						>
+					{/if}
+					<!-- 右のカードが隠れる幅（1160px 以下）だけ、前後の話をここに出す -->
+					{@render episodeNav("bar")}
 				</div>
 			{/if}
 		</div>
@@ -633,28 +670,7 @@ function formatCompactDate(iso: string) {
 					{/if}
 				</div>
 			</div>
-			{#if data.anime && episodeNeighbors && (episodeNeighbors.prev != null || episodeNeighbors.next != null)}
-				<nav class="room-episode-nav" aria-label="前後の話">
-					{#if episodeNeighbors.prev != null}
-						<a
-							class="btn btn-secondary room-episode-nav-link"
-							href={episodeRoomPath(data.anime.id, episodeNeighbors.prev)}
-						>
-							<span class="i-lucide-chevron-left" aria-hidden="true"></span>
-							<span>第{episodeNeighbors.prev}話</span>
-						</a>
-					{/if}
-					{#if episodeNeighbors.next != null}
-						<a
-							class="btn btn-secondary room-episode-nav-link room-episode-nav-link--next"
-							href={episodeRoomPath(data.anime.id, episodeNeighbors.next)}
-						>
-							<span>第{episodeNeighbors.next}話</span>
-							<span class="i-lucide-chevron-right" aria-hidden="true"></span>
-						</a>
-					{/if}
-				</nav>
-			{/if}
+			{@render episodeNav("card")}
 		</div>
 
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
@@ -727,24 +743,50 @@ function formatCompactDate(iso: string) {
 	color: var(--color-text-muted);
 }
 
-/* 前後の話（右のカードの下）。片方しか無いときも、前は左・次は右に置く */
+/* 前後の話。片方しか無いときも、前は左・次は右に置く */
 .room-episode-nav {
 	display: flex;
 	gap: 8px;
-	margin-top: 12px;
 }
 .room-episode-nav-link {
 	display: inline-flex;
-	flex: 0 1 50%;
 	align-items: center;
-	justify-content: center;
 	gap: 4px;
 	min-width: 0;
-	padding: 6px 8px;
 	font-size: 12px;
 }
 .room-episode-nav-link--next {
 	margin-left: auto;
+}
+/* 右のカードの下: 補助のボタンを2つ並べる */
+.room-episode-nav--card {
+	margin-top: 12px;
+}
+.room-episode-nav--card .room-episode-nav-link {
+	flex: 0 1 50%;
+	justify-content: center;
+	padding: 6px 8px;
+}
+/* 上のバーの2段目の右端: 右のカードが隠れる幅（1160px 以下）だけ、小さな文字のリンクで出す */
+.room-episode-nav--bar {
+	display: none;
+	flex-shrink: 0;
+	margin-left: auto;
+	gap: 12px;
+}
+.room-episode-nav--bar .room-episode-nav-link {
+	padding: 4px 0;
+	color: var(--color-text-secondary);
+	font-weight: 600;
+	text-decoration: none;
+}
+.room-episode-nav--bar .room-episode-nav-link:hover {
+	color: var(--color-text);
+}
+@media (max-width: 1160px) {
+	.room-episode-nav--bar {
+		display: flex;
+	}
 }
 
 .room-page-container {
@@ -979,6 +1021,9 @@ function formatCompactDate(iso: string) {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 	color: var(--color-text-muted);

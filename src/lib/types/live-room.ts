@@ -31,7 +31,7 @@ export type LiveRoomData = {
 		/** ルームの中の放送枠（見出しと「ライブ開始地点へ」に使う） */
 		airings?: RoomAiring[];
 		/** 前後の話（右のカードのリンク）。話数ルーム（/ep/[n]）だけ */
-		episode_neighbors?: EpisodeRoomNeighbors;
+		episode_neighbors?: EpisodeRoomNeighbors | null;
 		/** ?airing= で指定された放送枠。最初にその位置を表示する */
 		initial_airing_id?: string | null;
 		/** 読み込んだ分より前に投稿があるか（「前の投稿を読み込む」を出す） */
