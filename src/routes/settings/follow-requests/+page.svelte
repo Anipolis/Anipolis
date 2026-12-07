@@ -40,6 +40,7 @@ let { data, form }: PageProps = $props();
 								<UserAvatar
 									src={request.requester.avatar_url}
 									username={request.requester.username}
+									displayName={request.requester.display_name}
 									size="md"
 								/>
 							</a>

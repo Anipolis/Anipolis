@@ -100,7 +100,12 @@ function notificationLabel(type: string): string {
 							</div>
 						{:else if notif.type === "activity_like"}
 							<a href="/profile/{notif.actor_username}" class="notification-avatar">
-								<UserAvatar src={notif.actor_avatar_url} username={notif.actor_username} size="md" />
+								<UserAvatar
+									src={notif.actor_avatar_url}
+									username={notif.actor_username}
+									displayName={notif.actor_display_name}
+									size="md"
+								/>
 							</a>
 							<div class="notification-body">
 								<p class="notification-text">
@@ -134,7 +139,12 @@ function notificationLabel(type: string): string {
 						{:else}
 							{@const postPreview = notificationPostPreview(notif)}
 							<a href="/profile/{notif.actor_username}" class="notification-avatar">
-								<UserAvatar src={notif.actor_avatar_url} username={notif.actor_username} size="md" />
+								<UserAvatar
+									src={notif.actor_avatar_url}
+									username={notif.actor_username}
+									displayName={notif.actor_display_name}
+									size="md"
+								/>
 							</a>
 							<div class="notification-body">
 								<p class="notification-text">

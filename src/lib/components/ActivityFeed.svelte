@@ -171,7 +171,12 @@ function userName(group: ActivityGroup): string {
 			<li class="activity-item">
 				{#if showUser}
 					<a href="/profile/{group.user.username}" class="activity-avatar" aria-label={userName(group)}>
-						<UserAvatar src={group.user.avatar_url} username={group.user.username} size="sm" />
+						<UserAvatar
+							src={group.user.avatar_url}
+							username={group.user.username}
+							displayName={group.user.display_name}
+							size="sm"
+						/>
 					</a>
 				{/if}
 				<div class="activity-body">

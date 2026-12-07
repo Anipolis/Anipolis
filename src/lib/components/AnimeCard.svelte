@@ -1,4 +1,5 @@
 <script module lang="ts">
+import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import type { AnimeListItem, AnimeStatus } from "#lib/types.ts";
 
 /**
@@ -79,18 +80,7 @@ function isAiringToday(): boolean {
 			<img src={anime.cover_url} alt={anime.title} loading="lazy">
 		{:else}
 			<div class="anime-cover-placeholder">
-				<svg
-					width="32"
-					height="32"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.5"
-					aria-hidden="true"
-				>
-					<rect x="2" y="2" width="20" height="20" rx="2" />
-					<path d="M10 8l6 4-6 4V8z" />
-				</svg>
+				<AnimeIcon size={32} />
 			</div>
 		{/if}
 		{#if rank != null}

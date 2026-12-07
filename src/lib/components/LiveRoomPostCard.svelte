@@ -206,7 +206,12 @@ async function loadMoreReplies(event: MouseEvent) {
 			<!-- 最新の返信がミュートなどで全部隠れても、続きがあれば古い返信へ進めるようにする -->
 			{#each visibleReplies as reply (reply.id)}
 				<a href="/posts/{reply.id}" class="live-reply" onclick={stop}>
-					<UserAvatar src={reply.avatar_url} username={reply.username} size="xs" />
+					<UserAvatar
+						src={reply.avatar_url}
+						username={reply.username}
+						displayName={reply.display_name}
+						size="xs"
+					/>
 					<span class="live-reply-name">{reply.display_name || reply.username}</span>
 					<!-- 返信一覧は本文を1行で出すので、CW 付きは本文の代わりに警告を出す（#319） -->
 					<span class="live-reply-text"

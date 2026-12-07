@@ -498,7 +498,7 @@ function listButtonFor(anime: Anime) {
 			{/if}
 			<div class="profile-header-content">
 				<div class="profile-header-top">
-					<UserAvatar src={profile.avatar_url} username={profile.username} size="lg" />
+					<UserAvatar src={profile.avatar_url} username={profile.username} {displayName} size="lg" />
 					<div class="profile-header-actions">
 						<!-- 共有（#271）。自分のプロフィールを広めるのにも使うので、誰のページでも出す -->
 						<ShareMenu title="{displayName} (@{profile.username})" />

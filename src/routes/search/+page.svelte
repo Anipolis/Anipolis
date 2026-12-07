@@ -73,7 +73,12 @@ let queryInput = $derived(data.query);
 					<h3>ユーザー</h3>
 					{#each data.users as user}
 						<a href="/profile/{user.username}" class="user-card">
-							<UserAvatar src={user.avatar_url} username={user.username} size="md" />
+							<UserAvatar
+								src={user.avatar_url}
+								username={user.username}
+								displayName={user.display_name}
+								size="md"
+							/>
 							<div class="user-card-info">
 								<div class="user-card-name">{user.display_name ?? user.username}</div>
 								<div class="user-card-username">@{user.username}</div>

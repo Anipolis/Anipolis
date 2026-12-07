@@ -1661,7 +1661,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 .slot-time {
 	font-size: 0.72rem;
 	font-weight: 700;
-	color: var(--color-accent);
+	color: var(--color-text);
 }
 .slot-time--event {
 	color: var(--schedule-event-accent);
@@ -1699,6 +1699,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	z-index: 2;
 }
 .notify-btn {
+	position: relative;
 	width: 22px;
 	height: 22px;
 	display: flex;
@@ -1714,6 +1715,12 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 		color 0.1s,
 		border-color 0.1s;
 	padding: 0;
+}
+/* 見た目は22pxのまま、押せる範囲だけ枠の内側へ広げて40pxにする（カードの右上の角にあるので、上と右は枠からはみ出す分だけ） */
+.notify-btn::before {
+	content: "";
+	position: absolute;
+	inset: -4px -4px -14px -14px;
 }
 .notify-btn:hover {
 	background: var(--color-surface-hover);

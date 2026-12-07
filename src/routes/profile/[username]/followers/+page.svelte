@@ -56,7 +56,12 @@ const displayName = $derived(profile.display_name ?? profile.username);
 				<div class="user-list">
 					{#each list.users as user (user.id)}
 						<a href="/profile/{user.username}" class="user-card">
-							<UserAvatar src={user.avatar_url} username={user.username} size="md" />
+							<UserAvatar
+								src={user.avatar_url}
+								username={user.username}
+								displayName={user.display_name}
+								size="md"
+							/>
 							<div class="user-info">
 								<div class="user-display-name">{user.display_name ?? user.username}</div>
 								<div class="user-username">@{user.username}</div>

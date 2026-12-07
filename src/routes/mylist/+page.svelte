@@ -470,6 +470,17 @@ $effect(() => {
 		color 0.12s;
 }
 
+/* 指で操作する端末では、並び替えのプルダウンと同じ40pxにして押しやすくする */
+@media (pointer: coarse) {
+	.view-toggle {
+		height: 40px;
+	}
+
+	.view-btn {
+		width: 40px;
+	}
+}
+
 .view-btn.active {
 	background: var(--color-surface);
 	color: var(--color-text);

@@ -370,7 +370,8 @@ const handleUndoProgress: SubmitFunction = () => {
 		max-height: 80px;
 		height: 24px;
 		line-height: 1.5;
-		font-size: 15px;
+		/* 16px 未満だと iPhone の Safari が入力のたびに画面を拡大する（docs/ux-guidelines.md「フォーム」） */
+		font-size: 16px;
 		overflow-y: auto;
 	}
 
@@ -422,7 +423,7 @@ const handleUndoProgress: SubmitFunction = () => {
 	max-height: 144px;
 	padding: 6px 0;
 	height: auto;
-	font-size: 15px;
+	font-size: 16px;
 	line-height: 24px;
 }
 :global(.room-page-container) .composer-footer {

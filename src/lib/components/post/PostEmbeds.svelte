@@ -74,7 +74,12 @@ function openLightbox(event: MouseEvent, url: string) {
 	<!-- 引用枠は全体で元の投稿へのリンク。画像も拡大せず、押すと元の投稿を開く（X の引用と同じ） -->
 	<a href="/posts/{quoted.id}" class="quoted-post" onclick={(e) => e.stopPropagation()}>
 		<div class="quoted-post-header">
-			<UserAvatar src={quoted.avatar_url} username={quoted.username} size="sm" />
+			<UserAvatar
+				src={quoted.avatar_url}
+				username={quoted.username}
+				displayName={quoted.display_name}
+				size="sm"
+			/>
 			<span class="quoted-post-name">{quoted.display_name || quoted.username}</span>
 			<span class="quoted-post-at">@{quoted.username}</span>
 		</div>

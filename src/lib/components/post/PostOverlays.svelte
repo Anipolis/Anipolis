@@ -78,7 +78,12 @@ function stopRowClick(event: MouseEvent) {
 					></textarea>
 					<div class="quote-preview">
 						<div class="quote-preview-header">
-							<UserAvatar src={post.avatar_url} username={post.username} size="sm" />
+							<UserAvatar
+								src={post.avatar_url}
+								username={post.username}
+								displayName={post.display_name}
+								size="sm"
+							/>
 							<span class="quote-preview-name">{post.display_name || post.username}</span>
 							<span class="quote-preview-at">@{post.username}</span>
 						</div>
