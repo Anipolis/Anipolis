@@ -1454,14 +1454,13 @@ export async function getEpisodeRoomAirings(supabase: SupabaseClient<Database>, 
 export type EpisodeRoomLogAiring = RoomAiring & { episode_room_id: string; room_date: string };
 
 /**
- * 作品ページの話数ルーム一覧用: 作品の話数ルームと、それぞれの放送枠。
- * PostgREST の上限（本番 1000 件）で切れないよう、どちらもページを追って全件を取る。
- * 取得に失敗したら null（呼び出し側は読み込めなかったと伝える。空データと区別するため）
+ * 作品の話数ルーム（特番・統合済みを含む）。PostgREST の上限（本番 1000 件）で切れないよう、ページを追って全件を取る。
+ * 取得に失敗したら null
  */
-export async function getEpisodeRoomLog(
+export async function getEpisodeRoomsOfAnime(
 	supabase: SupabaseClient<Database>,
 	animeId: number,
-): Promise<{ rooms: EpisodeRoom[]; airings: EpisodeRoomLogAiring[] } | null> {
+): Promise<EpisodeRoom[] | null> {
 	const PAGE = 1000;
 	const rooms: EpisodeRoom[] = [];
 	for (let from = 0; ; from += PAGE) {
@@ -1472,12 +1471,27 @@ export async function getEpisodeRoomLog(
 			.order("id")
 			.range(from, from + PAGE - 1);
 		if (error) {
-			console.error("getEpisodeRoomLog rooms error:", error);
+			console.error("getEpisodeRoomsOfAnime error:", error);
 			return null;
 		}
 		rooms.push(...((data ?? []) as EpisodeRoom[]));
 		if ((data ?? []).length < PAGE) break;
 	}
+	return rooms;
+}
+
+/**
+ * 作品ページの話数ルーム一覧用: 作品の話数ルームと、それぞれの放送枠。
+ * PostgREST の上限（本番 1000 件）で切れないよう、どちらもページを追って全件を取る。
+ * 取得に失敗したら null（呼び出し側は読み込めなかったと伝える。空データと区別するため）
+ */
+export async function getEpisodeRoomLog(
+	supabase: SupabaseClient<Database>,
+	animeId: number,
+): Promise<{ rooms: EpisodeRoom[]; airings: EpisodeRoomLogAiring[] } | null> {
+	const PAGE = 1000;
+	const rooms = await getEpisodeRoomsOfAnime(supabase, animeId);
+	if (!rooms) return null;
 	const airings: EpisodeRoomLogAiring[] = [];
 	for (let from = 0; ; from += PAGE) {
 		const { data, error } = await supabase
