@@ -1,5 +1,11 @@
 import { error, fail, redirect } from "@sveltejs/kit";
-import { episodeRoomPath, hasEpisodeRooms, parseEpisodeNumberParam } from "#lib/episode-room.ts";
+import {
+	episodeRoomNeighbors,
+	episodeRoomPath,
+	hasEpisodeRooms,
+	listedEpisodeNumbers,
+	parseEpisodeNumberParam,
+} from "#lib/episode-room.ts";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import {
 	buildEpisodeRoomPageData,
@@ -7,7 +13,7 @@ import {
 	findEpisodeRoom,
 	undoRoomProgressAdvance,
 } from "#lib/server/episode-room-page.ts";
-import { ensureEpisodeRoom, getAnime, getEpisodeRoomBounds } from "#lib/server/queries.ts";
+import { ensureEpisodeRoom, getAnime, getEpisodeRoomBounds, getEpisodeRoomsOfAnime } from "#lib/server/queries.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 /**
@@ -24,7 +30,12 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	if (!anime) throw error(404, "アニメが見つかりません");
 	const animeId = Number(anime.id);
 
-	const room = await findEpisodeRoom(supabase, animeId, episodeNumber);
+	// 範囲とルームの一覧は、ルームがまだ無い話の判定と、右のカードの前後の話のリンクに使う
+	const [room, bounds, allRooms] = await Promise.all([
+		findEpisodeRoom(supabase, animeId, episodeNumber),
+		getEpisodeRoomBounds(supabase, animeId),
+		getEpisodeRoomsOfAnime(supabase, animeId),
+	]);
 	if (room && room.kind === "episode" && room.episode_number != null && room.episode_number !== episodeNumber) {
 		// 統合先の話数へ（元の URL のクエリは引き継がない）
 		redirect(302, episodeRoomPath(animeId, room.episode_number));
@@ -32,7 +43,6 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	let openable = false;
 	if (!room) {
 		// ルームがまだ無い話: 範囲内のページだけ出す。開ける話は最初の投稿でルームを作り、それ以外は「まだ投稿できない」
-		const bounds = await getEpisodeRoomBounds(supabase, animeId);
 		const season = bounds?.season ?? null;
 		const inRange =
 			hasEpisodeRooms(anime) &&
@@ -43,7 +53,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		openable = bounds != null && episodeNumber <= bounds.openableUpTo;
 	}
 
-	return buildEpisodeRoomPageData({
+	const page = await buildEpisodeRoomPageData({
 		supabase,
 		user,
 		url,
@@ -53,6 +63,15 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		title: `${anime.title} 第${episodeNumber}話`,
 		episodeNumber,
 	});
+	// 前後の話は作品ページの一覧と同じ話数から選ぶ（統合して消えた話数は飛ばし、話数を超えて実在するルームも含める）。
+	// ルームの一覧を取れなかったときは出さない
+	const episodeNeighbors = allRooms
+		? episodeRoomNeighbors(
+				episodeNumber,
+				listedEpisodeNumbers({ rooms: allRooms, episodeTotal: anime.episode_total, bounds }),
+			)
+		: null;
+	return { ...page, room: { ...page.room, episode_neighbors: episodeNeighbors } };
 };
 
 export const actions: Actions = {

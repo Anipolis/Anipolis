@@ -113,6 +113,59 @@ export interface EpisodeRoomBounds {
 	openableUpTo: number;
 }
 
+/** 話数ルームの前後の話（右のカードのリンク）。開けるページが無い側は null */
+export interface EpisodeRoomNeighbors {
+	prev: number | null;
+	next: number | null;
+}
+
+/**
+ * 作品ページの一覧に並べる話数（buildEpisodeRoomList と同じ条件）。第1話から、作品の話数・実在するルームの最大話数・
+ * シーズンの終わりのうち大きい方まで。統合して消えた話数と、シーズンの範囲の外でルームの無い話数は除く
+ */
+export function listedEpisodeNumbers(input: {
+	rooms: readonly Pick<EpisodeRoom, "kind" | "episode_number" | "merged_into">[];
+	episodeTotal: number | null;
+	bounds?: EpisodeRoomBounds | null | undefined;
+}): number[] {
+	const { rooms, episodeTotal, bounds } = input;
+	const season = bounds?.season ?? null;
+	const liveNumbers = new Set(
+		rooms
+			.filter((room) => !room.merged_into && room.kind === "episode" && room.episode_number != null)
+			.map((room) => room.episode_number as number),
+	);
+	// 統合して消えた話数（同じ話数の生きたルームが無いもの）は一覧に出さない
+	const mergedNumbers = new Set(
+		rooms
+			.filter((room) => room.merged_into && room.kind === "episode" && room.episode_number != null)
+			.map((room) => room.episode_number as number)
+			.filter((n) => !liveNumbers.has(n)),
+	);
+	const maxRoomNumber = Math.max(0, ...liveNumbers);
+	// 誤った話数のデータで一覧を際限なく作らないよう、URL で開ける話数までにする
+	// 通算の話数の作品は、そのシーズンの範囲だけ並べる（範囲の外でも、実在するルームは入口を残す）
+	const lastEpisode = Math.min(MAX_EPISODE_NUMBER, Math.max(episodeTotal ?? 0, maxRoomNumber, season?.last ?? 0));
+	const numbers: number[] = [];
+	for (let n = 1; n <= lastEpisode; n += 1) {
+		if (mergedNumbers.has(n)) continue;
+		if (season && (n < season.first || n > season.last) && !liveNumbers.has(n)) continue;
+		numbers.push(n);
+	}
+	return numbers;
+}
+
+/** 一覧に並ぶ話数（listedEpisodeNumbers）のうち、その話のすぐ前とすぐ後 */
+export function episodeRoomNeighbors(episodeNumber: number, listed: readonly number[]): EpisodeRoomNeighbors {
+	let prev: number | null = null;
+	let next: number | null = null;
+	for (const n of listed) {
+		if (n < episodeNumber && (prev == null || n > prev)) prev = n;
+		if (n > episodeNumber && (next == null || n < next)) next = n;
+	}
+	return { prev, next };
+}
+
 /**
  * 作品ページに並べる話数ルームの一覧。第1話から作品の話数（無ければ作られたルームの最大話数）までと、特番。
  * ルームがまだ無い話は、開ける話（openableUpTo 以下）なら投稿できる行、それ以外は未放送の行として出す。
@@ -126,7 +179,6 @@ export function buildEpisodeRoomList(input: {
 	bounds?: EpisodeRoomBounds | undefined;
 }): EpisodeRoomListEntry[] {
 	const { animeId, rooms, airings, episodeTotal, bounds } = input;
-	const season = bounds?.season ?? null;
 	const openableUpTo = bounds?.openableUpTo ?? 0;
 	const live = rooms.filter((room) => !room.merged_into);
 	const airingsByRoom = new Map<string, RoomAiringWithRoom[]>();
@@ -158,22 +210,9 @@ export function buildEpisodeRoomList(input: {
 			.filter((room) => room.kind === "episode" && room.episode_number != null)
 			.map((room) => [room.episode_number, room]),
 	);
-	// 統合して消えた話数（同じ話数の生きたルームが無いもの）は一覧に出さない
-	const mergedNumbers = new Set(
-		rooms
-			.filter((room) => room.merged_into && room.kind === "episode" && room.episode_number != null)
-			.map((room) => room.episode_number)
-			.filter((n) => !byNumber.has(n)),
-	);
-	const maxRoomNumber = Math.max(0, ...[...byNumber.keys()].filter((n): n is number => n != null));
-	// 誤った話数のデータで一覧を際限なく作らないよう、URL で開ける話数までにする
-	// 通算の話数の作品は、そのシーズンの範囲だけ並べる（範囲の外でも、実在するルームは入口を残す）
-	const lastEpisode = Math.min(MAX_EPISODE_NUMBER, Math.max(episodeTotal ?? 0, maxRoomNumber, season?.last ?? 0));
 
 	const entries: EpisodeRoomListEntry[] = [];
-	for (let n = 1; n <= lastEpisode; n += 1) {
-		if (mergedNumbers.has(n)) continue;
-		if (season && (n < season.first || n > season.last) && !byNumber.has(n)) continue;
+	for (const n of listedEpisodeNumbers({ rooms, episodeTotal, bounds })) {
 		entries.push(
 			toEntry(byNumber.get(n), {
 				key: `ep-${n}`,
