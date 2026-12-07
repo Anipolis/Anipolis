@@ -2,12 +2,15 @@
 interface Props {
 	src: string | null | undefined;
 	username: string;
+	/** 頭文字はこちらから出す（無ければユーザー名）。#507 */
+	displayName?: string | null | undefined;
 	size?: "xs" | "sm" | "md" | "lg";
 }
 
-let { src, username, size = "md" }: Props = $props();
+let { src, username, displayName, size = "md" }: Props = $props();
 
-const initial = $derived(username ? (username[0] ?? "?").toUpperCase() : "?");
+// 絵文字などのサロゲートペアを割らないよう、最初の1文字はコードポイントで取る
+const initial = $derived(([...(displayName?.trim() || username)][0] ?? "?").toUpperCase());
 
 // 読み込めなかった画像（CSP で拒否・リンク切れ）は頭文字に切り替える。src が変わったら再挑戦する
 let failedSrc = $state<string | null>(null);

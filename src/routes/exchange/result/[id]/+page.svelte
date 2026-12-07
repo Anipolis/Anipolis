@@ -18,7 +18,7 @@ const relativeTime = $derived(formatRelativeTime(data.createdAt));
 		<div class="exchange-result-shell">
 			<header class="exchange-result-header">
 				<a href="/profile/{data.author.username}" class="exchange-result-author">
-					<UserAvatar src={data.author.avatar_url} username={data.author.username} size="md" />
+					<UserAvatar src={data.author.avatar_url} username={data.author.username} {displayName} size="md" />
 					<span>
 						<strong>{displayName}</strong>
 						<small>@{data.author.username} · {relativeTime}</small>

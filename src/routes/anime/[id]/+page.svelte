@@ -5,6 +5,7 @@ import { isCoverHiddenWithoutCopyright } from "#lib/anime-cover.ts";
 import { animeRelationLabel, animeSeasonLabel, animeTypeLabel } from "#lib/anime-labels.ts";
 import { canRenderAnimeOg } from "#lib/anime-og.ts";
 import AddToCollectionModal from "#lib/components/AddToCollectionModal.svelte";
+import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import AnimePosterTile from "#lib/components/AnimePosterTile.svelte";
 import AnimeRegisterForm from "#lib/components/AnimeRegisterForm.svelte";
 import BackLink from "#lib/components/BackLink.svelte";
@@ -533,18 +534,7 @@ $effect(() => {
 						<img src={coverUrl} alt={data.anime.title} fetchpriority="high">
 					{:else}
 						<div class="anime-cover-placeholder">
-							<svg
-								width="56"
-								height="56"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.5"
-								aria-hidden="true"
-							>
-								<rect x="2" y="2" width="20" height="20" rx="2" />
-								<path d="M10 8l6 4-6 4V8z" />
-							</svg>
+							<AnimeIcon size={56} />
 						</div>
 					{/if}
 					{#if data.isAdmin}
@@ -1658,7 +1648,7 @@ $effect(() => {
 												href={latestEpisodeRoom.href ?? undefined}
 												class="room-log-item room-log-item--latest"
 											>
-												<!-- 最新話は青い横長のボタンにし、「最新話 第4話 10月24日」を1行で出す。放送中は「LIVE」も並べる -->
+												<!-- 最新話は灰色の枠の横長のボタンにし、「最新話 第4話 10月24日」を1行で出す。放送中は「LIVE」も並べる -->
 												<span class="room-log-latest-label">最新話</span>
 												<span class="room-log-ep">{latestEpisodeRoom.label}</span>
 												{#if liveEpisodeRoomKeys.has(latestEpisodeRoom.key)}
@@ -3468,7 +3458,7 @@ $effect(() => {
 	background: transparent;
 	border-color: var(--color-text-muted);
 }
-/* 最新話はマイリストと同じ目立つ青の横長ボタン（文字は背景色、#500） */
+/* 最新話は1段目の横長のボタン。青はマイリストのボタンだけにするので、補助のボタン（.btn-secondary）と同じ灰色の枠にする */
 .room-log-item--latest {
 	flex-direction: row;
 	gap: 10px;
@@ -3476,14 +3466,13 @@ $effect(() => {
 	width: fit-content;
 	padding: 9px 18px;
 	border-radius: var(--radius-sm);
-	border-color: var(--color-accent);
-	background: var(--color-accent);
-	color: var(--color-bg);
-	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 25%, transparent);
+	border: 1.5px solid var(--color-border-hover);
+	background: transparent;
+	color: var(--color-text);
 }
 .room-log-item--latest:hover {
-	border-color: var(--color-accent-hover);
-	background: var(--color-accent-hover);
+	border-color: var(--color-border-hover);
+	background: var(--color-surface-hover);
 }
 .room-log-latest-slot {
 	grid-column: 1 / -1;
@@ -3723,9 +3712,10 @@ $effect(() => {
 	.anime-title {
 		font-size: 1.1rem;
 	}
+	/* 左右の余白はスマホではどの画面も16px（docs/ux-guidelines.md「余白」） */
 	.detail-page {
-		padding-left: 8px;
-		padding-right: 8px;
+		padding-left: 16px;
+		padding-right: 16px;
 	}
 }
 
@@ -3738,10 +3728,9 @@ $effect(() => {
 		padding-inline: 18px;
 	}
 }
-/* 最新話の青いボタンの中の日付と LIVE（ほかの指定より後ろに置く） */
+/* 最新話のボタンの中の日付と LIVE（ほかの指定より後ろに置く） */
 .room-log-item--latest .room-log-date {
-	color: inherit;
-	opacity: 0.8;
+	color: var(--color-text-muted);
 }
 .room-log-item--latest .room-log-live-badge {
 	position: static;

@@ -3646,23 +3646,15 @@ form + .repost-menu-item {
 		font-size: 13px;
 	}
 
-	.page-container {
-		padding: 0 8px;
-		padding-top: 8px;
-		padding-bottom: 80px;
+	/* 左右の余白はスマホではどの画面も16px（docs/ux-guidelines.md「余白」）。
+	   サイドバーのある画面（ホームなど）も、上の :has の指定に負けないよう同じ詳しさで並べる */
+	.page-container,
+	.page-container:not(.room-page-container):has(> .sidebar-column) {
+		padding: 8px 16px 80px;
 	}
 
 	.profile-display-name {
 		font-size: 18px;
-	}
-}
-
-/* Ultra-small phone adjustments (≤375px) */
-@media (max-width: 375px) {
-	.page-container {
-		padding: 0 6px;
-		padding-top: 6px;
-		padding-bottom: 80px;
 	}
 }
 

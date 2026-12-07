@@ -144,7 +144,7 @@ function handleKeydown(event: KeyboardEvent) {
 	{#if !joinPrevious}
 		<div class="post-row-head">
 			<a href="/profile/{post.username}" class="post-row-avatar" aria-label={displayName}>
-				<UserAvatar src={post.avatar_url} username={post.username} size="sm" />
+				<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="sm" />
 			</a>
 			<a href="/profile/{post.username}" class="post-row-name" title={displayName}>{displayName}</a>
 			<a href="/posts/{post.id}" class="post-row-time" title={postDateTime}

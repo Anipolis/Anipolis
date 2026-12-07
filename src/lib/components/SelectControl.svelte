@@ -60,6 +60,18 @@ select :global(option) {
 	font-weight: 400;
 }
 
+/* 指で操作する端末では、16px 未満の文字だと iPhone の Safari がタップのたびに画面を拡大するので、
+   文字を16pxにし、押せる高さも40pxにそろえる（docs/ux-guidelines.md「フォーム」） */
+@media (pointer: coarse) {
+	.select-control {
+		height: 40px;
+	}
+
+	select {
+		font-size: 16px;
+	}
+}
+
 .select-chevron {
 	position: absolute;
 	right: 7px;

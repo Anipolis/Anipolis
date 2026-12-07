@@ -31,7 +31,12 @@ let { title, users, loading, errorMessage, onClose }: Props = $props();
 		{:else}
 			{#each users as user (user.user_id)}
 				<a href="/profile/{user.username}" class="reaction-user">
-					<UserAvatar src={user.avatar_url} username={user.username} size="sm" />
+					<UserAvatar
+						src={user.avatar_url}
+						username={user.username}
+						displayName={user.display_name}
+						size="sm"
+					/>
 					<span class="reaction-user-names">
 						<strong>{user.display_name || user.username}</strong>
 						<span>@{user.username}</span>

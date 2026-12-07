@@ -52,7 +52,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 	<header class="post-detail-head">
 		<a href="/profile/{post.username}" class="post-avatar-link" aria-label={displayName}>
-			<UserAvatar src={post.avatar_url} username={post.username} size="md" />
+			<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="md" />
 		</a>
 		<div class="post-meta">
 			<a href="/profile/{post.username}" class="post-username" title={displayName}>{displayName}</a>

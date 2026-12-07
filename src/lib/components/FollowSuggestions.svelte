@@ -31,7 +31,12 @@ function reasonOf(suggestion: FollowSuggestion): string {
 		{@const followState = states[suggestion.id] ?? "none"}
 		<li class="follow-suggestion">
 			<a href="/profile/{suggestion.username}" class="follow-suggestion-user">
-				<UserAvatar src={suggestion.avatarUrl} username={suggestion.username} size="md" />
+				<UserAvatar
+					src={suggestion.avatarUrl}
+					username={suggestion.username}
+					displayName={suggestion.displayName}
+					size="md"
+				/>
 				<span class="follow-suggestion-info">
 					<span class="follow-suggestion-name">{suggestion.displayName ?? suggestion.username}</span>
 					<span class="follow-suggestion-username">@{suggestion.username}</span>
