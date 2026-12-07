@@ -774,8 +774,10 @@ function formatCompactDate(iso: string) {
 	margin-left: auto;
 	gap: 12px;
 }
+/* 見た目の行の高さは変えずに、押せる高さだけ上下に広げて44pxにする（docs/ux-guidelines.md「スマホの余白と大きさ」） */
 .room-episode-nav--bar .room-episode-nav-link {
-	padding: 4px 0;
+	padding: 13px 0;
+	margin-block: -9px;
 	color: var(--color-text-secondary);
 	font-weight: 600;
 	text-decoration: none;
@@ -964,18 +966,26 @@ function formatCompactDate(iso: string) {
 
 /* ── ライブ更新の接続状態 ── */
 /* 件数・接続状態・並び順を1行に。並び順は表示の設定なので標準のプルダウン（ux-guidelines） */
+/* 左右は上のバー（.room-mobile-bar）と投稿の行に合わせて12px内側から始める */
 .event-posts-header {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px 12px;
 	margin-bottom: 8px;
+	padding-inline: 12px;
 }
 
 .event-posts-header :global(.select-control) {
 	order: 1;
-	height: 30px;
 	margin-left: auto;
+}
+
+/* マウスで操作する画面では行を詰める。指で操作する端末は SelectControl の40px（押しやすさ優先）のまま */
+@media (pointer: fine) {
+	.event-posts-header :global(.select-control) {
+		height: 30px;
+	}
 }
 
 /* Shared room context remains above the reaction log at every viewport. */
