@@ -4291,6 +4291,13 @@ export type Database = {
 				};
 			};
 			generate_due_broadcast_notifications: { Args: never; Returns: undefined };
+			get_activity_like_counts: {
+				Args: { p_activity_ids: string[] };
+				Returns: {
+					activity_id: string;
+					like_count: number;
+				}[];
+			};
 			get_blocked_user_ids: {
 				Args: never;
 				Returns: {

@@ -41,12 +41,13 @@ async function updateLike(event: RequestEvent, liked: boolean) {
 		}
 	}
 
-	const { count, error: countError } = await supabase
-		.from("mylist_activity_likes")
-		.select("activity_id", { count: "exact", head: true })
-		.eq("activity_id", params.id);
+	// いいねの行は付けた本人と記録の持ち主にしか読めない（migration 214）ので、数は関数で取る
+	const { data: counts, error: countError } = await supabase.rpc("get_activity_like_counts", {
+		p_activity_ids: [params.id],
+	});
 	if (countError) console.error("activity like count error:", countError);
-	return json({ liked, likeCount: count ?? null });
+	const likeCount = counts?.[0]?.like_count;
+	return json({ liked, likeCount: likeCount == null ? null : Number(likeCount) });
 }
 
 export const POST: RequestHandler = (event) => updateLike(event, true);
