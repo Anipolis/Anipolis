@@ -55,9 +55,17 @@ const baseSvelteConfig = {
 	},
 };
 
-// SvelteKit は UnoCSS の transformIndexHtml フックを呼ばず、transform_index_html_unsupported の警告を出す。
-// このフックは index.html 内のクラスを抽出するためのもので、src/app.html は UnoCSS のクラスを使わないため影響はない。
-//
+// SvelteKit は transformIndexHtml フックを呼ばず、このフックを持つプラグインがあると
+// transform_index_html_unsupported の警告を出す。UnoCSS のこのフックは index.html 内のクラスの抽出と
+// dev 用スタイルの注入に使うもので、src/app.html は UnoCSS のクラスを使わない。
+// 呼ばれないフックのため、取り除いても動作は変わらない。警告を出さないよう取り除く。
+function unoCssWithoutHtmlHook() {
+	return UnoCSS().map((plugin) => {
+		delete plugin.transformIndexHtml;
+		return plugin;
+	});
+}
+
 // @sveltejs/adapter-cloudflare はトップレベルで wrangler を読み込み、dev 起動時にも getPlatformProxy()
 // （Miniflare / workerd）を立ち上げる。dev では cloudflare:workers や platform を使わないため、
 // ビルドとプレビューのときだけ動的に読み込む。
@@ -67,6 +75,6 @@ export default defineConfig(async ({ command, isPreview }) => {
 	/** @type {import('@sveltejs/kit/vite').Config} */
 	const svelteConfig = adapter ? { ...baseSvelteConfig, adapter } : baseSvelteConfig;
 	return {
-		plugins: [UnoCSS(), sveltekit(svelteConfig)],
+		plugins: [...unoCssWithoutHtmlHook(), sveltekit(svelteConfig)],
 	};
 });
