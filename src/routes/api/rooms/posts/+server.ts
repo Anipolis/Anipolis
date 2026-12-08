@@ -1,5 +1,6 @@
 import { json } from "@sveltejs/kit";
 import { getRoomPostsAfter, getRoomPostsBefore, type RoomRef, type TimelineCursor } from "#lib/server/queries.ts";
+import { getClientKey, isRoomPostsRateLimited } from "#lib/server/rate-limit.ts";
 import type { RequestHandler } from "./$types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,7 +18,7 @@ const MAX_UUID = "ffffffff-ffff-ffff-ffff-ffffffffffff";
  * 応答の nextCursor を次の境界にし、hasMore が true の間は続けて取る（#320）。
  * 旧クライアント向けに since（created_at より後）も受け付ける。
  */
-export const GET: RequestHandler = async ({ url, locals: { supabase, safeGetSession } }) => {
+export const GET: RequestHandler = async ({ url, getClientAddress, locals: { supabase, safeGetSession } }) => {
 	const sessionId = url.searchParams.get("session_id")?.trim() ?? "";
 	const eventId = url.searchParams.get("event_id")?.trim() ?? "";
 	const episodeRoomId = url.searchParams.get("episode_room_id")?.trim() ?? "";
@@ -58,6 +59,9 @@ export const GET: RequestHandler = async ({ url, locals: { supabase, safeGetSess
 	}
 
 	const { user } = await safeGetSession();
+	if (isRoomPostsRateLimited(user?.id ?? null, getClientKey({ getClientAddress }))) {
+		return json({ message: "リクエストが多すぎます。しばらく待ってからお試しください" }, { status: 429 });
+	}
 	const room: RoomRef = eventId
 		? { kind: "event", id: eventId }
 		: episodeRoomId

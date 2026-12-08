@@ -29,8 +29,8 @@ describe("アニメ一覧のタグ絞り込み", () => {
 		await getAnimeCount(supabase, { genres: ["アクション", "コメディ", "異世界"] });
 
 		expect(orFilters).toEqual([
-			'genre.cs.{"アクション"},genre_en.cs.{"アクション"},genre.cs.{"コメディ"},genre_en.cs.{"コメディ"}',
-			'genre.cs.{"異世界"},genre_en.cs.{"異世界"}',
+			'genre.cs."{\\"アクション\\"}",genre_en.cs."{\\"アクション\\"}",genre.cs."{\\"コメディ\\"}",genre_en.cs."{\\"コメディ\\"}"',
+			'genre.cs."{\\"異世界\\"}",genre_en.cs."{\\"異世界\\"}"',
 		]);
 	});
 
@@ -47,13 +47,21 @@ describe("アニメ一覧のタグ絞り込み", () => {
 
 		await getAnimeCount(supabase, { genres: ["オカルト"] });
 
-		expect(orFilters).toEqual(['genre.cs.{"超常現象"},genre_en.cs.{"超常現象"}']);
+		expect(orFilters).toEqual(['genre.cs."{\\"超常現象\\"}",genre_en.cs."{\\"超常現象\\"}"']);
 	});
 
 	it("旧表記の URL は現在の表記に直して選択状態に使う", () => {
 		const filters = parseAnimeListFilters(new URLSearchParams({ genres: "オカルト,アクション,超常現象" }));
 
 		expect(filters.genres).toEqual(["超常現象", "アクション"]);
+	});
+
+	it("制作会社の名前に波かっこや引用符が入っていても、値ごと引用符で包んで式を壊さない", async () => {
+		const { supabase, orFilters } = fakeSupabase();
+
+		await getAnimeCount(supabase, { studio: 'A} "B"' });
+
+		expect(orFilters).toEqual(['studio.cs."{\\"A} \\\\\\"B\\\\\\"\\"}",studio_en.cs."{\\"A} \\\\\\"B\\\\\\"\\"}"']);
 	});
 
 	it("組み込みのプロパティ名と同じタグの URL でも例外にならず、そのタグで絞り込む", async () => {
@@ -64,8 +72,8 @@ describe("アニメ一覧のタグ絞り込み", () => {
 
 		expect(filters.genres).toEqual(["constructor", "toString"]);
 		expect(orFilters).toEqual([
-			'genre.cs.{"constructor"},genre_en.cs.{"constructor"}',
-			'genre.cs.{"toString"},genre_en.cs.{"toString"}',
+			'genre.cs."{\\"constructor\\"}",genre_en.cs."{\\"constructor\\"}"',
+			'genre.cs."{\\"toString\\"}",genre_en.cs."{\\"toString\\"}"',
 		]);
 	});
 });

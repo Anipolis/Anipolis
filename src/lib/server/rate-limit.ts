@@ -73,7 +73,9 @@ export const API_RATE_RULES: RateRule[] = [
 	// 読み込む前の確認（preview）と本番で 1 回の読み込みに 2 回使う
 	{ name: "mylist-import", pattern: /^\/api\/mylist\/import$/, methods: ["POST"], limit: 10, windowMs: 10 * 60_000 },
 	{ name: "mylist-export", pattern: /^\/api\/mylist\/export$/, methods: ["GET"], limit: 10, windowMs: 60_000 },
-	{ name: "room-posts", pattern: /^\/api\/rooms\/posts$/, limit: 60, windowMs: 60_000 },
+	// ルームの新着取得。1人あたりの上限は isRoomPostsRateLimited で見る（ログイン中はユーザー単位）。
+	// ここは同じ IP からの出しすぎを止めるだけにして、同じ回線の人どうしで上限を食い合わないよう広く取る
+	{ name: "room-posts", pattern: /^\/api\/rooms\/posts$/, limit: 600, windowMs: 60_000 },
 	// 投稿画像の固定リンク。投稿欄のプレビュー（最大4枚）と外部からの参照で使う
 	{ name: "media", pattern: /^\/api\/media\//, methods: ["GET"], limit: 120, windowMs: 60_000 },
 	{ name: "account-switch", pattern: /^\/api\/account-switch$/, methods: ["POST"], limit: 10, windowMs: 60_000 },
@@ -95,4 +97,19 @@ export function isApiRateLimited(pathname: string, method: string, clientKey: st
 		return isRateLimited(`${rule.name}:${clientKey}`, rule.limit, rule.windowMs);
 	}
 	return false;
+}
+
+/** ルームの新着取得の、1人あたりの上限。新着が続く間は毎秒1回取りに行く（60回/分）ので、その倍まで通す */
+const ROOM_POSTS_LIMIT = 120;
+const ROOM_POSTS_WINDOW_MS = 60_000;
+
+/**
+ * ルームの新着取得（/api/rooms/posts）の上限を超えたら true。
+ * ログイン中はユーザー単位で数える。IP 単位だと、携帯回線などで同じ IP を分け合う人や、
+ * 活発なルームを見ている1人が、ふつうに使っているだけで止められてしまう。未ログインは IP 単位。
+ * userId は safeGetSession() で確かめたものを渡す。
+ */
+export function isRoomPostsRateLimited(userId: string | null, clientKey: string): boolean {
+	const key = userId ? `room-posts:user:${userId}` : `room-posts:anon:${clientKey}`;
+	return isRateLimited(key, ROOM_POSTS_LIMIT, ROOM_POSTS_WINDOW_MS);
 }

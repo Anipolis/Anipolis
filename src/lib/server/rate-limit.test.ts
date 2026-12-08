@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isApiRateLimited, isRateLimited } from "./rate-limit";
+import { isApiRateLimited, isRateLimited, isRoomPostsRateLimited } from "./rate-limit";
 
 describe("isRateLimited", () => {
 	beforeEach(() => {
@@ -74,5 +74,35 @@ describe("isApiRateLimited", () => {
 		for (let i = 0; i < 31; i += 1) isApiRateLimited("/api/anime/search", "GET", ipA);
 		expect(isApiRateLimited("/api/anime/search", "GET", ipA)).toBe(true);
 		expect(isApiRateLimited("/api/anime/search", "GET", ipB)).toBe(false);
+	});
+
+	it("ルームの新着取得は、IP 単位では毎秒1回のペース（60回/分）で止めない", () => {
+		const ip = `ip-${Math.random()}`;
+		for (let i = 0; i < 120; i += 1) {
+			expect(isApiRateLimited("/api/rooms/posts", "GET", ip)).toBe(false);
+		}
+	});
+});
+
+describe("isRoomPostsRateLimited", () => {
+	it("ログイン中は、同じ IP でもユーザーごとに数える", () => {
+		const ip = `ip-${Math.random()}`;
+		const userA = `user-a-${Math.random()}`;
+		const userB = `user-b-${Math.random()}`;
+		for (let i = 0; i < 120; i += 1) {
+			expect(isRoomPostsRateLimited(userA, ip)).toBe(false);
+		}
+		expect(isRoomPostsRateLimited(userA, ip)).toBe(true);
+		expect(isRoomPostsRateLimited(userB, ip)).toBe(false);
+	});
+
+	it("未ログインは IP 単位で数え、ログイン中の人の分とは分ける", () => {
+		const ip = `ip-${Math.random()}`;
+		for (let i = 0; i < 120; i += 1) {
+			expect(isRoomPostsRateLimited(null, ip)).toBe(false);
+		}
+		expect(isRoomPostsRateLimited(null, ip)).toBe(true);
+		expect(isRoomPostsRateLimited(null, `ip-${Math.random()}`)).toBe(false);
+		expect(isRoomPostsRateLimited(`user-${Math.random()}`, ip)).toBe(false);
 	});
 });

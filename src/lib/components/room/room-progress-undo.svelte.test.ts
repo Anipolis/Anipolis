@@ -138,7 +138,7 @@ it("元に戻せなかったら、案内を残して次の投稿では進めら�
 	await startUndo()({ type: "failure", status: 500, data: { message: "失敗" } });
 	await tick();
 	expect(target.querySelector(".progress-advance")).not.toBeNull();
-	expect(target.querySelector(".form-error")?.textContent).toContain("元に戻せませんでした");
+	expect(target.querySelector('[role="alert"]')?.textContent).toContain("元に戻せませんでした");
 	const next = startPost();
 	expect(next.formData.has("keep_progress")).toBe(false);
 	await next.respond(posted);
