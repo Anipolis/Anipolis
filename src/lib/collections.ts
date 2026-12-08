@@ -138,6 +138,15 @@ export function parseCollectionInput(form: FormData): CollectionInputResult {
 const COLLECTION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** URL の ID がコレクションの ID の形か（違えば DB に問い合わせずに「見つからない」にする） */
+/**
+ * DB の関数に「中身に null を含む配列」を渡すための型合わせ。値はそのまま渡る。
+ * Postgres の配列には NULL を入れられる（段に入れない作品・新しく足した段）が、
+ * 生成される型（database.types.ts）は配列の中の null を表せない。
+ */
+export function nullableArrayArg<T>(values: (T | null)[]): T[] {
+	return values as T[];
+}
+
 export function isCollectionId(value: string): boolean {
 	return COLLECTION_ID_PATTERN.test(value);
 }

@@ -16,6 +16,7 @@ export type Database = {
 					moderation_status: string;
 					post_count: number;
 				};
+				ComputedFields: never;
 				Insert: {
 					deleted_at?: string;
 					id?: string;
@@ -42,6 +43,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					moderated_at?: string | null;
 					moderated_by?: string | null;
@@ -85,6 +87,7 @@ export type Database = {
 					requested_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					attempts?: number;
 					last_attempt_at?: string | null;
@@ -107,16 +110,17 @@ export type Database = {
 					admin_id: string;
 					created_at: string;
 					id: string;
-					metadata: Json;
+					metadata: NonNullable<Json>;
 					target_id: string;
 					target_type: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					action: string;
 					admin_id: string;
 					created_at?: string;
 					id?: string;
-					metadata?: Json;
+					metadata?: NonNullable<Json>;
 					target_id: string;
 					target_type: string;
 				};
@@ -125,7 +129,7 @@ export type Database = {
 					admin_id?: string;
 					created_at?: string;
 					id?: string;
-					metadata?: Json;
+					metadata?: NonNullable<Json>;
 					target_id?: string;
 					target_type?: string;
 				};
@@ -165,7 +169,7 @@ export type Database = {
 					official_site_url: string | null;
 					official_x_url: string | null;
 					producer: string[] | null;
-					resources: Json;
+					resources: NonNullable<Json>;
 					room_type: string;
 					room_type_source: string;
 					season: string | null;
@@ -180,6 +184,7 @@ export type Database = {
 					title_yomi: string | null;
 					type: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					aired_from?: string | null;
 					aired_to?: string | null;
@@ -205,7 +210,7 @@ export type Database = {
 					official_site_url?: string | null;
 					official_x_url?: string | null;
 					producer?: string[] | null;
-					resources?: Json;
+					resources?: NonNullable<Json>;
 					room_type?: string;
 					room_type_source?: string;
 					season?: string | null;
@@ -245,7 +250,7 @@ export type Database = {
 					official_site_url?: string | null;
 					official_x_url?: string | null;
 					producer?: string[] | null;
-					resources?: Json;
+					resources?: NonNullable<Json>;
 					room_type?: string;
 					room_type_source?: string;
 					season?: string | null;
@@ -265,7 +270,7 @@ export type Database = {
 			anime_copyright_reviews: {
 				Row: {
 					anime_id: number;
-					candidates: Json;
+					candidates: NonNullable<Json>;
 					created_at: string;
 					id: number;
 					kind: string;
@@ -276,9 +281,10 @@ export type Database = {
 					resolved_copyright: string | null;
 					status: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
-					candidates?: Json;
+					candidates?: NonNullable<Json>;
 					created_at?: string;
 					id?: never;
 					kind: string;
@@ -291,7 +297,7 @@ export type Database = {
 				};
 				Update: {
 					anime_id?: number;
-					candidates?: Json;
+					candidates?: NonNullable<Json>;
 					created_at?: string;
 					id?: never;
 					kind?: string;
@@ -375,6 +381,7 @@ export type Database = {
 					updated_at: string;
 					width: number;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					bytes: number;
@@ -476,6 +483,7 @@ export type Database = {
 					source: string;
 					source_url: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_mal_id: number;
 					label: string;
@@ -535,6 +543,7 @@ export type Database = {
 					subjective_tags: string[];
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					comment?: string | null;
@@ -625,7 +634,7 @@ export type Database = {
 			};
 			anime_external_mappings: {
 				Row: {
-					evidence: Json;
+					evidence: NonNullable<Json>;
 					external_key: string;
 					external_source: string;
 					imported_at: string;
@@ -640,8 +649,9 @@ export type Database = {
 					valid_from: string | null;
 					valid_to: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
-					evidence?: Json;
+					evidence?: NonNullable<Json>;
 					external_key: string;
 					external_source: string;
 					imported_at?: string;
@@ -657,7 +667,7 @@ export type Database = {
 					valid_to?: string | null;
 				};
 				Update: {
-					evidence?: Json;
+					evidence?: NonNullable<Json>;
 					external_key?: string;
 					external_source?: string;
 					imported_at?: string;
@@ -686,6 +696,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -769,6 +780,7 @@ export type Database = {
 					recipient_id: string;
 					recommender_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -859,6 +871,7 @@ export type Database = {
 					related_title: string;
 					relation_type: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_mal_id: number;
 					created_at?: string;
@@ -906,28 +919,29 @@ export type Database = {
 			};
 			anime_resolution_records: {
 				Row: {
-					field_sources: Json;
+					field_sources: NonNullable<Json>;
 					mal_id: number;
-					resolution_reasons: Json;
+					resolution_reasons: NonNullable<Json>;
 					resolution_status: string;
 					resolved_at: string;
-					resolved_data: Json;
+					resolved_data: NonNullable<Json>;
 				};
+				ComputedFields: never;
 				Insert: {
-					field_sources: Json;
+					field_sources: NonNullable<Json>;
 					mal_id: number;
-					resolution_reasons?: Json;
+					resolution_reasons?: NonNullable<Json>;
 					resolution_status: string;
 					resolved_at?: string;
-					resolved_data: Json;
+					resolved_data: NonNullable<Json>;
 				};
 				Update: {
-					field_sources?: Json;
+					field_sources?: NonNullable<Json>;
 					mal_id?: number;
-					resolution_reasons?: Json;
+					resolution_reasons?: NonNullable<Json>;
 					resolution_status?: string;
 					resolved_at?: string;
-					resolved_data?: Json;
+					resolved_data?: NonNullable<Json>;
 				};
 				Relationships: [
 					{
@@ -965,17 +979,18 @@ export type Database = {
 					id: number;
 					imported_at: string;
 					mal_id: number;
-					normalized_data: Json;
+					normalized_data: NonNullable<Json>;
 					source: string;
 					source_updated_at: string | null;
 					source_url: string;
 					source_version: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					id?: number;
 					imported_at?: string;
 					mal_id: number;
-					normalized_data: Json;
+					normalized_data: NonNullable<Json>;
 					source: string;
 					source_updated_at?: string | null;
 					source_url: string;
@@ -985,7 +1000,7 @@ export type Database = {
 					id?: number;
 					imported_at?: string;
 					mal_id?: number;
-					normalized_data?: Json;
+					normalized_data?: NonNullable<Json>;
 					source?: string;
 					source_updated_at?: string | null;
 					source_url?: string;
@@ -996,15 +1011,16 @@ export type Database = {
 			app_config: {
 				Row: {
 					key: string;
-					value: Json;
+					value: NonNullable<Json>;
 				};
+				ComputedFields: never;
 				Insert: {
 					key: string;
-					value: Json;
+					value: NonNullable<Json>;
 				};
 				Update: {
 					key?: string;
-					value?: Json;
+					value?: NonNullable<Json>;
 				};
 				Relationships: [];
 			};
@@ -1014,6 +1030,7 @@ export type Database = {
 					post_id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					post_id: string;
@@ -1049,6 +1066,7 @@ export type Database = {
 					updated_at: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					notify_1min?: boolean;
 					notify_30min?: boolean;
@@ -1079,6 +1097,7 @@ export type Database = {
 					created_at: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string | null;
@@ -1161,6 +1180,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -1270,6 +1290,7 @@ export type Database = {
 					pre_open_minutes: number | null;
 					room_date: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					announcement_label?: string | null;
@@ -1384,6 +1405,7 @@ export type Database = {
 					source_snapshot: Json | null;
 					source_title_id: number | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					airing_kind?: string;
 					anime_id: number;
@@ -1513,6 +1535,7 @@ export type Database = {
 					opens_at_locked: boolean;
 					special_key: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -1603,6 +1626,7 @@ export type Database = {
 					id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					event_id: string;
@@ -1633,6 +1657,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					event_id: string;
@@ -1671,6 +1696,7 @@ export type Database = {
 					title: string;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id?: number | null;
 					created_at?: string;
@@ -1763,6 +1789,7 @@ export type Database = {
 					status: string;
 					target_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					requester_id: string;
@@ -1798,6 +1825,7 @@ export type Database = {
 					follower_id: string;
 					following_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					follower_id: string;
@@ -1830,6 +1858,7 @@ export type Database = {
 					id: number;
 					name: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					id?: number;
 					name: string;
@@ -1847,6 +1876,7 @@ export type Database = {
 					redeemed_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					id?: string;
 					invite_id: string;
@@ -1880,6 +1910,7 @@ export type Database = {
 					revoked_at: string | null;
 					use_count: number;
 				};
+				ComputedFields: never;
 				Insert: {
 					code: string;
 					created_at?: string;
@@ -1916,6 +1947,7 @@ export type Database = {
 					post_id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					post_id: string;
@@ -1950,6 +1982,7 @@ export type Database = {
 					linked_user_id: string;
 					owner_user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					display_order?: number;
@@ -1986,6 +2019,7 @@ export type Database = {
 					user_id: string;
 					word: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					id?: string;
@@ -2017,6 +2051,7 @@ export type Database = {
 					status: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -2105,6 +2140,7 @@ export type Database = {
 					created_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					activity_id: string;
 					created_at?: string;
@@ -2152,6 +2188,7 @@ export type Database = {
 					recipient_id: string;
 					type: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					activity_id?: string | null;
 					actor_id?: string | null;
@@ -2396,6 +2433,7 @@ export type Database = {
 					transports: string[];
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					aaguid?: string | null;
 					backed_up?: boolean;
@@ -2429,6 +2467,7 @@ export type Database = {
 					hashtag_id: number;
 					post_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					hashtag_id: number;
 					post_id: string;
@@ -2460,6 +2499,7 @@ export type Database = {
 					user_id: string;
 					window_started_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					post_count: number;
 					user_id: string;
@@ -2476,13 +2516,13 @@ export type Database = {
 				Row: {
 					anime_id: number | null;
 					broadcast_room_session_id: string | null;
+					collection_id: string | null;
 					content: string;
 					created_at: string;
 					cw_anime_id: number | null;
 					episode_room_id: string | null;
 					event_id: string | null;
 					exchange_share: Json | null;
-					collection_id: string | null;
 					hidden_by_admin: boolean;
 					id: string;
 					image_urls: string[];
@@ -2490,16 +2530,17 @@ export type Database = {
 					quoted_post_id: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id?: number | null;
 					broadcast_room_session_id?: string | null;
+					collection_id?: string | null;
 					content: string;
 					created_at?: string;
 					cw_anime_id?: number | null;
 					episode_room_id?: string | null;
 					event_id?: string | null;
 					exchange_share?: Json | null;
-					collection_id?: string | null;
 					hidden_by_admin?: boolean;
 					id?: string;
 					image_urls?: string[];
@@ -2510,13 +2551,13 @@ export type Database = {
 				Update: {
 					anime_id?: number | null;
 					broadcast_room_session_id?: string | null;
+					collection_id?: string | null;
 					content?: string;
 					created_at?: string;
 					cw_anime_id?: number | null;
 					episode_room_id?: string | null;
 					event_id?: string | null;
 					exchange_share?: Json | null;
-					collection_id?: string | null;
 					hidden_by_admin?: boolean;
 					id?: string;
 					image_urls?: string[];
@@ -2579,6 +2620,13 @@ export type Database = {
 						columns: ["broadcast_room_session_id"];
 						isOneToOne: false;
 						referencedRelation: "broadcast_room_sessions";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "posts_collection_id_fkey";
+						columns: ["collection_id"];
+						isOneToOne: false;
+						referencedRelation: "user_collections";
 						referencedColumns: ["id"];
 					},
 					{
@@ -2681,6 +2729,7 @@ export type Database = {
 					setup_completed: boolean;
 					username: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					avatar_url?: string | null;
 					bio?: string | null;
@@ -2714,6 +2763,7 @@ export type Database = {
 					released_at: string;
 					username: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					released_at?: string;
 					username: string;
@@ -2739,6 +2789,7 @@ export type Database = {
 					target_user_id: string | null;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					details?: string | null;
@@ -2797,6 +2848,7 @@ export type Database = {
 					post_id: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					post_id: string;
@@ -2827,7 +2879,7 @@ export type Database = {
 			room_exit_survey_responses: {
 				Row: {
 					anime_id: number | null;
-					answers: Json;
+					answers: NonNullable<Json>;
 					broadcast_room_session_id: string | null;
 					comparison_with_x: string | null;
 					event_id: string | null;
@@ -2847,9 +2899,10 @@ export type Database = {
 					survey_version: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id?: number | null;
-					answers?: Json;
+					answers?: NonNullable<Json>;
 					broadcast_room_session_id?: string | null;
 					comparison_with_x?: string | null;
 					event_id?: string | null;
@@ -2871,7 +2924,7 @@ export type Database = {
 				};
 				Update: {
 					anime_id?: number | null;
-					answers?: Json;
+					answers?: NonNullable<Json>;
 					broadcast_room_session_id?: string | null;
 					comparison_with_x?: string | null;
 					event_id?: string | null;
@@ -2986,6 +3039,7 @@ export type Database = {
 					started_at: string;
 					updated_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id?: number | null;
 					created_at?: string;
@@ -3105,6 +3159,7 @@ export type Database = {
 					user_agent: string | null;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id?: number | null;
 					broadcast_room_session_id?: string | null;
@@ -3228,6 +3283,7 @@ export type Database = {
 					source: string;
 					source_key: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					alias: string;
 					alias_key: string;
@@ -3256,7 +3312,7 @@ export type Database = {
 			};
 			studio_source_records: {
 				Row: {
-					aliases: Json;
+					aliases: NonNullable<Json>;
 					canonical_name_en: string;
 					canonical_name_ja: string | null;
 					canonical_name_source: string;
@@ -3269,8 +3325,9 @@ export type Database = {
 					source_url: string;
 					source_version: string;
 				};
+				ComputedFields: never;
 				Insert: {
-					aliases?: Json;
+					aliases?: NonNullable<Json>;
 					canonical_name_en: string;
 					canonical_name_ja?: string | null;
 					canonical_name_source: string;
@@ -3284,7 +3341,7 @@ export type Database = {
 					source_version: string;
 				};
 				Update: {
-					aliases?: Json;
+					aliases?: NonNullable<Json>;
 					canonical_name_en?: string;
 					canonical_name_ja?: string | null;
 					canonical_name_source?: string;
@@ -3308,10 +3365,11 @@ export type Database = {
 					epg_url: string | null;
 					imported_at: string;
 					name: string;
-					raw_data: Json;
+					raw_data: NonNullable<Json>;
 					site_url: string | null;
 					source_updated_at: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					channel_group_id?: number | null;
 					channel_number?: number | null;
@@ -3320,7 +3378,7 @@ export type Database = {
 					epg_url?: string | null;
 					imported_at?: string;
 					name: string;
-					raw_data: Json;
+					raw_data: NonNullable<Json>;
 					site_url?: string | null;
 					source_updated_at?: string | null;
 				};
@@ -3332,7 +3390,7 @@ export type Database = {
 					epg_url?: string | null;
 					imported_at?: string;
 					name?: string;
-					raw_data?: Json;
+					raw_data?: NonNullable<Json>;
 					site_url?: string | null;
 					source_updated_at?: string | null;
 				};
@@ -3348,7 +3406,7 @@ export type Database = {
 					imported_at: string;
 					pid: number;
 					program_comment: string | null;
-					raw_data: Json;
+					raw_data: NonNullable<Json>;
 					revision: number;
 					source_updated_at: string | null;
 					start_offset_seconds: number;
@@ -3357,6 +3415,7 @@ export type Database = {
 					tid: number;
 					warning: boolean;
 				};
+				ComputedFields: never;
 				Insert: {
 					chid: number;
 					deleted?: boolean;
@@ -3366,7 +3425,7 @@ export type Database = {
 					imported_at?: string;
 					pid: number;
 					program_comment?: string | null;
-					raw_data: Json;
+					raw_data: NonNullable<Json>;
 					revision?: number;
 					source_updated_at?: string | null;
 					start_offset_seconds?: number;
@@ -3384,7 +3443,7 @@ export type Database = {
 					imported_at?: string;
 					pid?: number;
 					program_comment?: string | null;
-					raw_data?: Json;
+					raw_data?: NonNullable<Json>;
 					revision?: number;
 					source_updated_at?: string | null;
 					start_offset_seconds?: number;
@@ -3417,10 +3476,10 @@ export type Database = {
 					first_month: number | null;
 					first_year: number | null;
 					imported_at: string;
-					links: Json;
+					links: NonNullable<Json>;
 					official_site_url: string | null;
 					official_x_url: string | null;
-					raw_data: Json;
+					raw_data: NonNullable<Json>;
 					short_title: string | null;
 					source_updated_at: string | null;
 					source_url: string;
@@ -3428,16 +3487,17 @@ export type Database = {
 					title: string;
 					title_yomi: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					category?: number | null;
 					first_channel?: string | null;
 					first_month?: number | null;
 					first_year?: number | null;
 					imported_at?: string;
-					links?: Json;
+					links?: NonNullable<Json>;
 					official_site_url?: string | null;
 					official_x_url?: string | null;
-					raw_data: Json;
+					raw_data: NonNullable<Json>;
 					short_title?: string | null;
 					source_updated_at?: string | null;
 					source_url: string;
@@ -3451,10 +3511,10 @@ export type Database = {
 					first_month?: number | null;
 					first_year?: number | null;
 					imported_at?: string;
-					links?: Json;
+					links?: NonNullable<Json>;
 					official_site_url?: string | null;
 					official_x_url?: string | null;
-					raw_data?: Json;
+					raw_data?: NonNullable<Json>;
 					short_title?: string | null;
 					source_updated_at?: string | null;
 					source_url?: string;
@@ -3476,6 +3536,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -3564,6 +3625,7 @@ export type Database = {
 					updated_at: string;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					body: string;
@@ -3592,6 +3654,7 @@ export type Database = {
 					blocker_id: string;
 					created_at: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					blocked_id: string;
 					blocker_id: string;
@@ -3627,6 +3690,7 @@ export type Database = {
 					position: number;
 					tier: number | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					collection_id: string;
@@ -3707,19 +3771,21 @@ export type Database = {
 					id: string;
 					is_public: boolean;
 					kind: string;
-					title: string;
 					tiers: string[];
+					title: string;
 					updated_at: string;
 					user_id: string;
+					collection_preview: Json | null;
 				};
+				ComputedFields: "collection_preview";
 				Insert: {
 					created_at?: string;
 					description?: string | null;
 					id?: string;
 					is_public?: boolean;
 					kind?: string;
-					title: string;
 					tiers?: string[];
+					title: string;
 					updated_at?: string;
 					user_id: string;
 				};
@@ -3729,8 +3795,8 @@ export type Database = {
 					id?: string;
 					is_public?: boolean;
 					kind?: string;
-					title?: string;
 					tiers?: string[];
+					title?: string;
 					updated_at?: string;
 					user_id?: string;
 				};
@@ -3751,6 +3817,7 @@ export type Database = {
 					position: number;
 					user_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					anime_id: number;
 					created_at?: string;
@@ -3828,6 +3895,7 @@ export type Database = {
 					muted_id: string;
 					muter_id: string;
 				};
+				ComputedFields: never;
 				Insert: {
 					created_at?: string;
 					muted_id: string;
@@ -3906,6 +3974,7 @@ export type Database = {
 					title_yomi: string | null;
 					type: string | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 			anime_list_sortable: {
@@ -3956,6 +4025,7 @@ export type Database = {
 					title_yomi: string | null;
 					type: string | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 			anime_popularity: {
@@ -3963,6 +4033,7 @@ export type Database = {
 					anime_id: number | null;
 					list_count: number | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 			anime_top_rated: {
@@ -3971,6 +4042,7 @@ export type Database = {
 					avg_score: number | null;
 					score_count: number | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 			anime_trending: {
@@ -3978,6 +4050,7 @@ export type Database = {
 					anime_id: number | null;
 					recent_count: number | null;
 				};
+				ComputedFields: never;
 				Relationships: [];
 			};
 			anime_with_computed_broadcast_status: {
@@ -4022,6 +4095,7 @@ export type Database = {
 					title_yomi: string | null;
 					type: string | null;
 				};
+				ComputedFields: never;
 				Insert: {
 					aired_from?: string | null;
 					aired_to?: string | null;
@@ -4110,7 +4184,10 @@ export type Database = {
 		Functions: {
 			advance_mylist_progress_from_room: {
 				Args: { p_anime_id: number; p_episode_number: number };
-				Returns: { new_progress: number; previous_progress: number }[];
+				Returns: {
+					new_progress: number;
+					previous_progress: number;
+				}[];
 			};
 			anime_list_with_genre_match: {
 				Args: { p_genres: string[] };
@@ -4173,18 +4250,30 @@ export type Database = {
 				Args: { entry_id: string };
 				Returns: boolean;
 			};
+			can_view_post: { Args: { target_post_id: string }; Returns: boolean };
 			can_view_profile_content: {
 				Args: { profile_id: string };
 				Returns: boolean;
 			};
 			cancel_anime_exchange: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					cancelled: boolean;
 					cancelled_count: number;
 				}[];
 			};
 			check_invite_code: { Args: { p_code: string }; Returns: boolean };
+			collection_preview: {
+				Args: {
+					c: Omit<
+						Database["public"]["Tables"]["user_collections"]["Row"],
+						Database["public"]["Tables"]["user_collections"]["ComputedFields"]
+					>;
+				};
+				Returns: Json;
+			};
+			collection_tiers_valid: { Args: { p_tiers: string[] }; Returns: boolean };
+			copy_collection: { Args: { p_source_id: string }; Returns: string };
 			correct_broadcast_room_session_episode: {
 				Args: {
 					p_anomaly?: Json;
@@ -4209,7 +4298,10 @@ export type Database = {
 				Args: { p_expires_at?: string; p_max_uses?: number };
 				Returns: string;
 			};
-			dispatch_due_broadcast_notifications: { Args: never; Returns: undefined };
+			dispatch_due_broadcast_notifications: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			enqueue_due_broadcast_notifications: {
 				Args: { target_user_id?: string };
 				Returns: undefined;
@@ -4247,10 +4339,6 @@ export type Database = {
 					isOneToOne: false;
 					isSetofReturn: true;
 				};
-			};
-			episode_room_bounds: {
-				Args: { p_anime_id: number };
-				Returns: { openable_up_to: number; season_first: number | null; season_last: number | null }[];
 			};
 			ensure_episode_room: {
 				Args: { p_anime_id: number; p_episode_number: number };
@@ -4290,7 +4378,18 @@ export type Database = {
 					isSetofReturn: true;
 				};
 			};
-			generate_due_broadcast_notifications: { Args: never; Returns: undefined };
+			episode_room_bounds: {
+				Args: { p_anime_id: number };
+				Returns: {
+					openable_up_to: number;
+					season_first: number;
+					season_last: number;
+				}[];
+			};
+			generate_due_broadcast_notifications: {
+				Args: Record<PropertyKey, never>;
+				Returns: undefined;
+			};
 			get_activity_like_counts: {
 				Args: { p_activity_ids: string[] };
 				Returns: {
@@ -4299,9 +4398,20 @@ export type Database = {
 				}[];
 			};
 			get_blocked_user_ids: {
-				Args: never;
+				Args: Record<PropertyKey, never>;
 				Returns: {
 					user_id: string;
+				}[];
+			};
+			get_follow_suggestions: {
+				Args: { p_limit?: number };
+				Returns: {
+					avatar_url: string;
+					display_name: string;
+					shared_count: number;
+					shared_titles: string[];
+					user_id: string;
+					username: string;
 				}[];
 			};
 			get_following_activity: {
@@ -4318,6 +4428,18 @@ export type Database = {
 					repost_user_id: string;
 					reposted_at: string;
 					timeline_created_at: string;
+				}[];
+			};
+			get_hashtag_post_page: {
+				Args: {
+					p_before_created_at?: string;
+					p_before_id?: string;
+					p_limit?: number;
+					p_tag: string;
+				};
+				Returns: {
+					created_at: string;
+					id: string;
 				}[];
 			};
 			get_post_counts: {
@@ -4354,7 +4476,14 @@ export type Database = {
 					post_count: number;
 				}[];
 			};
-			has_beta_write_access: { Args: never; Returns: boolean };
+			has_beta_write_access: {
+				Args: Record<PropertyKey, never>;
+				Returns: boolean;
+			};
+			import_mylist_entries: {
+				Args: { p_entries: Json; p_overwrite?: boolean };
+				Returns: Json;
+			};
 			is_blocked_between: {
 				Args: { user_a: string; user_b: string };
 				Returns: boolean;
@@ -4367,7 +4496,14 @@ export type Database = {
 				Args: { p_anime_id: number; p_room_date: string };
 				Returns: boolean;
 			};
-			is_current_user_admin: { Args: never; Returns: boolean };
+			is_current_user_admin: {
+				Args: Record<PropertyKey, never>;
+				Returns: boolean;
+			};
+			is_pending_follow_requester_active: {
+				Args: { requester: string };
+				Returns: boolean;
+			};
 			is_profile_active_for_writes: {
 				Args: { profile_id: string };
 				Returns: boolean;
@@ -4379,27 +4515,42 @@ export type Database = {
 				Args: { p_source: string; p_target: string };
 				Returns: number;
 			};
-			purge_released_usernames: { Args: never; Returns: number };
+			mfa_satisfied: { Args: Record<PropertyKey, never>; Returns: boolean };
+			purge_released_usernames: {
+				Args: Record<PropertyKey, never>;
+				Returns: number;
+			};
 			redeem_invite: { Args: { p_code: string }; Returns: undefined };
 			refresh_episode_room_opens_at: {
 				Args: { p_room_id: string };
 				Returns: undefined;
 			};
-			revoke_invite: { Args: { p_invite_id: string }; Returns: undefined };
-			set_collection_items: {
-				Args: { p_anime_ids: number[]; p_collection_id: string; p_tiers?: (number | null)[] };
+			require_mfa_when_enrolled: {
+				Args: Record<PropertyKey, never>;
 				Returns: undefined;
 			};
-			copy_collection: { Args: { p_source_id: string }; Returns: string };
+			revoke_invite: { Args: { p_invite_id: string }; Returns: undefined };
+			set_collection_items: {
+				Args: {
+					p_anime_ids: number[];
+					p_collection_id: string;
+					p_tiers?: number[];
+				};
+				Returns: undefined;
+			};
 			set_collection_tiers: {
-				Args: { p_collection_id: string; p_origins: (number | null)[]; p_tiers: string[] };
+				Args: {
+					p_collection_id: string;
+					p_origins: number[];
+					p_tiers: string[];
+				};
 				Returns: undefined;
 			};
 			set_favorite_anime: {
 				Args: { p_anime_ids: number[] };
 				Returns: undefined;
 			};
-			show_limit: { Args: never; Returns: number };
+			show_limit: { Args: Record<PropertyKey, never>; Returns: number };
 			show_trgm: { Args: { "": string }; Returns: string[] };
 			unlock_episode_room_opens_at: {
 				Args: { p_room_id: string };
