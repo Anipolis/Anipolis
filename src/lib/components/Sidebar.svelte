@@ -34,14 +34,28 @@ let {
 	minimal = false,
 }: Props = $props();
 
+// サイトのデータを保存させない設定のブラウザでは localStorage に触るだけで例外になる。
+// 画面ごと落とさないよう、読めなければ今の見た目に合わせ、保存できなければその場だけ切り替える
+function readStoredTheme(): string | null {
+	try {
+		return localStorage.getItem("theme");
+	} catch {
+		return null;
+	}
+}
+
 let theme = $state(
-	browser ? localStorage.getItem("theme") || document.documentElement.getAttribute("data-theme") || "dark" : "dark",
+	browser ? readStoredTheme() || document.documentElement.getAttribute("data-theme") || "dark" : "dark",
 );
 
 function toggleTheme() {
 	theme = theme === "dark" ? "light" : "dark";
 	document.documentElement.setAttribute("data-theme", theme);
-	localStorage.setItem("theme", theme);
+	try {
+		localStorage.setItem("theme", theme);
+	} catch {
+		// 保存できないブラウザでは、開いている間だけ切り替わる
+	}
 }
 
 let liveRoomModalOpen = $state(false);

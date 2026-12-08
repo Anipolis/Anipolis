@@ -204,10 +204,10 @@ const handleUndoProgress: SubmitFunction = () => {
 
 <div class="card composer" bind:this={composerEl}>
 	{#if composerError}
-		<p class="form-error">{composerError}</p>
+		<p class="flash-error" role="alert">{composerError}</p>
 	{:else if !hideFormMessage && form && "message" in form}
 		<!-- JavaScript が無いときの送信結果や、ほかの操作（投稿の削除など）の失敗 -->
-		<p class="form-error">{form.message}</p>
+		<p class="flash-error" role="alert">{form.message}</p>
 	{/if}
 	{#if progressAdvance}
 		<div class="progress-advance" role="status">
@@ -269,7 +269,7 @@ const handleUndoProgress: SubmitFunction = () => {
 					<span class="composer-note">タイムラインにも表示されます</span>
 				{/if}
 				{#if charCount >= maxLen - 40}
-					<span class="char-count {overLimit ? "char-count--over" : ""}">{charCount}/{maxLen}</span>
+					<span class="char-count" class:danger={overLimit}>{charCount}/{maxLen}</span>
 				{/if}
 				<button
 					type="submit"

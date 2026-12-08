@@ -3670,9 +3670,14 @@ export function buildTitleSearchFilter(searchQuery: string): string {
 	return `title.ilike.${pattern},title_en.ilike.${pattern},title_yomi.ilike.${pattern},source.ilike.${pattern}`;
 }
 
+/**
+ * 配列の列のどれかが value を含む、という .or() フィルター。
+ * 配列リテラルの中身のエスケープに加えて、リテラル全体も引用符で包む。包まないと、値に `{` や `}` が
+ * 入ったときに PostgREST がそこで値の終わりと読み、式が壊れて 400 になる。
+ */
 function arrayContainsAny(columns: string[], value: string) {
 	const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-	const literal = `{"${escaped}"}`;
+	const literal = quoteOrFilterValue(`{"${escaped}"}`);
 	return columns.map((column) => `${column}.cs.${literal}`).join(",");
 }
 

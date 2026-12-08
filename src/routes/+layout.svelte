@@ -94,12 +94,15 @@ async function refreshNotificationCounts() {
 	// 読んでいる間にアカウントを切り替えたら、前のアカウントの結果は捨てる
 	// （AccountBoundary が作り直すのはページだけで、layout とお知らせのストアは残る）
 	const userId = data.user?.id;
-	const response = await fetch("/api/notifications/unread-counts");
-	if (!response.ok) return;
-	const counts = (await response.json()) as {
-		unreadNotificationCount?: number;
-		roomReminders?: RoomReminder[];
-	};
+	let counts: { unreadNotificationCount?: number; roomReminders?: RoomReminder[] };
+	try {
+		const response = await fetch("/api/notifications/unread-counts");
+		if (!response.ok) return;
+		counts = await response.json();
+	} catch {
+		// 通信できないとき（オフラインなど）は今の表示のままにして、次の回で取り直す
+		return;
+	}
 	if (data.user?.id !== userId) return;
 	unreadNotificationCount = counts.unreadNotificationCount ?? 0;
 	receiveRoomReminders(counts.roomReminders ?? []);
@@ -180,12 +183,19 @@ onMount(() => {
 			invalidate("supabase:auth");
 		}
 	});
+	// 裏に回したタブでは取らず、戻ってきたときに取り直す
 	const notificationInterval = setInterval(() => {
+		if (document.visibilityState === "hidden") return;
 		void refreshNotificationCounts();
 	}, 30_000);
+	const refreshWhenVisible = () => {
+		if (document.visibilityState === "visible") void refreshNotificationCounts();
+	};
+	document.addEventListener("visibilitychange", refreshWhenVisible);
 	return () => {
 		subscription.unsubscribe();
 		clearInterval(notificationInterval);
+		document.removeEventListener("visibilitychange", refreshWhenVisible);
 	};
 });
 
