@@ -1,5 +1,6 @@
 import type { ServerLoad } from "@sveltejs/kit";
 import { error, redirect } from "@sveltejs/kit";
+import { getAssuranceLevel, needsMfaChallenge } from "#lib/server/mfa.ts";
 import { getExtraAccounts, setExtraAccounts } from "#lib/server/multi-account.ts";
 import {
 	getActiveRoomReminders,
@@ -25,9 +26,12 @@ export const load: ServerLoad = async ({ locals: { supabase, safeGetSession }, c
 	depends("supabase:auth");
 	const { session, user } = await safeGetSession();
 
-	const { data: profile, error: profileError } = user
-		? await getProfileById(supabase, user.id)
-		: { data: null, error: null };
+	// 二段階認証のコード待ち。ここに来るのはコード入力や規約などの画面だけ（ほかは hooks が /auth/mfa へ回す）。
+	// DB はコードを入れるまで何も返さない（migration 212）ので、問い合わせずに返す
+	const mfaPending = user ? needsMfaChallenge(await getAssuranceLevel(supabase)) : false;
+
+	const { data: profile, error: profileError } =
+		user && !mfaPending ? await getProfileById(supabase, user.id) : { data: null, error: null };
 
 	if (profileError) {
 		error(500, "プロフィールの取得に失敗しました");
@@ -35,7 +39,7 @@ export const load: ServerLoad = async ({ locals: { supabase, safeGetSession }, c
 
 	// プロフィールがまだない OAuth ユーザーは、公開プロフィールを作成する前に
 	// オンボーディングで名前とアイコンを確認してもらう。
-	if (user && !profile && !isOnboardingExempt(url.pathname)) {
+	if (user && !profile && !mfaPending && !isOnboardingExempt(url.pathname)) {
 		const next = `${url.pathname}${url.search}`;
 		redirect(303, `/onboarding?next=${encodeURIComponent(next)}`);
 	}
@@ -49,7 +53,8 @@ export const load: ServerLoad = async ({ locals: { supabase, safeGetSession }, c
 
 	if (!user) {
 		if (storedExtraAccounts.length > 0) setExtraAccounts(cookies, []);
-	} else {
+	} else if (!mfaPending) {
+		// コード待ちの間は確かめられないので、覚えているアカウントは Cookie に残したまま画面には出さない
 		const nonSelfExtraAccounts = storedExtraAccounts.filter((account) => account.userId !== user.id);
 		extraAccounts = nonSelfExtraAccounts;
 
@@ -88,14 +93,15 @@ export const load: ServerLoad = async ({ locals: { supabase, safeGetSession }, c
 	// ただしストリーミングの応答はステータスを付けられず、エラーのページも 200 になる。
 	// 未ログインはカウントが無いので Promise にせず、存在しない URL（route.id が無い）は待ってから返して、
 	// 404 などが正しく返るようにする（ログイン中にページの load が 404 にした場合は 200 のまま）
-	const unreadNotificationCount = user ? getUnreadNotificationCount(supabase, user.id) : 0;
-	const roomReminders = user ? getActiveRoomReminders(supabase, user.id) : [];
+	const unreadNotificationCount = user && !mfaPending ? getUnreadNotificationCount(supabase, user.id) : 0;
+	const roomReminders = user && !mfaPending ? getActiveRoomReminders(supabase, user.id) : [];
 	const pendingReportsCount = profile?.is_admin ? getPendingReportsCount(supabase) : 0;
 	const stream = route.id !== null;
 	return {
 		session,
 		user,
 		profile,
+		mfaPending,
 		cookies: filteredCookies,
 		unreadNotificationCount: stream ? unreadNotificationCount : await unreadNotificationCount,
 		roomReminders: stream ? roomReminders : await roomReminders,

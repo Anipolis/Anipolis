@@ -59,11 +59,12 @@ describe("二段階認証のヘルパー", () => {
 		expect(isTotpCodeShape("12345a")).toBe(false);
 	});
 
-	it("ログイン・コード入力・規約・API の画面はコード入力に回さない", () => {
+	it("ログイン・コード入力・規約の画面はコード入力に回さない。API は免除しない", () => {
 		expect(isMfaExemptPath("/auth")).toBe(true);
 		expect(isMfaExemptPath("/auth/mfa")).toBe(true);
 		expect(isMfaExemptPath("/terms")).toBe(true);
-		expect(isMfaExemptPath("/api/posts")).toBe(true);
+		expect(isMfaExemptPath("/api/posts")).toBe(false);
+		expect(isMfaExemptPath("/api/auth/passkey/registration/options")).toBe(false);
 		expect(isMfaExemptPath("/")).toBe(false);
 		expect(isMfaExemptPath("/admin")).toBe(false);
 		expect(isMfaExemptPath("/authors")).toBe(false);

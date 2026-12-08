@@ -302,10 +302,19 @@ export class RoomLiveFeed {
 				"postgres_changes",
 				{ event: "INSERT", schema: "public", table: "posts", filter },
 				this.#scheduleRealtimeFetch,
-			)
-			.subscribe((subscribeStatus) => {
+			);
+		// Realtime は、タブに戻ったときなどに覚えたトークンを使い続ける。二段階認証のコードを入れた直後は
+		// コード待ちのときのトークンのままで、posts がコード待ちに見えない（migration 212）ため新着が届かない。
+		// 購読の前に今のトークンを取り直す。取り直せなくても、覚えているトークンで購読する
+		void supabase.realtime
+			.setAuth()
+			.catch(() => {})
+			.then(() => {
 				if (!active) return;
-				this.dispatch({ type: "realtime", status: subscribeStatus });
+				channel.subscribe((subscribeStatus) => {
+					if (!active) return;
+					this.dispatch({ type: "realtime", status: subscribeStatus });
+				});
 			});
 		// 「最終更新」を確定させる。allPosts 等を呼び出し元の effect の依存にしないよう untrack で呼ぶ
 		untrack(() => void this.fetchNewPosts());
