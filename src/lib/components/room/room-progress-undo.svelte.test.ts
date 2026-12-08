@@ -23,7 +23,11 @@ const channel = {
 	},
 };
 const data: LiveRoomData = {
-	supabase: { channel: () => channel, removeChannel: async () => "ok" } as unknown as LiveRoomData["supabase"],
+	supabase: {
+		channel: () => channel,
+		removeChannel: async () => "ok",
+		realtime: { setAuth: async () => {} },
+	} as unknown as LiveRoomData["supabase"],
 	anime: null,
 	room: {
 		session_id: "test",

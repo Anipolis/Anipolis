@@ -22,7 +22,10 @@ export function isAdminMfaRequired(): boolean {
 
 /**
  * 今のログインの確かさ（current）と、設定済みの認証で上げられる上限（next）。
- * current は getUser() で検証済みのアクセストークンから読む（hooks の safeGetSession の後で呼ぶ）
+ * current は getUser() で検証済みのアクセストークンから読む（hooks の safeGetSession の後で呼ぶ）。
+ *
+ * next はログインしたときに Cookie へ入ったユーザー情報から読む。別の端末で二段階認証を設定しても
+ * 古いままにはならない: 設定を確かめた時点で、Supabase Auth がその人のほかのログインを切る（docs/mfa.md）
  */
 export async function getAssuranceLevel(
 	supabase: SupabaseClient<Database>,
@@ -41,8 +44,12 @@ export function needsMfaChallenge(level: { current: AssuranceLevel; next: Assura
 	return level.next === "aal2" && level.current !== "aal2";
 }
 
-/** 二段階認証を求めない画面（ログイン・コード入力・規約など）。ここ以外の画面はコードを入れるまで /auth/mfa に回す */
-const MFA_EXEMPT_PREFIXES = ["/auth", "/terms", "/privacy-policy", "/data-sources", "/contact", "/api"];
+/**
+ * 二段階認証を求めない画面（ログイン・コード入力・規約など）。ここ以外の画面はコードを入れるまで /auth/mfa に回す。
+ * /api は免除しない（hooks が 403 で断る）。DB はコード待ちのログインに何も返さない（migration 212）が、
+ * サーバーが service role で行う処理（画像の URL 発行・アップロード・パスキーの登録）は DB の判定を通らないので、ここで止める
+ */
+const MFA_EXEMPT_PREFIXES = ["/auth", "/terms", "/privacy-policy", "/data-sources", "/contact"];
 
 export function isMfaExemptPath(pathname: string): boolean {
 	return MFA_EXEMPT_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

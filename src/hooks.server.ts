@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { json, redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { analyticsRegion } from "#lib/analytics.ts";
+import { MFA_REQUIRED_CODE } from "#lib/mfa-required.ts";
 import { isAnalyticsProxyPath, proxyAnalyticsRequest } from "#lib/server/analytics-proxy.ts";
 import { isBetaGateEnabled, isBetaMember } from "#lib/server/discord.ts";
 import { getAssuranceLevel, isAdminMfaRequired, isMfaExemptPath, needsMfaChallenge } from "#lib/server/mfa.ts";
@@ -110,7 +111,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (user) {
 			const level = await getAssuranceLevel(event.locals.supabase);
 			const here = `${event.url.pathname}${event.url.search}`;
-			if (needsMfaChallenge(level)) redirect(303, `/auth/mfa?next=${encodeURIComponent(here)}`);
+			if (needsMfaChallenge(level)) {
+				// API は画面ではないので、コード入力へ回さずに断る（fetch が行き先の HTML を受け取ってしまうため）
+				if (event.url.pathname.startsWith("/api/")) {
+					return json(
+						{ code: MFA_REQUIRED_CODE, message: "二段階認証のコードを入力してください" },
+						{ status: 403 },
+					);
+				}
+				redirect(303, `/auth/mfa?next=${encodeURIComponent(here)}`);
+			}
 			const inAdmin = event.url.pathname === "/admin" || event.url.pathname.startsWith("/admin/");
 			if (
 				inAdmin &&

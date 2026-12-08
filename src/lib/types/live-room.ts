@@ -8,7 +8,10 @@ import type { Anime, Post, RoomAiring, TrendingHashtag } from "#lib/types.ts";
  * どちらのローダーもこの形状に合わせて返す。
  * anime はイベントにアニメが紐づいていない場合 null になりうる。
  */
-type RoomRealtimeClient = Pick<SupabaseClient, "channel" | "removeChannel" | "from">;
+type RoomRealtimeClient = Pick<SupabaseClient, "channel" | "removeChannel" | "from"> & {
+	/** 購読の前に、今のログインのトークンを取り直す */
+	realtime: Pick<SupabaseClient["realtime"], "setAuth">;
+};
 
 export type LiveRoomData = {
 	supabase: RoomRealtimeClient;

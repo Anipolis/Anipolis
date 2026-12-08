@@ -17,12 +17,15 @@ vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn() }));
 
 /** Realtime の INSERT の通知を、テストから送れるようにしたチャンネル */
 let realtimeInsert: (() => void) | null = null;
+/** Realtime のトークンの取り直しと購読を、呼ばれた順に記録する */
+let realtimeCalls: string[] = [];
 const channel = {
 	on(_type: string, _filter: unknown, callback: () => void) {
 		realtimeInsert = callback;
 		return this;
 	},
 	subscribe() {
+		realtimeCalls.push("subscribe");
 		return this;
 	},
 };
@@ -37,7 +40,15 @@ const user = {
 
 function roomData(room: Partial<LiveRoomData["room"]> = {}, anime: LiveRoomData["anime"] = null): LiveRoomData {
 	return {
-		supabase: { channel: () => channel, removeChannel: async () => "ok" } as unknown as LiveRoomData["supabase"],
+		supabase: {
+			channel: () => channel,
+			removeChannel: async () => "ok",
+			realtime: {
+				setAuth: async () => {
+					realtimeCalls.push("setAuth");
+				},
+			},
+		} as unknown as LiveRoomData["supabase"],
 		anime,
 		room: {
 			session_id: "test",
@@ -78,6 +89,7 @@ function setVisibility(state: "visible" | "hidden") {
 beforeEach(() => {
 	submitters.clear();
 	realtimeInsert = null;
+	realtimeCalls = [];
 	setVisibility("visible");
 	fetchMock = vi.fn(async () => emptyPage());
 	vi.stubGlobal("fetch", fetchMock);
@@ -94,6 +106,11 @@ afterEach(async () => {
 });
 
 describe("ライブ更新", () => {
+	it("Realtime のトークンを取り直してから購読する（二段階認証のコードを入れた直後に古いトークンで購読しない）", async () => {
+		await render(roomData());
+		await vi.waitFor(() => expect(realtimeCalls).toEqual(["setAuth", "subscribe"]));
+	});
+
 	it("取得中に投稿したら、取得が終わってからもう一度取る（自分の投稿が次の定期取得まで出ないことがない）", async () => {
 		let releaseFirst: () => void = () => {};
 		fetchMock.mockImplementationOnce(

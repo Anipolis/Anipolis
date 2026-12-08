@@ -25,6 +25,7 @@ export const load: LayoutLoad = async ({ data, depends, fetch }) => {
 		session: data.session,
 		user: data.user,
 		profile: data.profile,
+		mfaPending: data.mfaPending ?? false,
 		unreadNotificationCount: data.unreadNotificationCount ?? Promise.resolve(0),
 		roomReminders: data.roomReminders ?? Promise.resolve([]),
 		pendingReportsCount: data.pendingReportsCount ?? Promise.resolve(0),

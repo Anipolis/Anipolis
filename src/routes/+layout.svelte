@@ -9,13 +9,14 @@ import MobileSwipeNavigation from "#lib/components/MobileSwipeNavigation.svelte"
 import RoomReminderToasts from "#lib/components/RoomReminderToasts.svelte";
 import RouteNavigationSkeleton from "#lib/components/RouteNavigationSkeleton.svelte";
 import Sidebar from "#lib/components/Sidebar.svelte";
+import { MFA_REQUIRED_CODE } from "#lib/mfa-required.ts";
 import { isSamePageRefresh, navigationSkeletonPath } from "#lib/navigation-skeleton.ts";
 import { type RoomReminder, unreadRoomReminderCount } from "#lib/room-reminders.ts";
 import { isNoindexPath } from "#lib/seo.ts";
 import { composeOpen } from "#lib/stores/compose.ts";
 import { notificationCountsRefresh, roomReminders } from "#lib/stores/notifications.ts";
 import { PUBLIC_POSTHOG_KEY, PUBLIC_POSTHOG_REGION } from "$app/env/public";
-import { afterNavigate, invalidate } from "$app/navigation";
+import { afterNavigate, invalidate, invalidateAll } from "$app/navigation";
 import { navigating, page } from "$app/state";
 import type { LayoutProps } from "./$types";
 import "virtual:uno.css";
@@ -85,7 +86,8 @@ $effect(() => {
 });
 
 async function refreshNotificationCounts() {
-	if (!data.session) {
+	// 二段階認証のコード待ちの間は、API が断るので取りに行かない
+	if (!data.session || data.mfaPending) {
 		unreadNotificationCount = 0;
 		receiveRoomReminders([]);
 		return;
@@ -97,7 +99,14 @@ async function refreshNotificationCounts() {
 	let counts: { unreadNotificationCount?: number; roomReminders?: RoomReminder[] };
 	try {
 		const response = await fetch("/api/notifications/unread-counts");
-		if (!response.ok) return;
+		if (!response.ok) {
+			// 同じブラウザの別のタブでログインし直すと、このタブもコード待ちのログインになる。
+			// 読み込み直すと hooks がコード入力の画面へ回す（規約などの画面では mfaPending が立ち、次から取りに行かない）
+			const body: { code?: unknown } | null =
+				response.status === 403 ? await response.json().catch(() => null) : null;
+			if (body?.code === MFA_REQUIRED_CODE) await invalidateAll();
+			return;
+		}
 		counts = await response.json();
 	} catch {
 		// 通信できないとき（オフラインなど）は今の表示のままにして、次の回で取り直す
