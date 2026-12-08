@@ -1,5 +1,5 @@
 import { error, fail, redirect } from "@sveltejs/kit";
-import { isCollectionId, parseCollectionInput } from "#lib/collections.ts";
+import { isCollectionId, nullableArrayArg, parseCollectionInput } from "#lib/collections.ts";
 import { ensureAccountCanWrite } from "#lib/server/actions.ts";
 import { getCollection } from "#lib/server/queries.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -47,7 +47,7 @@ export const actions: Actions = {
 			const { error: tiersError } = await supabase.rpc("set_collection_tiers", {
 				p_collection_id: params.id,
 				p_tiers: parsed.value.tiers,
-				p_origins: parsed.value.tierOrigins,
+				p_origins: nullableArrayArg(parsed.value.tierOrigins),
 			});
 			if (tiersError) {
 				console.error("set_collection_tiers error:", tiersError);

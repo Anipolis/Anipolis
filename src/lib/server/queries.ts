@@ -2564,11 +2564,11 @@ async function hydrateActivities(
 	viewerId: string | null,
 	ids: string[],
 ): Promise<{ posts: MylistActivity[]; error: unknown | null }> {
-	const [detailResult, likedResult, mutedAnimeIds] = await Promise.all([
+	const [detailResult, likedResult, countResult, mutedAnimeIds] = await Promise.all([
 		supabase
 			.from("mylist_activities")
 			.select(
-				"id, created_at, status, score, user:profiles!mylist_activities_user_id_fkey(id, username, display_name, avatar_url), anime:anime!mylist_activities_anime_id_fkey(id, title, cover_url), likes:mylist_activity_likes(count)",
+				"id, created_at, status, score, user:profiles!mylist_activities_user_id_fkey(id, username, display_name, avatar_url), anime:anime!mylist_activities_anime_id_fkey(id, title, cover_url)",
 			)
 			.in("id", ids),
 		viewerId
@@ -2578,6 +2578,8 @@ async function hydrateActivities(
 					.eq("user_id", viewerId)
 					.in("activity_id", ids)
 			: Promise.resolve({ data: [] as { activity_id: string }[], error: null }),
+		// いいねの行は付けた本人と記録の持ち主にしか読めない（migration 214）ので、数は関数で取る
+		supabase.rpc("get_activity_like_counts", { p_activity_ids: ids }),
 		getActiveAnimeMuteIdsCached(supabase, viewerId),
 	]);
 	if (detailResult.error) return { posts: [], error: detailResult.error };
@@ -2585,6 +2587,9 @@ async function hydrateActivities(
 	// もう一度付けようとしてしまう。一覧ごと失敗として扱い、再読み込みを促す
 	if (likedResult.error) return { posts: [], error: likedResult.error };
 	const liked = new Set((likedResult.data ?? []).map((row) => row.activity_id));
+	// 数が取れないまま 0 として出さない。こちらも一覧ごと失敗として扱う
+	if (countResult.error) return { posts: [], error: countResult.error };
+	const likeCounts = new Map((countResult.data ?? []).map((row) => [row.activity_id, Number(row.like_count)]));
 
 	type Row = {
 		id: string;
@@ -2593,7 +2598,6 @@ async function hydrateActivities(
 		score: number | null;
 		user: { id: string; username: string; display_name: string | null; avatar_url: string | null } | null;
 		anime: { id: number; title: string; cover_url: string | null } | null;
-		likes: { count: number }[];
 	};
 	const byId = new Map(((detailResult.data ?? []) as unknown as Row[]).map((row) => [row.id, row]));
 	const posts = ids.flatMap((id): MylistActivity[] => {
@@ -2608,7 +2612,7 @@ async function hydrateActivities(
 				score: normalizeScore(row.score),
 				user: row.user,
 				anime: { id: String(row.anime.id), title: row.anime.title, cover_url: row.anime.cover_url },
-				like_count: row.likes[0]?.count ?? 0,
+				like_count: likeCounts.get(row.id) ?? 0,
 				liked: liked.has(row.id),
 			},
 		];

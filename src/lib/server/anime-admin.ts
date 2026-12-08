@@ -96,7 +96,10 @@ export async function upsertManualSourceRecord(
 			source_version: new Date().toISOString().slice(0, 10),
 			// source_url は NOT NULL: 既存が無い初回作成は MAL ページを充てる
 			source_url: (existing?.source_url as string | null) ?? `https://myanimelist.net/anime/${malId}`,
-			normalized_data: { ...((existing?.normalized_data as Record<string, unknown>) ?? {}), ...changed } as Json,
+			normalized_data: {
+				...((existing?.normalized_data as Record<string, unknown>) ?? {}),
+				...changed,
+			} as NonNullable<Json>,
 		},
 		{ onConflict: "mal_id,source" },
 	);

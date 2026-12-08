@@ -1,5 +1,5 @@
 import { error, json } from "@sveltejs/kit";
-import { isCollectionId, MAX_COLLECTION_ITEMS, MAX_COLLECTION_TIERS } from "#lib/collections.ts";
+import { isCollectionId, MAX_COLLECTION_ITEMS, MAX_COLLECTION_TIERS, nullableArrayArg } from "#lib/collections.ts";
 import { requireAccountCanWrite } from "#lib/server/actions.ts";
 import type { RequestHandler } from "./$types";
 
@@ -38,7 +38,7 @@ export const PUT: RequestHandler = async ({ params, request, locals: { supabase,
 	const { error: rpcError } = await supabase.rpc("set_collection_items", {
 		p_collection_id: params.id,
 		p_anime_ids: animeIds as number[],
-		...(tiers !== undefined ? { p_tiers: tiers as (number | null)[] } : {}),
+		...(tiers !== undefined ? { p_tiers: nullableArrayArg(tiers as (number | null)[]) } : {}),
 	});
 	if (rpcError) {
 		console.error("set_collection_items error:", rpcError);

@@ -1,5 +1,5 @@
 import { error, json } from "@sveltejs/kit";
-import { collectionTiersError, isCollectionId, MAX_COLLECTION_TIERS } from "#lib/collections.ts";
+import { collectionTiersError, isCollectionId, MAX_COLLECTION_TIERS, nullableArrayArg } from "#lib/collections.ts";
 import { requireAccountCanWrite } from "#lib/server/actions.ts";
 import type { RequestHandler } from "./$types";
 
@@ -33,7 +33,7 @@ export const PUT: RequestHandler = async ({ params, request, locals: { supabase,
 	const { error: rpcError } = await supabase.rpc("set_collection_tiers", {
 		p_collection_id: params.id,
 		p_tiers: tiers,
-		p_origins: origins as (number | null)[],
+		p_origins: nullableArrayArg(origins as (number | null)[]),
 	});
 	if (rpcError) {
 		console.error("set_collection_tiers error:", rpcError);

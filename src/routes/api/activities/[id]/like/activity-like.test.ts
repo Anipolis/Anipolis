@@ -11,7 +11,9 @@ type Options = {
 	user?: { id: string } | null;
 	id?: string;
 	insertError?: { code: string } | null;
-	count?: number;
+	/** 数を返す関数の結果。null は「見えない記録なので行が返らない」 */
+	count?: number | null;
+	countError?: { code: string } | null;
 };
 
 function makeEvent(options: Options = {}) {
@@ -39,8 +41,14 @@ function makeEvent(options: Options = {}) {
 				calls.push({ op: "delete", args: [] });
 				return chain({ error: null });
 			},
-			select: () => chain({ count: options.count ?? 1, error: null }),
 		}),
+		// いいねの数は、行を数えずに関数で取る（行は付けた本人と記録の持ち主にしか読めない）
+		rpc: async (name: string, args: unknown) => {
+			calls.push({ op: "rpc", args: [name, args] });
+			if (options.countError) return { data: null, error: options.countError };
+			const count = options.count === undefined ? 1 : options.count;
+			return { data: count === null ? [] : [{ activity_id: ACTIVITY, like_count: count }], error: null };
+		},
 	};
 	const event = {
 		params: { id: options.id ?? ACTIVITY },
@@ -66,6 +74,14 @@ describe("アクティビティのいいね", () => {
 		const response = await POST(event);
 		expect(await response.json()).toEqual({ liked: true, likeCount: 3 });
 		expect(calls[0]).toEqual({ op: "insert", args: [{ activity_id: ACTIVITY, user_id: USER }] });
+		expect(calls.at(-1)).toEqual({ op: "rpc", args: ["get_activity_like_counts", { p_activity_ids: [ACTIVITY] }] });
+	});
+
+	it("数が取れなかったら、0 ではなく null を返す（画面は今の数のままにする）", async () => {
+		const failed = makeEvent({ countError: { code: "57014" } });
+		expect(await (await POST(failed.event)).json()).toEqual({ liked: true, likeCount: null });
+		const hidden = makeEvent({ count: null });
+		expect(await (await DELETE(hidden.event)).json()).toEqual({ liked: false, likeCount: null });
 	});
 
 	it("もう付いていれば、付いている状態を返す", async () => {
