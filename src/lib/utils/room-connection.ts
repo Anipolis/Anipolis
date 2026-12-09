@@ -170,6 +170,24 @@ export function shouldShowRoomConnectionStatus(phase: RoomConnectionPhase): bool
 	return phase !== "connected" && phase !== "connecting";
 }
 
+/** 一時的なフェーズが、これだけ続いてから表示する */
+export const ROOM_CONNECTION_SETTLE_MS = 3_000;
+
+/**
+ * すぐには出さず、しばらく続いたときだけ出すフェーズか。
+ * 入室直後は、最初の取得が成功してからリアルタイムの購読が完了するまでの一瞬だけ「定期更新中」になり、
+ * タブに戻ったときなども一瞬「再接続中」になる。すぐ消える表示はちらついて見えるだけなので出さない。
+ * 止まった・失敗・オフラインは、利用者が気づくべき状態なのですぐ出す
+ */
+export function isTransientRoomConnectionPhase(phase: RoomConnectionPhase): boolean {
+	return phase === "polling" || phase === "reconnecting";
+}
+
+/** 定期取得に落ちているときの文言。間隔はルームの状態で変わる（放送中は15秒、放送していない話数ルームは60秒） */
+export function roomPollingLabel(pollIntervalMs: number): string {
+	return `${Math.round(pollIntervalMs / 1000)}秒ごとに更新中`;
+}
+
 /** 「最終更新 x秒前」を出すか。更新が止まった・失敗した・オフラインのときだけ、いつから止まっているかの目安に出す */
 export function shouldShowRoomLastUpdate(phase: RoomConnectionPhase): boolean {
 	return phase === "stale" || phase === "failed" || phase === "offline";

@@ -4,10 +4,12 @@ import {
 	deriveRoomConnectionPhase,
 	formatRelativeTime,
 	isRoomUpdateStale,
+	isTransientRoomConnectionPhase,
 	ROOM_LIVE_STALE_AFTER_MS,
 	type RoomConnectionEvent,
 	type RoomConnectionState,
 	reduceRoomConnection,
+	roomPollingLabel,
 	shouldOfferManualReconnect,
 	shouldShowRoomConnectionStatus,
 	shouldShowRoomLastUpdate,
@@ -117,6 +119,22 @@ describe("shouldOfferManualReconnect", () => {
 		expect(shouldOfferManualReconnect("stale")).toBe(true);
 		expect(shouldOfferManualReconnect("failed")).toBe(true);
 		expect(shouldOfferManualReconnect("offline")).toBe(true);
+	});
+});
+
+describe("isTransientRoomConnectionPhase / roomPollingLabel", () => {
+	it("delays only the phases that usually clear by themselves", () => {
+		for (const phase of ["polling", "reconnecting"] as const) {
+			expect(isTransientRoomConnectionPhase(phase)).toBe(true);
+		}
+		for (const phase of ["stale", "failed", "offline"] as const) {
+			expect(isTransientRoomConnectionPhase(phase)).toBe(false);
+		}
+	});
+
+	it("states the actual polling interval", () => {
+		expect(roomPollingLabel(15_000)).toBe("15秒ごとに更新中");
+		expect(roomPollingLabel(60_000)).toBe("60秒ごとに更新中");
 	});
 });
 
