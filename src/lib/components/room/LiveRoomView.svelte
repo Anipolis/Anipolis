@@ -58,7 +58,7 @@ const isEpisodeRoom = $derived(data.room.kind === "episode_room");
 const airings = $derived<RoomAiring[]>(data.room.airings ?? []);
 /** いま放送中（開場から放送の終わりまで）の放送枠（話数ルームだけ）。放送後の感想受付の時間は含めない */
 const liveAiring = $derived(isEpisodeRoom ? airingOnAirAt(airings, now) : null);
-/** 放送枠の見出しは、枠が2つ以上あるときだけ区切りとして出す（1つなら上のバーと右のカードで足りる） */
+/** 放送枠の見出しは、枠が2つ以上あるときだけ区切りとして出す（1つなら見出しで足りる） */
 const showAiringHeadings = $derived(isEpisodeRoom && airings.length > 1);
 // 話数ルームは放送時間外も開いたままなので、放送枠の外ではポーリングの間隔を延ばす（Realtime は続ける）
 const EPISODE_ROOM_IDLE_POLL_MS = 60_000;
@@ -66,7 +66,7 @@ const livePollIntervalMs = $derived(
 	isEpisodeRoom && !liveAiring ? EPISODE_ROOM_IDLE_POLL_MS : ROOM_LIVE_POLL_INTERVAL_MS,
 );
 const status = $derived(roomStatus(now, openMs, closeMs));
-/** 放送が始まっている（開場前の待ち時間ではない）。上のバーに電波の記号を出す */
+/** 放送が始まっている（開場前の待ち時間ではない）。見出しに電波の記号を出す */
 const onAir = $derived(status === "open" && liveAiring != null && now >= Date.parse(liveAiring.scheduled_at));
 const timerLabel = $derived(
 	roomTimerLabel({
@@ -101,9 +101,9 @@ const episodeNeighbors = $derived(isEpisodeRoom && data.anime ? (data.room.episo
 const hasEpisodeNav = $derived(
 	episodeNeighbors != null && (episodeNeighbors.prev != null || episodeNeighbors.next != null),
 );
-/** 右のカードに放送の日時を出すか。出すときは、上のバーと重なるルーム名（「第10話」など）は出さない */
-const showSummaryDate = $derived(!isGlobalLobby && (!isEpisodeRoom || airings.length > 0));
-/** 上のバーに出す状態の文言があるか（放送していない話数ルームは空） */
+/** 見出しに放送の日時を出すか。放送中は「いま」なので出さない（状態の文言が代わりになる） */
+const showDate = $derived(!isGlobalLobby && (!isEpisodeRoom || airings.length > 0) && !onAir);
+/** 見出しに出す状態の文言があるか（放送していない話数ルームは空） */
 const showTimer = $derived(!isGlobalLobby && status !== "ended" && timerLabel !== "");
 
 /** 投稿が成功したとき（投稿欄が「投稿中」のまま待つ） */
@@ -423,66 +423,112 @@ function formatCompactDate(iso: string) {
 	card={ogImage ? "summary_large_image" : null}
 />
 
-<!-- 前後の話。PC は右のカードの下、右のカードが隠れる幅では上のバーの2段目に出す（CSS で片方だけ見せる） -->
-{#snippet episodeNav(place: "card" | "bar")}
-	{#if data.anime && episodeNeighbors && hasEpisodeNav}
-		<nav class="room-episode-nav room-episode-nav--{place}" aria-label="前後の話">
-			{#if episodeNeighbors.prev != null}
-				<a
-					class="room-episode-nav-link"
-					class:btn={place === "card"}
-					class:btn-secondary={place === "card"}
-					href={episodeRoomPath(data.anime.id, episodeNeighbors.prev)}
-				>
-					<span class="i-lucide-chevron-left" aria-hidden="true"></span>
-					<span>第{episodeNeighbors.prev}話</span>
-				</a>
-			{/if}
-			{#if episodeNeighbors.next != null}
-				<a
-					class="room-episode-nav-link room-episode-nav-link--next"
-					class:btn={place === "card"}
-					class:btn-secondary={place === "card"}
-					href={episodeRoomPath(data.anime.id, episodeNeighbors.next)}
-				>
-					<span>第{episodeNeighbors.next}話</span>
-					<span class="i-lucide-chevron-right" aria-hidden="true"></span>
-				</a>
-			{/if}
-		</nav>
-	{/if}
-{/snippet}
-
 <div class="page-container room-page-container">
 	<div class="feed-column">
-		<div class="room-mobile-bar">
-			<div class="header-top-row">
-				<h1 class="room-mobile-title">
-					{#if data.anime}
-						<a href="/anime/{data.anime.id}" class="anime-title-link">{data.anime.title}</a
-						><span class="hierarchy-separator" aria-hidden="true"> ❯ </span
-						><span class="room-name-label">{roomNameLabel}</span>
-					{:else}
-						{data.room.title}
-					{/if}
-				</h1>
-				{@render headerActions?.()}
-			</div>
-			{#if showTimer || hasEpisodeNav}
-				<div class="header-bottom-row">
-					{#if showTimer}
-						<!-- 記号と文言の間に空白を入れない（文言だけを読み上げ・テストで扱う） -->
-						<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
-							>{#if onAir}
-								<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
-							{/if}<span class="room-mobile-timer-text">{timerLabel}</span></span
+		<!-- 見出し: このルームが何か（作品・話数・前後の話）、いつ・どの局か、いまの状態、件数、並び順を1か所にまとめる -->
+		<header class="room-header">
+			{#if data.anime}
+				<a href="/anime/{data.anime.id}" class="room-header-cover" aria-label="アニメ詳細を開く">
+					{#if data.anime.cover_url}
+						<img
+							src={coverThumbSrc(data.anime.cover_url)}
+							{@attach coverThumbFallback(data.anime.cover_url)}
+							alt=""
 						>
 					{/if}
-					<!-- 右のカードが隠れる幅（1160px 以下）だけ、前後の話をここに出す -->
-					{@render episodeNav("bar")}
-				</div>
+				</a>
 			{/if}
-		</div>
+			<div class="room-header-title">
+				<h1 class="room-title">
+					{#if data.anime}
+						<a href="/anime/{data.anime.id}" class="anime-title-link">{data.anime.title}</a
+						><span class="hierarchy-separator" aria-hidden="true">❯</span
+						><span class="room-name-label">{roomNameLabel}</span>
+					{:else}
+						<span class="room-name-label room-name-label--solo">{data.room.title}</span>
+					{/if}
+				</h1>
+				<!-- 前後の話は、話数の左右の矢印で移る（見た目の並びは CSS の order で「‹ 第10話 ›」にする） -->
+				{#if data.anime && episodeNeighbors && hasEpisodeNav}
+					<nav class="room-episode-nav" aria-label="前後の話">
+						{#if episodeNeighbors.prev != null}
+							<a
+								class="room-episode-step room-episode-step--prev"
+								href={episodeRoomPath(data.anime.id, episodeNeighbors.prev)}
+								title="第{episodeNeighbors.prev}話へ"
+							>
+								<span class="i-lucide-chevron-left" aria-hidden="true"></span
+								><span class="sr-only">第{episodeNeighbors.prev}話へ</span>
+							</a>
+						{/if}
+						{#if episodeNeighbors.next != null}
+							<a
+								class="room-episode-step room-episode-step--next"
+								href={episodeRoomPath(data.anime.id, episodeNeighbors.next)}
+								title="第{episodeNeighbors.next}話へ"
+							>
+								<span class="i-lucide-chevron-right" aria-hidden="true"></span
+								><span class="sr-only">第{episodeNeighbors.next}話へ</span>
+							</a>
+						{/if}
+					</nav>
+				{/if}
+				{#if headerActions}
+					<div class="room-header-actions">{@render headerActions()}</div>
+				{/if}
+			</div>
+			<!-- 2択なので、開かずに押せるよう並べる -->
+			<div class="post-order" role="group" aria-label="投稿の表示順">
+				<button
+					type="button"
+					class="post-order-option"
+					aria-pressed={postOrder === "oldest"}
+					onclick={() => setPostOrder("oldest")}
+				>
+					古い順
+				</button>
+				<button
+					type="button"
+					class="post-order-option"
+					aria-pressed={postOrder === "newest"}
+					onclick={() => setPostOrder("newest")}
+				>
+					新しい順
+				</button>
+			</div>
+			<div class="room-header-meta">
+				{#if showTimer}
+					<!-- 記号と文言の間に空白を入れない（文言だけを読み上げ・テストで扱う） -->
+					<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
+						>{#if onAir}
+							<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
+						{/if}<span class="room-mobile-timer-text">{timerLabel}</span></span
+					>
+				{/if}
+				{#if !isGlobalLobby && status === "ended"}
+					<span class="room-header-ended">終了</span>
+				{/if}
+				{#if showDate}
+					<time class="room-header-date" datetime={data.room.scheduled_at}
+						>{formatCompactDate(data.room.scheduled_at)}</time
+					>
+				{/if}
+				{#if broadcastMetaLine}
+					<span class="room-header-station">{broadcastMetaLine}</span>
+				{/if}
+				<span class="event-posts-count">{postCountLabel}件の投稿</span>
+				<!-- 接続状態は、問題があるとき（15秒ごとの更新に落ちた・止まった・失敗・オフライン・再接続中）だけ出す -->
+				{#if status === "open"}
+					<RoomConnectionStatus
+						connection={feed.connection}
+						{now}
+						staleAfterMs={livePollIntervalMs * 3}
+						reconnecting={feed.reconnecting}
+						onreconnect={() => void feed.reconnect()}
+					/>
+				{/if}
+			</div>
+		</header>
 
 		{#if data.user && status === "open"}
 			<RoomComposer bind:this={composer} {form} {isEpisodeRoom} {roomNameLabel} onposted={handleComposerPosted} />
@@ -508,39 +554,6 @@ function formatCompactDate(iso: string) {
 				{/if}
 			</div>
 		{/if}
-
-		<div class="event-posts-header">
-			<span class="event-posts-count">{postCountLabel}件の投稿</span>
-			<!-- 2択なので、開かずに押せるよう並べる -->
-			<div class="post-order" role="group" aria-label="投稿の表示順">
-				<button
-					type="button"
-					class="post-order-option"
-					aria-pressed={postOrder === "oldest"}
-					onclick={() => setPostOrder("oldest")}
-				>
-					古い順
-				</button>
-				<button
-					type="button"
-					class="post-order-option"
-					aria-pressed={postOrder === "newest"}
-					onclick={() => setPostOrder("newest")}
-				>
-					新しい順
-				</button>
-			</div>
-			<!-- 接続状態は、問題があるとき（15秒ごとの更新に落ちた・止まった・失敗・オフライン・再接続中）だけ出す -->
-			{#if status === "open"}
-				<RoomConnectionStatus
-					connection={feed.connection}
-					{now}
-					staleAfterMs={livePollIntervalMs * 3}
-					reconnecting={feed.reconnecting}
-					onreconnect={() => void feed.reconnect()}
-				/>
-			{/if}
-		</div>
 
 		<div class="room-post-list-shell">
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex (The scroll region supports keyboard scrolling.) -->
@@ -632,90 +645,12 @@ function formatCompactDate(iso: string) {
 	</div>
 
 	<aside class="sidebar-column scrollbar-thin-muted">
-		<!-- 作品名と話数は上のバーにあるので、カードは放送の日時・局と前後の話を受け持つ -->
-		<div class="room-summary-card mb-4 p-4">
-			<div class="flex items-start">
-				{#if data.anime}
-					<a href="/anime/{data.anime.id}" class="shrink-0" aria-label="アニメ詳細を開く">
-						{#if data.anime.cover_url}
-							<img
-								src={coverThumbSrc(data.anime.cover_url)}
-								{@attach coverThumbFallback(data.anime.cover_url)}
-								alt={data.anime.title}
-								class="block w-16 rounded-lg shadow-md"
-							>
-						{:else}
-							<div class="room-summary-placeholder h-20 w-16 rounded-lg border shadow-md"></div>
-						{/if}
-					</a>
-				{:else}
-					<div class="room-summary-placeholder h-20 w-16 rounded-lg border shadow-md shrink-0"></div>
-				{/if}
-				<div class="flex min-h-20 min-w-0 flex-1 flex-col justify-between pl-3">
-					<div class="min-w-0">
-						{#if !showSummaryDate || !data.anime}
-							<div class="room-summary-title mb-1 text-sm font-bold">
-								{roomNameLabel || data.room.title}
-							</div>
-						{/if}
-						{#if !isGlobalLobby}
-							<div class="flex min-w-0 items-center gap-2">
-								{#if status === "ended"}
-									<span class="room-summary-status rounded px-1.5 py-0.5 text-[10px] font-bold"
-										>終了</span
-									>
-								{/if}
-								{#if showSummaryDate}
-									<time
-										class="truncate"
-										class:room-summary-date-lead={data.anime != null}
-										class:room-summary-secondary={data.anime == null}
-										class:text-xs={data.anime == null}
-										>{formatCompactDate(data.room.scheduled_at)}</time
-									>
-								{/if}
-							</div>
-						{/if}
-						{#if broadcastMetaLine}
-							<div class="room-summary-muted mt-1 truncate text-xs">{broadcastMetaLine}</div>
-						{/if}
-					</div>
-					{#if headerActions}
-						<div class="mt-2 flex items-center justify-end gap-2">
-							{@render headerActions()}
-						</div>
-					{/if}
-				</div>
-			</div>
-			{@render episodeNav("card")}
-		</div>
-
+		<!-- 放送の日時・局・前後の話は見出しにまとめたので、右の列はトレンドだけ -->
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
 	</aside>
 </div>
 
 <style>
-.room-summary-card {
-	background: var(--color-surface);
-	border: 1px solid var(--color-border);
-}
-
-.room-summary-placeholder {
-	background: var(--color-surface-hover);
-	border-color: var(--color-border);
-}
-
-.room-summary-title {
-	/* 右パネルは幅が狭いので、イベント名などの長い名前は2行まで折り返す（#432） */
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	min-width: 0;
-	overflow: hidden;
-	overflow-wrap: anywhere;
-	color: var(--color-text);
-}
 .room-name-label {
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -751,79 +686,6 @@ function formatCompactDate(iso: string) {
 	margin: 0 4px;
 }
 
-.room-summary-status {
-	background: var(--color-surface-hover);
-	color: var(--color-text-secondary);
-}
-
-.room-summary-date-lead {
-	color: var(--color-text);
-	font-size: 14px;
-	font-weight: 700;
-}
-
-.room-summary-secondary {
-	color: var(--color-text-secondary);
-}
-
-.room-summary-muted {
-	color: var(--color-text-muted);
-}
-
-/* 前後の話。片方しか無いときも、前は左・次は右に置く */
-.room-episode-nav {
-	display: flex;
-	gap: 8px;
-}
-.room-episode-nav-link {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	min-width: 0;
-	font-size: 12px;
-}
-.room-episode-nav-link--next {
-	margin-left: auto;
-}
-/* 右のカードの下: 補助のボタンを2つ並べる */
-.room-episode-nav--card {
-	margin-top: 12px;
-}
-.room-episode-nav--card .room-episode-nav-link {
-	flex: 0 1 50%;
-	justify-content: center;
-	padding: 6px 8px;
-}
-/* 上のバーの2段目の右端: 右のカードが隠れる幅（1160px 以下）だけ、小さな文字のリンクで出す */
-.room-episode-nav--bar {
-	display: none;
-	flex-shrink: 0;
-	margin-left: auto;
-	gap: 12px;
-}
-/* 見た目の行の高さは変えずに、押せる高さだけ上下に広げて44pxにする（docs/ux-guidelines.md「スマホの余白と大きさ」） */
-.room-episode-nav--bar .room-episode-nav-link {
-	padding: 13px 0;
-	margin-block: -9px;
-	color: var(--color-text-secondary);
-	font-weight: 600;
-	text-decoration: none;
-}
-.room-episode-nav--bar .room-episode-nav-link:hover {
-	color: var(--color-text);
-}
-@media (max-width: 1160px) {
-	.room-episode-nav--bar {
-		display: flex;
-	}
-}
-/* 前後の話が右のカードに出る幅では、状態の文言が無いと2段目は空になる。行ごと消して隙間を残さない */
-@media (min-width: 1161px) {
-	.header-bottom-row:not(:has(.room-mobile-timer)) {
-		display: none;
-	}
-}
-
 .room-page-container {
 	max-width: none;
 	height: 100vh;
@@ -850,17 +712,6 @@ function formatCompactDate(iso: string) {
 	overflow-x: hidden;
 	overflow-y: auto;
 	padding-bottom: 24px;
-}
-
-.room-mobile-bar {
-	order: 0;
-	/* 縦に並べた列の中で縮ませない（並び順を変えて一覧の中身の高さが変わると、バーの高さも変わっていた） */
-	flex: 0 0 auto;
-}
-
-.event-posts-header {
-	order: 1;
-	flex: 0 0 auto;
 }
 
 .room-post-list-shell {
@@ -999,22 +850,11 @@ function formatCompactDate(iso: string) {
 	}
 }
 
-/* ── ライブ更新の接続状態 ── */
-/* 件数・接続状態・並び順を1行に。並び順は表示の設定なので標準のプルダウン（ux-guidelines） */
-/* 左右は上のバー（.room-mobile-bar）と投稿の行に合わせて12px内側から始める */
-.event-posts-header {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px 12px;
-	margin-bottom: 8px;
-	padding-inline: 12px;
-}
-
+/* 並び順: 2択を並べたボタン（ux-guidelines） */
 .post-order {
 	display: inline-flex;
-	order: 1;
-	margin-left: auto;
+	grid-area: order;
+	margin-left: 12px;
 	padding: 2px;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-xs);
@@ -1047,44 +887,145 @@ function formatCompactDate(iso: string) {
 	}
 }
 
-/* Shared room context remains above the reaction log at every viewport. */
-.room-mobile-bar {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+/* ── 見出し ── */
+/* 1段目: カバー・作品名 ❯ ‹ 話数 ›・並び順。2段目: 状態・日時・局・件数。カバーは2段をまたぐ */
+.room-header {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"cover title order"
+		"cover meta meta";
+	align-items: center;
+	row-gap: 4px;
+	order: 0;
+	/* 縦に並べた列の中で縮ませない（並び順を変えて一覧の中身の高さが変わると、高さが変わっていた） */
+	flex: 0 0 auto;
+	margin-bottom: 8px;
 	padding: 10px 12px;
-	margin-bottom: 12px;
-	background: transparent;
-	border: 0;
 	border-bottom: 1px solid var(--color-border);
-	border-radius: 0;
-	overflow: hidden;
 }
-.header-top-row,
-.header-bottom-row {
-	display: flex;
+.room-header-cover {
+	grid-area: cover;
+	align-self: start;
+	display: block;
+	width: 34px;
+	margin-right: 12px;
+	aspect-ratio: 400 / 566;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--color-surface-hover);
+}
+.room-header-cover img {
+	display: block;
 	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.room-header-title {
+	grid-area: title;
+	display: flex;
+	align-items: center;
 	min-width: 0;
-}
-.header-top-row {
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-}
-.header-bottom-row {
-	align-items: center;
-}
-.room-mobile-title {
-	display: inline-flex;
-	align-items: center;
-	margin: 0;
-	font-size: 14px;
-	font-weight: 600;
+	font-size: 15px;
+	font-weight: 700;
 	color: var(--color-text);
-	overflow: hidden;
 	white-space: nowrap;
-	flex: 1;
+}
+/* 見出しと前後の話の中身を同じ行に並べ、order で「作品名 ❯ ‹ 第10話 ›」の順にする */
+.room-title,
+.room-episode-nav {
+	display: contents;
+	font: inherit;
+}
+.room-header-title .anime-title-link {
+	order: 1;
+}
+.room-header-title .hierarchy-separator {
+	order: 2;
+}
+/* 前後の矢印があるときは「❯」を出さない（「❯ ‹」と記号が続いて読みにくい）。矢印が区切りを兼ねる */
+.room-header-title:has(.room-episode-step) .hierarchy-separator {
+	display: none;
+}
+.room-header-title:has(.room-episode-step) .anime-title-link {
+	margin-right: 6px;
+}
+.room-episode-step--prev {
+	order: 3;
+}
+.room-header-title .room-name-label {
+	order: 4;
+}
+.room-episode-step--next {
+	order: 5;
+}
+.room-header-actions {
+	display: inline-flex;
+	order: 6;
+	flex-shrink: 0;
+	margin-left: auto;
+	padding-left: 8px;
+}
+.room-name-label--solo {
+	flex-shrink: 1;
+	max-width: none;
+}
+/* 前後の話の矢印。指で押す端末は 40px、マウスでは行を詰める */
+.room-episode-step {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	border-radius: var(--radius-xs);
+	color: var(--color-text-secondary);
+	font-size: 16px;
+	text-decoration: none;
+}
+.room-episode-step:hover {
+	background: var(--hover-bg);
+	color: var(--color-text);
+}
+.room-header-meta {
+	grid-area: meta;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 10px;
 	min-width: 0;
+	color: var(--color-text-muted);
+	font-size: 12px;
+	line-height: 1.4;
+}
+.room-header-date {
+	color: var(--color-text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+.room-header-meta .event-posts-count {
+	font-size: inherit;
+}
+.room-header-ended {
+	padding: 1px 6px;
+	border-radius: 4px;
+	background: var(--color-surface-hover);
+	color: var(--color-text-secondary);
+	font-size: 10px;
+	font-weight: 700;
+}
+@media (pointer: fine) {
+	.room-episode-step {
+		width: 26px;
+		height: 26px;
+	}
+}
+/* 幅が狭いときは、1段目を作品名と話数に使い、並び順は2段目の右へ下ろす */
+@media (max-width: 640px) {
+	.room-header {
+		grid-template-areas:
+			"cover title title"
+			"cover meta order";
+	}
 }
 .room-mobile-timer {
 	display: inline-flex;
@@ -1149,10 +1090,6 @@ function formatCompactDate(iso: string) {
 		flex: 1 1 auto;
 	}
 
-	.room-mobile-bar {
-		display: flex;
-	}
-
 	.room-page-container .room-post-list {
 		padding-bottom: 14px;
 	}
@@ -1194,16 +1131,6 @@ function formatCompactDate(iso: string) {
 	}
 }
 
-.room-mobile-bar {
-	display: flex;
-	padding: 12px;
-	border-bottom: 1px solid var(--color-border);
-}
-.room-summary-card {
-	box-shadow: none;
-	border: 0;
-	border-radius: 0;
-}
 @media (min-width: 961px) and (max-width: 1160px) {
 	.room-page-container > .sidebar-column {
 		display: none;
