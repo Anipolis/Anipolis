@@ -370,12 +370,14 @@ export async function isBlockedByMe(
 	targetId: string,
 ): Promise<boolean> {
 	if (!userId || userId === targetId) return false;
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from("user_blocks")
 		.select("blocked_id")
 		.eq("blocker_id", userId)
 		.eq("blocked_id", targetId)
 		.maybeSingle();
+	// 読めなかったのを「ブロックしていない」として出さない（ボタンが逆の状態になる）
+	if (error) failQuery("isBlockedByMe", error);
 	return data != null;
 }
 
@@ -436,12 +438,13 @@ export async function isMutedByMe(
 	targetId: string,
 ): Promise<boolean> {
 	if (!userId || userId === targetId) return false;
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from("user_mutes")
 		.select("muted_id")
 		.eq("muter_id", userId)
 		.eq("muted_id", targetId)
 		.maybeSingle();
+	if (error) failQuery("isMutedByMe", error);
 	return data != null;
 }
 
@@ -669,11 +672,13 @@ export async function getHomeTimelinePosts(
 
 export async function getMutedWords(supabase: SupabaseClient<Database>, userId: string | null): Promise<string[]> {
 	if (!userId) return [];
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from("muted_words")
 		.select("word")
 		.eq("user_id", userId)
 		.order("created_at", { ascending: false });
+	// 読めなくてもページは出す（ミュートは本人の好みの設定）。ただし黙って空にせず、ログに残す
+	if (error) logQueryFailure("getMutedWords", error);
 	return (data ?? []).map((row) => normalizeMutedWord(row.word)).filter((word) => word.length > 0);
 }
 
@@ -5091,12 +5096,13 @@ export async function getActiveAnimeMuteIds(
 ): Promise<Set<string>> {
 	if (!userId) return new Set();
 	type ActiveMuteRow = AnimeMuteRow & { anime: { id: number; broadcast_day: number | null } | null };
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from("anime_mutes")
 		.select(
 			"anime_id, mute_type, period_days, is_repeat, muted_until, anime:anime!anime_mutes_anime_id_fkey ( id, broadcast_day )",
 		)
 		.eq("user_id", userId);
+	if (error) logQueryFailure("getActiveAnimeMuteIds", error);
 	const rows = (data ?? []) as ActiveMuteRow[];
 	if (rows.length === 0) return new Set();
 
