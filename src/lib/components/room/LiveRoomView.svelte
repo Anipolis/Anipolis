@@ -9,7 +9,6 @@ import RoomConnectionStatus from "#lib/components/room/RoomConnectionStatus.svel
 import { RoomLiveFeed } from "#lib/components/room/room-live-feed.svelte.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
-import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { airingAt, airingHeading, airingOnAirAt, episodeRoomPath, formatAiringTime } from "#lib/episode-room.ts";
 import { installRoomKeyboardTracking } from "#lib/room-keyboard.ts";
 import { comparePostsAsc } from "#lib/room-live-sync.ts";
@@ -427,17 +426,6 @@ function formatCompactDate(iso: string) {
 	<div class="feed-column">
 		<!-- 見出し: このルームが何か（作品・話数・前後の話）、いつ・どの局か、いまの状態、件数、並び順を1か所にまとめる -->
 		<header class="room-header">
-			{#if data.anime}
-				<a href="/anime/{data.anime.id}" class="room-header-cover" aria-label="アニメ詳細を開く">
-					{#if data.anime.cover_url}
-						<img
-							src={coverThumbSrc(data.anime.cover_url)}
-							{@attach coverThumbFallback(data.anime.cover_url)}
-							alt=""
-						>
-					{/if}
-				</a>
-			{/if}
 			<div class="room-header-title">
 				<h1 class="room-title">
 					{#if data.anime}
@@ -645,7 +633,13 @@ function formatCompactDate(iso: string) {
 	</div>
 
 	<aside class="sidebar-column scrollbar-thin-muted">
-		<!-- 放送の日時・局・前後の話は見出しにまとめたので、右の列はトレンドだけ -->
+		<!-- ルームの情報は見出しにまとめたので、右の列はカバー（雰囲気づけの絵）とトレンドだけ。
+		     カバーの無い作品（© 未確認など）は何も出さず、トレンドを上に詰める -->
+		{#if data.anime?.cover_url}
+			<a href="/anime/{data.anime.id}" class="room-side-cover">
+				<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="120" height="170">
+			</a>
+		{/if}
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
 	</aside>
 </div>
@@ -888,13 +882,13 @@ function formatCompactDate(iso: string) {
 }
 
 /* ── 見出し ── */
-/* 1段目: カバー・作品名 ❯ ‹ 話数 ›・並び順。2段目: 状態・日時・局・件数。カバーは2段をまたぐ */
+/* 1段目: 作品名 ‹ 話数 ›・並び順。2段目: 状態・日時・局・件数 */
 .room-header {
 	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) auto;
 	grid-template-areas:
-		"cover title order"
-		"cover meta meta";
+		"title order"
+		"meta meta";
 	align-items: center;
 	row-gap: 4px;
 	order: 0;
@@ -904,21 +898,20 @@ function formatCompactDate(iso: string) {
 	padding: 10px 12px;
 	border-bottom: 1px solid var(--color-border);
 }
-.room-header-cover {
-	grid-area: cover;
-	align-self: start;
+/* 右の列のカバー。列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、120px に抑える */
+.room-side-cover {
 	display: block;
-	width: 34px;
-	margin-right: 12px;
-	aspect-ratio: 400 / 566;
+	width: 120px;
+	margin: 0 0 16px 16px;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
 }
-.room-header-cover img {
+.room-side-cover img {
 	display: block;
 	width: 100%;
-	height: 100%;
+	height: auto;
+	aspect-ratio: 400 / 566;
 	object-fit: cover;
 }
 .room-header-title {
@@ -1023,8 +1016,8 @@ function formatCompactDate(iso: string) {
 @media (max-width: 640px) {
 	.room-header {
 		grid-template-areas:
-			"cover title title"
-			"cover meta order";
+			"title title"
+			"meta order";
 	}
 }
 .room-mobile-timer {
