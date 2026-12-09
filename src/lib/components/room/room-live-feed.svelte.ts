@@ -77,6 +77,10 @@ export class RoomLiveFeed {
 	// 捨てると、取得中に届いた投稿が次の通知か定期取得（最大15〜60秒）まで出ない
 	#refetchRequested = false;
 	#realtimeFetchTimer: ReturnType<typeof setTimeout> | undefined;
+	/** 待っている間に Realtime が知らせてきた投稿の ID。全部もう表示済みなら取りに行かない */
+	readonly #realtimePendingIds = new Set<string>();
+	/** ID の分からない通知が来た（行が届かなかった）。そのときは必ず取る */
+	#realtimePendingUnknown = false;
 	#resyncing = false;
 
 	/** 表示する投稿（古い順）。見えなくなった投稿を除き、返信数の更新を反映する */
@@ -207,12 +211,33 @@ export class RoomLiveFeed {
 		if (this.#refetchRequested) void this.fetchNewPosts();
 	};
 
-	/** Realtime の新着の通知。少し待ってからまとめて1回取る */
-	#scheduleRealtimeFetch = (): void => {
-		if (this.#realtimeFetchTimer || isPageHidden()) return;
+	/** もう表示しているか、見えなくなったと分かっている投稿 */
+	#isKnownPost(id: string): boolean {
+		return this.hiddenPostIds.has(id) || this.allPosts.some((post) => post.id === id);
+	}
+
+	/**
+	 * Realtime の新着の通知。少し待ってからまとめて1回取る。
+	 * 自分の投稿は投稿した直後に取り込み済みなので、通知の投稿が全部表示済みなら取りに行かない
+	 */
+	#scheduleRealtimeFetch = (payload?: { new?: { id?: unknown } }): void => {
+		if (isPageHidden()) return;
+		const id = payload?.new?.id;
+		if (typeof id === "string") {
+			if (this.#isKnownPost(id)) return;
+			this.#realtimePendingIds.add(id);
+		} else {
+			this.#realtimePendingUnknown = true;
+		}
+		if (this.#realtimeFetchTimer) return;
 		this.#realtimeFetchTimer = setTimeout(() => {
 			this.#realtimeFetchTimer = undefined;
-			void this.fetchNewPosts();
+			const needed =
+				this.#realtimePendingUnknown ||
+				[...this.#realtimePendingIds].some((pendingId) => !this.#isKnownPost(pendingId));
+			this.#realtimePendingIds.clear();
+			this.#realtimePendingUnknown = false;
+			if (needed) void this.fetchNewPosts();
 		}, REALTIME_FETCH_DELAY_MS);
 	};
 
@@ -322,6 +347,8 @@ export class RoomLiveFeed {
 			active = false;
 			clearTimeout(this.#realtimeFetchTimer);
 			this.#realtimeFetchTimer = undefined;
+			this.#realtimePendingIds.clear();
+			this.#realtimePendingUnknown = false;
 			void supabase.removeChannel(channel);
 		};
 	}
