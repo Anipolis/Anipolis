@@ -5,7 +5,6 @@ import {
 	advanceMylistProgressFromRoom,
 	countRoomPosts,
 	ensureEpisodeRoom,
-	getAnimeRankingTrending,
 	getEpisodeRoomAirings,
 	getEpisodeRoomById,
 	getEpisodeRoomByNumber,
@@ -84,15 +83,13 @@ export async function buildEpisodeRoomPageData(input: {
 				).data?.at(-1)?.created_at ?? initialPost.created_at)
 			: null;
 	const since = contextStart ?? initialAiring?.posting_opens_at;
-	const [postPage, postCount, trending, animeTrending, olderExists] = await Promise.all([
+	const [postPage, postCount, olderExists] = await Promise.all([
 		room
 			? getEpisodeRoomPosts(supabase, room.id, user?.id ?? null, { limit: 100, from, since })
 			: Promise.resolve({ posts: [], hasMore: false, oldestCursor: null }),
 		room
 			? countRoomPosts(supabase, { kind: "episode_room", id: room.id })
 			: Promise.resolve({ count: 0, countedAt: new Date().toISOString() }),
-		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-		getAnimeRankingTrending(supabase, 5),
 		// 放送枠から読み始めたとき、それより前の投稿があるか（「前の投稿を読み込む」を出すか）
 		room && since
 			? supabase
@@ -139,8 +136,6 @@ export async function buildEpisodeRoomPageData(input: {
 			post_count_at: postCount?.countedAt ?? null,
 		},
 		posts,
-		trending: trending.data ?? [],
-		animeTrending,
 		user,
 	};
 }

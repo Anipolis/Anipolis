@@ -5,6 +5,7 @@ import type { MylistActivity } from "#lib/activity.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeStatusSection from "#lib/components/AnimeStatusSection.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import DiscardChangesConfirm from "#lib/components/DiscardChangesConfirm.svelte";
 import FavoriteAnimeShelf from "#lib/components/FavoriteAnimeShelf.svelte";
 import ImageCropper from "#lib/components/ImageCropper.svelte";
@@ -18,7 +19,6 @@ import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu from "#lib/components/ShareMenu.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { enhance } from "#lib/enhance.ts";
 import { checkCropSource } from "#lib/image-crop.ts";
@@ -35,6 +35,7 @@ import {
 import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import { crawlerSafeImage } from "#lib/seo.ts";
 import type { TimelineCursor } from "#lib/timeline-cursor.ts";
+import { clearTrendingCache } from "#lib/trending-cache.svelte.ts";
 import type { Anime, Post, UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
@@ -174,6 +175,8 @@ const submitBlock: SubmitFunction = ({ cancel }) => {
 		// ブロックすると相手の投稿を落とすため、表示中のタイムラインも取り直す
 		await update({ reset: false });
 		await invalidateAll();
+		// トレンドのハッシュタグもブロック関係で数え方が変わる（migration 211）
+		clearTrendingCache();
 	};
 };
 
@@ -1282,7 +1285,7 @@ function listButtonFor(anime: Anime) {
 	</div>
 
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>
 

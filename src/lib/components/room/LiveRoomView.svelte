@@ -4,13 +4,13 @@ import { onDestroy, onMount, tick, untrack } from "svelte";
 import { timelineScroll } from "#lib/actions/timelineScroll.ts";
 import { canRenderAnimeOg } from "#lib/anime-og.ts";
 import AddToCollectionModal from "#lib/components/AddToCollectionModal.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LiveRoomPostCard from "#lib/components/LiveRoomPostCard.svelte";
 import MyListModal from "#lib/components/MyListModal.svelte";
 import RoomComposer from "#lib/components/room/RoomComposer.svelte";
 import RoomConnectionStatus from "#lib/components/room/RoomConnectionStatus.svelte";
 import { RoomLiveFeed } from "#lib/components/room/room-live-feed.svelte.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import {
 	type AiringMarker,
 	airingAt,
@@ -856,7 +856,7 @@ function formatCompactDate(iso: string) {
 				{/if}
 			</div>
 		{/if}
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>
 

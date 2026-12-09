@@ -1,10 +1,10 @@
 <script lang="ts">
 import { untrack } from "svelte";
 import BackLink from "#lib/components/BackLink.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { createLatestResolved } from "#lib/latest-resolved.svelte.ts";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
@@ -86,6 +86,6 @@ $effect(() => {
 	</div>
 
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>

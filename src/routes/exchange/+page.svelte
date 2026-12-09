@@ -5,9 +5,9 @@ import AnimeRow from "#lib/components/AnimeRow.svelte";
 import AnimeSearchSheet from "#lib/components/AnimeSearchSheet.svelte";
 import BottleReportModal from "#lib/components/BottleReportModal.svelte";
 import BottleResult from "#lib/components/BottleResult.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { enhance } from "#lib/enhance.ts";
 import {
@@ -528,7 +528,7 @@ async function submitGuestBottle(event: SubmitEvent) {
 	</div>
 
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>
 

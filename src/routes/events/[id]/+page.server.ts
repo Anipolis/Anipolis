@@ -8,14 +8,7 @@ import {
 	toggleRepostAction,
 	updateEventAction,
 } from "#lib/server/actions.ts";
-import {
-	countRoomPosts,
-	getAnime,
-	getAnimeRankingTrending,
-	getEvent,
-	getLatestRoomPosts,
-	isAdminUser,
-} from "#lib/server/queries.ts";
+import { countRoomPosts, getAnime, getEvent, getLatestRoomPosts, isAdminUser } from "#lib/server/queries.ts";
 import { eventBroadcastDateKey } from "#lib/utils/event-time.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -30,12 +23,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 	if (!event) throw error(404, "イベントが見つかりません");
 
 	const roomRef = { kind: "event", id: event.id } as const;
-	const [anime, postPage, postCount, trending, animeTrending, canManage] = await Promise.all([
+	const [anime, postPage, postCount, canManage] = await Promise.all([
 		event.anime_id ? getAnime(supabase, event.anime_id, user?.id ?? null) : Promise.resolve(null),
 		getLatestRoomPosts(supabase, roomRef, user?.id ?? null),
 		countRoomPosts(supabase, roomRef),
-		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-		getAnimeRankingTrending(supabase, 5),
 		user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
 	]);
 
@@ -64,8 +55,6 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 			post_count_at: postCount?.countedAt ?? null,
 		},
 		posts: postPage.posts,
-		trending: trending.data ?? [],
-		animeTrending,
 		user,
 	};
 };

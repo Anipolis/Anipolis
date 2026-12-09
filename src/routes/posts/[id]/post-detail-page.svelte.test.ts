@@ -5,6 +5,12 @@ import type { Post } from "#lib/types.ts";
 
 vi.mock("$app/forms", () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), replaceState: vi.fn(), invalidateAll: vi.fn() }));
+// 右の列のトレンドは /api/trending を呼ぶ。このテストには関係ないので取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
 vi.mock("$app/state", () => ({
 	page: { url: new URL("http://localhost/posts/post-0"), params: { id: "post-0" }, state: {}, data: {} },
 }));
@@ -27,8 +33,6 @@ function pageData(enrichedData: Promise<Thread>) {
 		profile: { id: "me", username: "me", display_name: null, avatar_url: null },
 		session: { access_token: "t" },
 		currentUserId: "me",
-		trending: [],
-		animeTrending: [],
 	};
 }
 

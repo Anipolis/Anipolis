@@ -1,6 +1,6 @@
 import { fail } from "@sveltejs/kit";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
-import { fillTimelinePage, getAnimeRankingTrending, getHashtagPostsPage } from "#lib/server/queries.ts";
+import { fillTimelinePage, getHashtagPostsPage } from "#lib/server/queries.ts";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import { parseTimelineCursor } from "#lib/timeline-cursor.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -14,11 +14,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 
 	// タグの付いた投稿とイベントの投稿は DB の側で合わせ、50件ずつ読む（208、#248）。
 	// ミュートで間引かれて少ないときは、ほかの一覧と同じく続きを取り足す
-	const [page, trendingResult, animeTrending] = await Promise.all([
-		fillTimelinePage((next) => getHashtagPostsPage(supabase, tag, user.id, next), cursor),
-		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-		getAnimeRankingTrending(supabase, 5),
-	]);
+	const page = await fillTimelinePage((next) => getHashtagPostsPage(supabase, tag, user.id, next), cursor);
 	if (page.error) console.error("[hashtag] posts query failed:", page.error);
 
 	return {
@@ -27,8 +23,6 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		postsFailed: page.error != null,
 		nextCursor: page.nextCursor,
 		isContinuation: cursor != null,
-		trending: trendingResult.data ?? [],
-		animeTrending,
 	};
 };
 

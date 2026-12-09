@@ -54,6 +54,7 @@ import type {
 	ReactionType,
 	ReactionUser,
 	RoomAiring,
+	TrendingHashtag,
 	UserAnimeEntry,
 } from "#lib/types.ts";
 import { toPost } from "#lib/types.ts";
@@ -4118,15 +4119,27 @@ export async function getAnimeRankingTrending(
 	limit = 20,
 	offset = 0,
 ): Promise<Anime[]> {
+	// サイドバーなどの補助の情報: 読めなくてもページは出すが、失敗はログに残す（#262）
+	return (await findAnimeRankingTrending(supabase, limit, offset)) ?? [];
+}
+
+/** getAnimeRankingTrending と同じ。ランキングを読めなかったときは null（空の結果と区別する） */
+export async function findAnimeRankingTrending(
+	supabase: SupabaseClient<Database>,
+	limit = 20,
+	offset = 0,
+): Promise<Anime[] | null> {
 	const { data, error } = await supabase
 		.from("anime_trending")
 		.select("anime_id, recent_count")
 		.order("recent_count", { ascending: false })
 		.order("anime_id", { ascending: true })
 		.range(offset, offset + limit - 1);
-	// サイドバーなどの補助の情報: 読めなくてもページは出すが、失敗はログに残す（#262）
-	if (error) logQueryFailure("getAnimeRankingTrending", error);
-	if (error || !data || data.length === 0) return [];
+	if (error) {
+		logQueryFailure("getAnimeRankingTrending", error);
+		return null;
+	}
+	if (!data || data.length === 0) return [];
 
 	const rankedIds = data.map((row) => String(row.anime_id));
 	const countMap = new Map(data.map((row) => [String(row.anime_id), Number(row.recent_count)]));
@@ -4134,11 +4147,15 @@ export async function getAnimeRankingTrending(
 	return animes.map((a) => ({ ...a, recent_count: countMap.get(a.id) ?? 0 }));
 }
 
-export async function getTrendingHashtags(supabase: SupabaseClient<Database>, limit = 10) {
+/** トレンドのハッシュタグ。読めなかったときは null（空の結果と区別する） */
+export async function getTrendingHashtags(
+	supabase: SupabaseClient<Database>,
+	limit = 10,
+): Promise<TrendingHashtag[] | null> {
 	const { data, error } = await supabase.rpc("get_trending_hashtags", { limit_count: limit });
 	if (error) {
-		console.error("trending hashtags query failed:", error);
-		return [];
+		logQueryFailure("getTrendingHashtags", error);
+		return null;
 	}
 	return data ?? [];
 }

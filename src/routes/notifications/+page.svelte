@@ -3,9 +3,9 @@ import { untrack } from "svelte";
 import { activityStatusPhrase } from "#lib/activity.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import ActivityAnimeLine from "#lib/components/ActivityAnimeLine.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { notificationPostPreview } from "#lib/notification-post-preview.ts";
 import { requestNotificationCountsRefresh } from "#lib/stores/notifications.ts";
@@ -222,7 +222,7 @@ function notificationLabel(type: string): string {
 	</div>
 
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>
 

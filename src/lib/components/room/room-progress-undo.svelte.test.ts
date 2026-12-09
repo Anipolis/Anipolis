@@ -13,6 +13,12 @@ vi.mock("#lib/enhance.ts", () => ({
 	},
 }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), invalidateAll: vi.fn() }));
+// 右の列のトレンドは /api/trending を呼ぶ。ルームの表示には関係ないので取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
 
 const channel = {
 	on() {
@@ -41,8 +47,6 @@ const data: LiveRoomData = {
 		title: "テスト",
 	},
 	posts: [],
-	trending: [],
-	animeTrending: [],
 	user: {
 		id: "test",
 		aud: "authenticated",

@@ -1,9 +1,19 @@
 <script lang="ts">
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
 import { enhance } from "#lib/enhance.ts";
+import { clearTrendingCache } from "#lib/trending-cache.svelte.ts";
+import type { SubmitFunction } from "$app/forms";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
+
+// ブロックを解除すると、トレンドのハッシュタグの数え方も変わる（migration 211）
+const submitUnblock: SubmitFunction = () => {
+	return async ({ result, update }) => {
+		await update();
+		if (result.type === "success") clearTrendingCache();
+	};
+};
 </script>
 
 <svelte:head><title>ブロックしたユーザー - Anipolis</title></svelte:head>
@@ -47,7 +57,7 @@ let { data, form }: PageProps = $props();
 									<span class="block-username">@{blockedUser.username}</span>
 								</span>
 							</a>
-							<form method="POST" action="?/unblock" use:enhance>
+							<form method="POST" action="?/unblock" use:enhance={submitUnblock}>
 								<input type="hidden" name="target_id" value={blockedUser.id}>
 								<button type="submit" class="btn btn-ghost danger">ブロック解除</button>
 							</form>

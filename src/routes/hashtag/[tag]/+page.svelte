@@ -1,12 +1,12 @@
 <script lang="ts">
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import BackLink from "#lib/components/BackLink.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { createLatestResolved } from "#lib/latest-resolved.svelte.ts";
 import type { Post } from "#lib/types.ts";
 import { page } from "$app/state";
@@ -78,6 +78,6 @@ $effect(() => listenPostDeleted((id) => list.remove(id)));
 	</div>
 
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>

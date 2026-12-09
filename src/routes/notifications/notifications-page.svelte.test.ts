@@ -2,6 +2,13 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Notification } from "#lib/types.ts";
 
+// 右の列のトレンドは /api/trending を呼ぶ。このテストには関係ないので取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
+
 vi.mock("$app/state", () => ({
 	page: { url: new URL("http://localhost/notifications"), params: {}, state: {}, data: {} },
 }));
@@ -26,8 +33,6 @@ function pageData(notifications: Notification[], unreadCount: number) {
 		nextCursor: null,
 		isContinuation: false,
 		unreadCount,
-		trending: [],
-		animeTrending: [],
 	};
 }
 

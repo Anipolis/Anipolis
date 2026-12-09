@@ -6,13 +6,7 @@ import {
 	toggleLikeAction,
 	toggleRepostAction,
 } from "#lib/server/actions.ts";
-import {
-	countRoomPosts,
-	getAnime,
-	getAnimeRankingTrending,
-	getGlobalAnimeLobbySession,
-	getLatestRoomPosts,
-} from "#lib/server/queries.ts";
+import { countRoomPosts, getAnime, getGlobalAnimeLobbySession, getLatestRoomPosts } from "#lib/server/queries.ts";
 import { roomHashtag, stripTrailingRoomHashtag } from "#lib/server/room-hashtag.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -26,11 +20,9 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 
 	const hashtag = roomHashtag(anime);
 	const roomRef = { kind: "broadcast", id: session.id } as const;
-	const [postPage, postCount, trending, animeTrending] = await Promise.all([
+	const [postPage, postCount] = await Promise.all([
 		getLatestRoomPosts(supabase, roomRef, user?.id ?? null),
 		countRoomPosts(supabase, roomRef),
-		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-		getAnimeRankingTrending(supabase, 5),
 	]);
 
 	return {
@@ -51,8 +43,6 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 			post_count_at: postCount?.countedAt ?? null,
 		},
 		posts: postPage.posts,
-		trending: trending.data ?? [],
-		animeTrending,
 		user,
 	};
 };

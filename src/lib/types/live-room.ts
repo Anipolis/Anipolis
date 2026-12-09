@@ -1,6 +1,6 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { EpisodeRoomNeighbors } from "#lib/episode-room.ts";
-import type { Anime, Post, RoomAiring, TrendingHashtag } from "#lib/types.ts";
+import type { Anime, Post, RoomAiring } from "#lib/types.ts";
 
 /**
  * LiveRoomView が期待するデータ形状。
@@ -49,8 +49,6 @@ export type LiveRoomData = {
 		post_count_at?: string | null;
 	};
 	posts: Post[];
-	trending: TrendingHashtag[];
-	animeTrending: Anime[];
 	user: User | null;
 };
 

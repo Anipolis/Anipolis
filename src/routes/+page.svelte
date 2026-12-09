@@ -4,6 +4,7 @@ import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts"
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import AnimePosterTile from "#lib/components/AnimePosterTile.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import CloseButton from "#lib/components/CloseButton.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
@@ -16,7 +17,6 @@ import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TimelineLiveRun from "#lib/components/TimelineLiveRun.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import WelcomeCard from "#lib/components/WelcomeCard.svelte";
 import { createLatestResolved } from "#lib/latest-resolved.svelte.ts";
 import { composeOpen } from "#lib/stores/compose.ts";
@@ -436,7 +436,7 @@ $effect(() => {
 				{#if data.user}
 					<LiveRoomsPanel rooms={extras.liveRooms} />
 				{/if}
-				<TrendingPanel trending={extras.trending} animeTrending={extras.animeTrending} />
+				<CachedTrendingPanel />
 			{:else if pageExtras.error}
 				<div class="home-deferred-error" role="alert" data-deferred-error="true">
 					サイド情報を読み込めませんでした。

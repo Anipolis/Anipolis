@@ -3,9 +3,9 @@ import { SvelteSet } from "svelte/reactivity";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import BottleReportModal from "#lib/components/BottleReportModal.svelte";
 import BottleResult from "#lib/components/BottleResult.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { withReportedMessage } from "#lib/exchange-report.ts";
 import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 import type { PageProps } from "./$types";
@@ -100,7 +100,7 @@ function userEntryOf(animeId: string) {
 
 	<!-- アニメボトルのページと同じ並びにする（右の列がないと、見出しの位置と幅が変わる） -->
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>
 
