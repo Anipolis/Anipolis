@@ -22,6 +22,13 @@ import { buildIlikeContainsPattern, normalizeAccountQuery } from "#lib/utils/sea
 import type { Actions, PageServerLoad } from "./$types";
 
 const POSTS_SELECT = buildPostCardSelect();
+/** 検索結果の「作品」欄に出す数。超えたらアニメタブの検索へ案内する */
+const ANIME_RESULT_LIMIT = 5;
+
+type AnimeMatch = Pick<
+	Database["public"]["Tables"]["anime"]["Row"],
+	"id" | "title" | "cover_url" | "type" | "aired_from"
+>;
 
 export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();
@@ -33,6 +40,8 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		const [trendingResult, animeTrending] = await Promise.all([trendingPromise, animeTrendingPromise]);
 		return {
 			query: "",
+			animeMatches: [] as AnimeMatch[],
+			hasMoreAnime: false,
 			posts: [],
 			users: [],
 			postsFailed: false,
@@ -47,9 +56,9 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const accountQuery = normalizeAccountQuery(query);
 	const accountPattern = accountQuery ? buildIlikeContainsPattern(accountQuery) : null;
 
-	// 検索語に一致する作品を引いてから、本文一致に「その作品の引用投稿」を加えて投稿を検索する
-	const animeIdsPromise =
-		user && shouldMatchQuotedAnime(query) ? fetchMatchingAnimeIds(supabase, query) : Promise.resolve([]);
+	// 検索語に一致する作品を引く。「作品」欄に出し（未ログインでも）、本文一致に「その作品の引用投稿」を加えて投稿を検索する
+	const animePromise = shouldMatchQuotedAnime(query) ? fetchMatchingAnime(supabase, query) : Promise.resolve([]);
+	const animeIdsPromise = animePromise.then((anime) => quotedAnimeIdsForSearch(anime.map((row) => row.id)));
 	// 投稿の一覧は登録した人だけに見せる。未ログインはアカウントだけ検索する
 	const postsPromise = user
 		? animeIdsPromise.then((animeIds) =>
@@ -62,7 +71,8 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 			)
 		: Promise.resolve({ data: [], error: null });
 
-	const [postsResult, usersResult, trendingResult, animeTrending] = await Promise.all([
+	const [animeFound, postsResult, usersResult, trendingResult, animeTrending] = await Promise.all([
+		animePromise,
 		postsPromise,
 		accountPattern
 			? supabase
@@ -93,6 +103,8 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 
 	return {
 		query,
+		animeMatches: animeFound.slice(0, ANIME_RESULT_LIMIT),
+		hasMoreAnime: animeFound.length > ANIME_RESULT_LIMIT,
 		posts,
 		users,
 		postsFailed: Boolean(postsResult.error),
@@ -104,21 +116,23 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 };
 
 /**
- * 検索語に一致する作品の ID（既存のアニメ検索と同じ条件: 日本語題・英題・読み）。
- * 多すぎる判定のため上限 + 1 件まで取り、上限を超えたら使わない（本文一致だけで検索する）。
- * 取得に失敗したときも本文一致だけにする。
+ * 検索語に一致する作品（既存のアニメ検索と同じ条件: 日本語題・英題・読み）を、放送時期の新しい順に。
+ * 引用投稿の判定で多すぎるかを見るため上限 + 1 件まで取る（上限を超えたら引用投稿は本文一致だけで検索する）。
+ * 取得に失敗したときは作品欄を出さず、投稿も本文一致だけにする。
  */
-async function fetchMatchingAnimeIds(supabase: SupabaseClient<Database>, query: string): Promise<number[]> {
+async function fetchMatchingAnime(supabase: SupabaseClient<Database>, query: string): Promise<AnimeMatch[]> {
 	const { data, error } = await supabase
 		.from("anime")
-		.select("id")
+		.select("id, title, cover_url, type, aired_from")
 		.or(buildTitleSearchFilter(query))
+		.order("aired_from", { ascending: false, nullsFirst: false })
+		.order("id", { ascending: false })
 		.limit(MAX_ANIME_MATCHES + 1);
 	if (error) {
-		console.error("anime lookup for post search failed:", error.message);
+		logQueryFailure("searchAnime", error);
 		return [];
 	}
-	return quotedAnimeIdsForSearch((data ?? []).map((row) => row.id));
+	return data ?? [];
 }
 
 export const actions: Actions = {
