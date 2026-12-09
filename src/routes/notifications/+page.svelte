@@ -51,7 +51,7 @@ function notificationLabel(type: string): string {
 <svelte:head> <title>通知 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column notifications-column">
+	<div class="feed-column notifications-column">
 		<header class="notifications-header">
 			<h1 class="with-info-tip">
 				通知
@@ -194,7 +194,7 @@ function notificationLabel(type: string): string {
 				 まとめたいいねを省いてページが空になっても、続きがあれば出す（#664） -->
 			<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />

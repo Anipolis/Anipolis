@@ -32,7 +32,7 @@ function confirmRemove(event: SubmitEvent) {
 <svelte:head><title>二段階認証 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -139,7 +139,7 @@ function confirmRemove(event: SubmitEvent) {
 				</form>
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

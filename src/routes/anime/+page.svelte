@@ -392,7 +392,7 @@ $effect(() => {
 />
 
 <div class="anime-page-wrap">
-	<main class="anime-main">
+	<div class="anime-main">
 		<section class="filter-drawer-shell" aria-label="アニメ検索と絞り込み">
 			<div class="filter-drawer-bar">
 				<label class="sr-only" for="desktop-anime-search">タイトル検索</label>
@@ -820,7 +820,7 @@ $effect(() => {
 				{/if}
 			</div>
 		{/if}
-	</main>
+	</div>
 
 	{#if data.user}
 		<MyListQuickEdit

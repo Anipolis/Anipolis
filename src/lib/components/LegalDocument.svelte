@@ -23,7 +23,7 @@ const showSettingsLink = $derived(Boolean(page.data.user));
 <SeoMeta title="{title} - Anipolis" {description} />
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 720px; min-width: 0;">
+	<div style="flex: 0 1 720px; min-width: 0;">
 		<div class="settings-card legal-document">
 			{#if showSettingsLink}
 				<a href="/settings?section=about" class="btn btn-ghost back-link" aria-label="設定メニューへ戻る">
@@ -34,7 +34,7 @@ const showSettingsLink = $derived(Boolean(page.data.user));
 
 			<LegalBody {html} {children} />
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

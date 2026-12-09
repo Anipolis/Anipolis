@@ -28,7 +28,7 @@ const submitRequest: SubmitFunction = () => {
 <svelte:head><title>パスワードの再設定 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 520px; min-width: 0;">
+	<div style="flex: 0 1 520px; min-width: 0;">
 		<div class="settings-card">
 			<div class="settings-header-row">
 				<h1 class="settings-title">パスワードの再設定</h1>
@@ -66,7 +66,7 @@ const submitRequest: SubmitFunction = () => {
 				</button>
 			</form>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

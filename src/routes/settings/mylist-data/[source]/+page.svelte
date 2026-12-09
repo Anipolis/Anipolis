@@ -295,7 +295,7 @@ async function submit(event: SubmitEvent) {
 {/snippet}
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink href="/settings/mylist-data" label="マイリストの読み込み・書き出し" />
 			<h1 class="settings-title">{data.source.title}</h1>
@@ -436,7 +436,7 @@ async function submit(event: SubmitEvent) {
 				{/if}
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

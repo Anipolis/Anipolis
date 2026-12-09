@@ -34,7 +34,7 @@ const submitDelete: SubmitFunction = ({ cancel }) => {
 <svelte:head><title>退会 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 560px; min-width: 0;">
+	<div style="flex: 0 1 560px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -119,7 +119,7 @@ const submitDelete: SubmitFunction = ({ cancel }) => {
 				</div>
 			</form>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

@@ -328,7 +328,7 @@ $effect(() => {
 />
 
 <div class="page-container">
-	<main class="feed-column feed-column--wide collection-page">
+	<div class="feed-column feed-column--wide collection-page">
 		<header class="collection-header">
 			{#if data.isOwn}
 				<BackLink fallbackHref="/collections" class="collection-back" />
@@ -492,7 +492,7 @@ $effect(() => {
 				{/each}
 			</ol>
 		{/if}
-	</main>
+	</div>
 </div>
 
 {#if editingInfo}

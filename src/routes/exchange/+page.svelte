@@ -300,7 +300,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 <svelte:head> <title>アニメトレード - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column exchange-page">
+	<div class="feed-column exchange-page">
 		<div class="exchange-container">
 			<header class="exchange-header">
 				<div>
@@ -565,7 +565,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 				onclose={closeMyListModal}
 			/>
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
