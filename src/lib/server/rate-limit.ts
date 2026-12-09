@@ -68,6 +68,9 @@ export const API_RATE_RULES: RateRule[] = [
 	{ name: "passkey", pattern: /^\/api\/auth\/passkey\//, methods: ["POST"], limit: 20, windowMs: 60_000 },
 	{ name: "reaction", pattern: /^\/api\/posts\/[^/]+\/reactions$/, limit: 60, windowMs: 60_000 },
 	{ name: "search", pattern: /^\/api\/(anime|users)\/search/, limit: 30, windowMs: 10_000 },
+	// 作品一覧（/anime）の読み込み。ランキングは開くたびにマイリストを集計するので、連打で DB に負荷を掛けさせない。
+	// 画面は結果を数分覚えて使い回すので、ふつうに使う分には届かない
+	{ name: "anime-list", pattern: /^\/api\/anime\/list$/, methods: ["GET"], limit: 30, windowMs: 10_000 },
 	{ name: "anime-count", pattern: /^\/api\/anime\/count$/, limit: 30, windowMs: 10_000 },
 	// 右の列のトレンド。画面は数分覚えて使い回すので、通常はページの移動でもほとんど呼ばれない
 	{ name: "trending", pattern: /^\/api\/trending$/, methods: ["GET"], limit: 30, windowMs: 60_000 },
