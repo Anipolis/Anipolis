@@ -634,7 +634,7 @@ function isActive(path: string): boolean {
 					href="/notifications"
 					class="sidebar-btn"
 					class:active={isActive("/notifications")}
-					aria-label="通知"
+					aria-label={notificationCount > 0 ? `通知（未読${notificationCount}件）` : "通知"}
 					title="通知"
 				>
 					<svg
