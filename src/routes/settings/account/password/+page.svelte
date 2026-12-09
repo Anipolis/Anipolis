@@ -40,7 +40,7 @@ const submitRequestReauth: SubmitFunction = () => {
 <svelte:head><title>{title} - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 560px; min-width: 0;">
+	<div style="flex: 0 1 560px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -215,5 +215,5 @@ const submitRequestReauth: SubmitFunction = () => {
 				</form>
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>

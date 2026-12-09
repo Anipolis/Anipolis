@@ -19,7 +19,7 @@ const submitCode: SubmitFunction = () => {
 <svelte:head><title>二段階認証 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 520px; min-width: 0;">
+	<div style="flex: 0 1 520px; min-width: 0;">
 		<div class="settings-card">
 			<h1 class="settings-title">二段階認証</h1>
 
@@ -54,7 +54,7 @@ const submitCode: SubmitFunction = () => {
 				<button type="submit" class="btn btn-ghost">別のアカウントでログインする</button>
 			</form>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

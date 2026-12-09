@@ -25,7 +25,7 @@ function selectCustom(event: Event) {
 
 <svelte:head><title>©確認 - Admin</title></svelte:head>
 
-<main class="list-page">
+<div class="list-page">
 	<header class="page-header">
 		<a href="/admin" class="back-link">← ダッシュボード</a>
 		<div class="page-title">
@@ -164,7 +164,7 @@ function selectCustom(event: Event) {
 			</nav>
 		{/if}
 	{/if}
-</main>
+</div>
 
 <style>
 .list-page {

@@ -13,7 +13,7 @@ const displayName = $derived(profile.display_name ?? profile.username);
 <svelte:head> <title>{displayName}のフォロー中 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column">
+	<div class="feed-column">
 		<div class="page-header">
 			<a href="/profile/{profile.username}" class="back-link">
 				<svg
@@ -77,7 +77,7 @@ const displayName = $derived(profile.display_name ?? profile.username);
 				{/if}
 			{/if}
 		{/await}
-	</main>
+	</div>
 </div>
 
 <style>

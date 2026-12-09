@@ -232,7 +232,7 @@ async function handlePasskeyLogin(): Promise<void> {
 />
 
 <div class="page-container auth-page">
-	<main class="auth-panel">
+	<div class="auth-panel">
 		<div class="settings-card">
 			<!-- 見出しはタブと同じ言葉になるので、画面には出さず読み上げ用に残す（#425）。アカウントの追加はタブが無いので見せる -->
 			<h1 class="settings-title" class:sr-only={activeMode !== "add_account"}>
@@ -618,7 +618,7 @@ async function handlePasskeyLogin(): Promise<void> {
 				{@render consent()}
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>
 
 {#if page.state.legal}

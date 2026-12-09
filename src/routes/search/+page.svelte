@@ -15,7 +15,7 @@ let queryInput = $derived(data.query);
 <svelte:head> <title>{data.query ? `「${data.query}」の検索結果` : "検索"} - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column">
+	<div class="feed-column">
 		<h1 class="section-title">検索</h1>
 
 		<form method="GET" action="/search" class="global-search-form">
@@ -113,7 +113,7 @@ let queryInput = $derived(data.query);
 				{/if}
 			</div>
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
