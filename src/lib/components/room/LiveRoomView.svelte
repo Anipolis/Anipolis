@@ -565,8 +565,14 @@ function formatCompactDate(iso: string) {
 						</button>
 					{/if}
 					{#if feed.allPosts.length === 0}
+						<!-- 「いつでも投稿できます」は、期限の無い話数ルームが開いているときだけ。放送前（開場前）や、
+						     受付に期限のあるルームでは言わない（投稿できる時刻は下の案内に出ている） -->
 						<div class="card anime-room-empty">
-							まだ投稿はありません。放送中の実況も、見たあとの感想も、いつでも投稿できます。
+							{#if isEpisodeRoom && status === "open"}
+								まだ投稿はありません。放送中の実況も、見たあとの感想も、いつでも投稿できます。
+							{:else}
+								まだ投稿はありません。
+							{/if}
 						</div>
 					{:else}
 						{#each displayedPosts as post, index (post.id)}
