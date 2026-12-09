@@ -2,17 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
 	createRoomConnectionState,
 	deriveRoomConnectionPhase,
-	formatRelativeTime,
 	isRoomUpdateStale,
-	isTransientRoomConnectionPhase,
+	isRoomUpdateStopped,
 	ROOM_LIVE_STALE_AFTER_MS,
 	type RoomConnectionEvent,
 	type RoomConnectionState,
 	reduceRoomConnection,
-	roomPollingLabel,
-	shouldOfferManualReconnect,
-	shouldShowRoomConnectionStatus,
-	shouldShowRoomLastUpdate,
 } from "./room-connection";
 
 function apply(events: RoomConnectionEvent[], initial = createRoomConnectionState()): RoomConnectionState {
@@ -110,67 +105,13 @@ describe("isRoomUpdateStale", () => {
 	});
 });
 
-describe("shouldOfferManualReconnect", () => {
-	it("highlights the reconnect action only when updates are at risk", () => {
-		expect(shouldOfferManualReconnect("connected")).toBe(false);
-		expect(shouldOfferManualReconnect("polling")).toBe(false);
-		expect(shouldOfferManualReconnect("connecting")).toBe(false);
-		expect(shouldOfferManualReconnect("reconnecting")).toBe(true);
-		expect(shouldOfferManualReconnect("stale")).toBe(true);
-		expect(shouldOfferManualReconnect("failed")).toBe(true);
-		expect(shouldOfferManualReconnect("offline")).toBe(true);
-	});
-});
-
-describe("isTransientRoomConnectionPhase / roomPollingLabel", () => {
-	it("delays only the phases that usually clear by themselves", () => {
-		for (const phase of ["polling", "reconnecting"] as const) {
-			expect(isTransientRoomConnectionPhase(phase)).toBe(true);
+describe("isRoomUpdateStopped", () => {
+	it("is true only while updates are not arriving", () => {
+		for (const phase of ["connecting", "connected", "polling", "reconnecting"] as const) {
+			expect(isRoomUpdateStopped(phase)).toBe(false);
 		}
 		for (const phase of ["stale", "failed", "offline"] as const) {
-			expect(isTransientRoomConnectionPhase(phase)).toBe(false);
+			expect(isRoomUpdateStopped(phase)).toBe(true);
 		}
-	});
-
-	it("states the actual polling interval", () => {
-		expect(roomPollingLabel(15_000)).toBe("15秒ごとに更新中");
-		expect(roomPollingLabel(60_000)).toBe("60秒ごとに更新中");
-	});
-});
-
-describe("shouldShowRoomConnectionStatus / shouldShowRoomLastUpdate", () => {
-	it("リアルタイムでつながっている普段は何も出さない", () => {
-		expect(shouldShowRoomConnectionStatus("connected")).toBe(false);
-		expect(shouldShowRoomConnectionStatus("connecting")).toBe(false);
-		for (const phase of ["polling", "reconnecting", "stale", "failed", "offline"] as const) {
-			expect(shouldShowRoomConnectionStatus(phase)).toBe(true);
-		}
-	});
-	it("最終更新は、更新が止まった・失敗した・オフラインのときだけ出す", () => {
-		for (const phase of ["connected", "connecting", "polling", "reconnecting"] as const) {
-			expect(shouldShowRoomLastUpdate(phase)).toBe(false);
-		}
-		for (const phase of ["stale", "failed", "offline"] as const) {
-			expect(shouldShowRoomLastUpdate(phase)).toBe(true);
-		}
-	});
-});
-
-describe("formatRelativeTime", () => {
-	const now = 10 * 60 * 60 * 1000;
-
-	it("formats seconds, minutes and hours in Japanese", () => {
-		expect(formatRelativeTime(null, now)).toBe("未受信");
-		expect(formatRelativeTime(now, now)).toBe("たった今");
-		expect(formatRelativeTime(now - 4_999, now)).toBe("たった今");
-		expect(formatRelativeTime(now - 5_000, now)).toBe("5秒前");
-		expect(formatRelativeTime(now - 59_000, now)).toBe("59秒前");
-		expect(formatRelativeTime(now - 60_000, now)).toBe("1分前");
-		expect(formatRelativeTime(now - 59 * 60_000, now)).toBe("59分前");
-		expect(formatRelativeTime(now - 2 * 60 * 60_000, now)).toBe("2時間前");
-	});
-
-	it("clamps future timestamps to now", () => {
-		expect(formatRelativeTime(now + 30_000, now)).toBe("たった今");
 	});
 });

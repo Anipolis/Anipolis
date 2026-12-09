@@ -135,72 +135,11 @@ export function deriveRoomConnectionPhase(
 	}
 }
 
-export type RoomConnectionTone = "ok" | "pending" | "warn" | "error";
-
-export const ROOM_CONNECTION_PHASE_LABELS: Record<RoomConnectionPhase, string> = {
-	connecting: "接続中…",
-	connected: "ライブ接続中",
-	reconnecting: "再接続中…",
-	polling: "15秒ごとに更新中",
-	stale: "更新が止まっています",
-	failed: "更新に失敗しました",
-	offline: "オフライン",
-};
-
-export const ROOM_CONNECTION_PHASE_TONES: Record<RoomConnectionPhase, RoomConnectionTone> = {
-	connecting: "pending",
-	connected: "ok",
-	reconnecting: "pending",
-	polling: "ok",
-	stale: "warn",
-	failed: "error",
-	offline: "error",
-};
-
-/** 手動の再接続ボタンを目立たせるべきフェーズか */
-export function shouldOfferManualReconnect(phase: RoomConnectionPhase): boolean {
-	return phase === "stale" || phase === "failed" || phase === "reconnecting" || phase === "offline";
-}
-
 /**
- * 接続状態を表示するか。リアルタイムでつながっている（または接続を始めたばかりの）普段は何も出さない。
- * 「ライブ接続中 / 最終更新 6秒前」のような表示は、リアルタイムなのに遅れているように見えるため
+ * 更新が止まっているか（取得の失敗が続く・一定時間届かない・回線が切れている）。
+ * 画面に出すのはこのときだけ。定期取得で追従している間や、自動で再接続している間は、
+ * 投稿は届いていて利用者にできることも無いので何も出さない
  */
-export function shouldShowRoomConnectionStatus(phase: RoomConnectionPhase): boolean {
-	return phase !== "connected" && phase !== "connecting";
-}
-
-/** 一時的なフェーズが、これだけ続いてから表示する */
-export const ROOM_CONNECTION_SETTLE_MS = 3_000;
-
-/**
- * すぐには出さず、しばらく続いたときだけ出すフェーズか。
- * 入室直後は、最初の取得が成功してからリアルタイムの購読が完了するまでの一瞬だけ「定期更新中」になり、
- * タブに戻ったときなども一瞬「再接続中」になる。すぐ消える表示はちらついて見えるだけなので出さない。
- * 止まった・失敗・オフラインは、利用者が気づくべき状態なのですぐ出す
- */
-export function isTransientRoomConnectionPhase(phase: RoomConnectionPhase): boolean {
-	return phase === "polling" || phase === "reconnecting";
-}
-
-/** 定期取得に落ちているときの文言。間隔はルームの状態で変わる（放送中は15秒、放送していない話数ルームは60秒） */
-export function roomPollingLabel(pollIntervalMs: number): string {
-	return `${Math.round(pollIntervalMs / 1000)}秒ごとに更新中`;
-}
-
-/** 「最終更新 x秒前」を出すか。更新が止まった・失敗した・オフラインのときだけ、いつから止まっているかの目安に出す */
-export function shouldShowRoomLastUpdate(phase: RoomConnectionPhase): boolean {
+export function isRoomUpdateStopped(phase: RoomConnectionPhase): boolean {
 	return phase === "stale" || phase === "failed" || phase === "offline";
-}
-
-/** 「最終更新 x秒前」用の相対時刻表示 */
-export function formatRelativeTime(at: number | null, now: number): string {
-	if (at === null) return "未受信";
-	const diffSec = Math.max(0, Math.floor((now - at) / 1000));
-	if (diffSec < 5) return "たった今";
-	if (diffSec < 60) return `${diffSec}秒前`;
-	const diffMin = Math.floor(diffSec / 60);
-	if (diffMin < 60) return `${diffMin}分前`;
-	const diffHour = Math.floor(diffMin / 60);
-	return `${diffHour}時間前`;
 }
