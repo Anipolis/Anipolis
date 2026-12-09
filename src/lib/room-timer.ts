@@ -53,7 +53,7 @@ export function roomTimerLabel(input: {
 		if (liveAiring && airingStartMs != null && now < airingStartMs) {
 			return `放送開始まで ${formatHMS(airingStartMs - now)}`;
 		}
-		// 日時と局は右のカード・放送枠の見出しに出ているので、種類（初回放送・再放送など）だけ
+		// 日時と局は見出しの2段目・放送枠の見出しに出ているので、種類（初回放送・再放送など）だけ
 		if (liveAiring) return `${airingKindLabel(liveAiring)}の実況中`;
 		// 放送していない間は何も出さない（いつでも投稿できることは、投稿が無いときの案内で伝える）
 		return "";

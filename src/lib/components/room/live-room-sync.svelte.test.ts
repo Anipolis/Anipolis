@@ -240,7 +240,31 @@ describe("表示", () => {
 		expect(target.querySelector(".room-mobile-timer")?.textContent).toMatch(/^開場まで 02:00:\d\d$/);
 	});
 
-	it("放送していない話数ルームは、上のバーに状態の文言を出さず、投稿が無いときの案内で伝える", async () => {
+	it("前後の話・局・件数は見出しにまとめ、右の列にルームのカードは出さない", async () => {
+		const anime = { id: "7", title: "作品", cover_url: null, broadcast_station: ["TOKYO MX"] };
+		await render(
+			roomData(
+				{ kind: "episode_room", title: "作品 第2話", episode_neighbors: { prev: 1, next: 3 } },
+				anime as unknown as LiveRoomData["anime"],
+			),
+		);
+		const header = target.querySelector(".room-header");
+		expect(header?.querySelector(".room-name-label")?.textContent).toBe("第2話");
+		expect(header?.querySelector(".room-episode-step--prev")?.getAttribute("href")).toBe("/rooms/anime/7/ep/1");
+		expect(header?.querySelector(".room-episode-step--next")?.getAttribute("href")).toBe("/rooms/anime/7/ep/3");
+		expect(header?.querySelector(".room-header-station")?.textContent).toBe("TOKYO MX");
+		expect(header?.querySelector(".event-posts-count")).not.toBeNull();
+		expect(header?.querySelector(".post-order")).not.toBeNull();
+		expect(target.querySelector(".sidebar-column .room-summary-card")).toBeNull();
+	});
+
+	it("終わったルームは、見出しに「終了」と放送の日時を出す", async () => {
+		await render(roomData({ kind: "episode", posting_closes_at: "2021-01-01T00:00:00Z" }));
+		expect(target.querySelector(".room-header-ended")?.textContent).toBe("終了");
+		expect(target.querySelector(".room-header-date")?.textContent).toMatch(/^\d+\/\d+\(.\) \d\d:\d\d$/);
+	});
+
+	it("放送していない話数ルームは、見出しに状態の文言を出さず、投稿が無いときの案内で伝える", async () => {
 		await render(roomData({ kind: "episode_room" }));
 		expect(target.querySelector(".room-mobile-timer")).toBeNull();
 		expect(target.querySelector(".anime-room-empty")?.textContent).toContain("いつでも投稿できます");
