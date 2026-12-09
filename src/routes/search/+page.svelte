@@ -1,4 +1,6 @@
 <script lang="ts">
+import { animePickMeta } from "#lib/anime-picker.ts";
+import AnimeRow from "#lib/components/AnimeRow.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
@@ -39,7 +41,7 @@ let queryInput = $derived(data.query);
 					type="search"
 					name="q"
 					class="global-search-input"
-					placeholder="投稿やユーザーを検索"
+					placeholder="作品・投稿・ユーザーを検索"
 					bind:value={queryInput}
 					aria-label="検索"
 				>
@@ -60,6 +62,30 @@ let queryInput = $derived(data.query);
 			</div>
 		{:else}
 			<h2 class="search-result-title">「{data.query}」の検索結果</h2>
+
+			<!-- 一致する作品が無いとき・取れなかったときは欄ごと出さない（投稿・ユーザーの結果を先に見せる） -->
+			{#if data.animeMatches.length > 0}
+				<div class="search-section">
+					<h3>作品</h3>
+					<ul class="search-anime-list">
+						{#each data.animeMatches as anime (anime.id)}
+							<li>
+								<AnimeRow
+									coverUrl={anime.cover_url}
+									title={anime.title}
+									meta={animePickMeta(anime)}
+									href="/anime/{anime.id}"
+								/>
+							</li>
+						{/each}
+					</ul>
+					{#if data.hasMoreAnime}
+						<a class="search-anime-more" href="/anime?search={encodeURIComponent(data.query)}">
+							ほかの作品をアニメの一覧で見る
+						</a>
+					{/if}
+				</div>
+			{/if}
 
 			{#if data.usersFailed}
 				<div class="search-section">
@@ -121,6 +147,20 @@ let queryInput = $derived(data.query);
 </div>
 
 <style>
+.search-anime-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.search-anime-more {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding-inline: 6px;
+	font-size: 14px;
+}
+
 .mobile-search-trending {
 	display: none;
 }

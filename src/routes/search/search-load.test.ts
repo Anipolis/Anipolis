@@ -68,8 +68,9 @@ describe("search page load: posts quoting the matched anime", () => {
 			'content.ilike."%レイアース%",and(anime_id.in.(17644),broadcast_room_session_id.is.null,episode_room_id.is.null,event_id.is.null,cw_anime_id.is.null)',
 		);
 		expect(data.posts).toHaveLength(1);
-		// 作品欄は出さない
-		expect(data).not.toHaveProperty("animeMatches");
+		// 作品欄にも出す
+		expect(data["animeMatches"]).toEqual([{ id: 17644 }]);
+		expect(data["hasMoreAnime"]).toBe(false);
 	});
 
 	it("searches body text only for one-character queries and skips the anime lookup", async () => {
@@ -81,9 +82,12 @@ describe("search page load: posts quoting the matched anime", () => {
 
 	it("falls back to body text when too many anime match", async () => {
 		const many = ids(...Array.from({ length: 51 }, (_, i) => i + 1));
-		const { postsFilter } = await runLoad("ぼっち", many);
+		const { data, postsFilter } = await runLoad("ぼっち", many);
 
 		expect(postsFilter).toBe('content.ilike."%ぼっち%"');
+		// 作品欄は5件まで出し、続きはアニメの一覧へ案内する
+		expect(data["animeMatches"]).toHaveLength(5);
+		expect(data["hasMoreAnime"]).toBe(true);
 	});
 
 	it("falls back to body text when the anime lookup fails", async () => {
@@ -91,6 +95,7 @@ describe("search page load: posts quoting the matched anime", () => {
 
 		expect(postsFilter).toBe('content.ilike."%レイアース%"');
 		expect(data.posts).toHaveLength(1);
+		expect(data["animeMatches"]).toEqual([]);
 	});
 });
 
@@ -115,11 +120,11 @@ describe("search page load: failures are not shown as empty results（#262）", 
 });
 
 describe("search page load: 未ログイン", () => {
-	it("投稿は検索せず、アカウントだけ返す", async () => {
+	it("投稿は検索せず、作品とアカウントを返す", async () => {
 		const users = { data: [{ id: "u1", username: "alice", display_name: null, avatar_url: null }], error: null };
-		const { data, postsFilter, animeQueried } = await runLoad("レイアース", ids(17644), { profiles: users }, null);
+		const { data, postsFilter } = await runLoad("レイアース", ids(17644), { profiles: users }, null);
 		expect(postsFilter).toBeUndefined();
-		expect(animeQueried).toBe(false);
+		expect(data["animeMatches"]).toEqual([{ id: 17644 }]);
 		expect(data.posts).toEqual([]);
 		expect(data["postsFailed"]).toBe(false);
 		expect(data["users"]).toHaveLength(1);
