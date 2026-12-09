@@ -479,7 +479,7 @@ function formatCompactDate(iso: string) {
 						<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
 							>{#if onAir}
 								<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
-							{/if}{timerLabel}</span
+							{/if}<span class="room-mobile-timer-text">{timerLabel}</span></span
 						>
 					{/if}
 					<!-- 右のカードが隠れる幅（1160px 以下）だけ、前後の話をここに出す -->
@@ -704,6 +704,10 @@ function formatCompactDate(iso: string) {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	min-width: 0;
+	/* 作品名が長いときは作品名のほうを省略し、「第10話」は切らない。
+	   特番などの長いルーム名は、作品名の分を残して省略する */
+	flex-shrink: 0;
+	max-width: 65%;
 }
 
 .anime-title-link {
@@ -1039,6 +1043,12 @@ function formatCompactDate(iso: string) {
 	color: var(--color-text-muted);
 	white-space: nowrap;
 	line-height: 1.2;
+}
+/* 幅が足りないときは「…」で省略する（親は flex なので、文字を包んだ要素の側で省略する） */
+.room-mobile-timer-text {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 /* 退出は BackLink（子のコンポーネント）の a なので :global で当てる */
 .room-mobile-bar :global(.room-mobile-exit) {
