@@ -107,8 +107,8 @@ $effect(() => {
 	dayTabBar.scrollLeft = Math.max(0, tabCenterInBar - barRect.width / 2);
 });
 
-const DAY_BG = ["#fff1f0", "#f4f7ff", "#f4f7ff", "#f4f7ff", "#f4f7ff", "#f4f7ff", "#eff8ff"];
-const DAY_COLOR = ["#dc2626", "#334155", "#334155", "#334155", "#334155", "#334155", "#2563eb"];
+// 日曜は赤、土曜は青。平日は本文の色のまま（色は app.css の変数で、ライト・ダークそれぞれに合わせる）
+const DAY_TONE: ("sun" | "sat" | null)[] = ["sun", null, null, null, null, null, "sat"];
 
 $effect(() => {
 	if (form && "message" in form && !("roomMuteError" in form)) showEventDialog = true;
@@ -563,7 +563,12 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 				onclick={() => (selectedDayIndex = item.dayIdx)}
 				aria-pressed={selectedDayIndex === item.dayIdx}
 			>
-				<span class="day-tab-label" style="color: {DAY_COLOR[item.dayIdx]}">{item.day.label}</span>
+				<span
+					class="day-tab-label"
+					class:day-tone--sun={DAY_TONE[item.dayIdx] === "sun"}
+					class:day-tone--sat={DAY_TONE[item.dayIdx] === "sat"}
+					>{item.day.label}</span
+				>
 				<span class="day-tab-date">{formatDate(item.date)}</span>
 			</button>
 		{/each}
@@ -573,7 +578,11 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 		{#each data.days as day, d}
 			{@const displayDate = day.date}
 			<div class="day-col" class:day-col--selected={d === selectedDayIndex}>
-				<div class="day-heading" style="color: {DAY_COLOR[d]}; background: {DAY_BG[d]}">
+				<div
+					class="day-heading"
+					class:day-tone--sun={DAY_TONE[d] === "sun"}
+					class:day-tone--sat={DAY_TONE[d] === "sat"}
+				>
 					<span>{day.label}曜日</span>
 					<time>{formatDate(displayDate)}</time>
 				</div>
@@ -1415,6 +1424,21 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	border-radius: var(--radius-xs) var(--radius-xs) 0 0;
 	border: 1px solid var(--color-border);
 	border-bottom: none;
+	color: var(--text);
+	background: var(--hover-bg);
+}
+/* 日曜・土曜は文字に色を付け、見出しの帯にも同じ色を薄く敷く */
+.day-tone--sun {
+	color: var(--day-sunday);
+}
+.day-tone--sat {
+	color: var(--day-saturday);
+}
+.day-heading.day-tone--sun {
+	background: color-mix(in srgb, var(--day-sunday) 10%, var(--card-bg));
+}
+.day-heading.day-tone--sat {
+	background: color-mix(in srgb, var(--day-saturday) 10%, var(--card-bg));
 }
 .day-heading time {
 	font-size: 0.7rem;
