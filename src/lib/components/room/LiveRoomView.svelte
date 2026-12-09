@@ -1012,7 +1012,8 @@ function formatCompactDate(iso: string) {
 	border-radius: var(--radius-xs);
 }
 .post-order-option {
-	height: 36px;
+	/* 指で押すボタンは 40px 以上（ux-guidelines） */
+	height: 40px;
 	padding: 0 12px;
 	border: 0;
 	border-radius: calc(var(--radius-xs) - 2px);
