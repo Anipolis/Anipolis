@@ -418,13 +418,20 @@ const handleUndoProgress: SubmitFunction = () => {
 	align-items: flex-end;
 	gap: 8px;
 }
+/* 打つ場所が分かるよう、背景より一段明るい面と枠で囲む */
 :global(.room-page-container) .composer-textarea {
-	min-height: 36px;
+	min-height: 38px;
 	max-height: 144px;
-	padding: 6px 0;
+	padding: 6px 12px;
 	height: auto;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-xs);
+	background: var(--color-surface);
 	font-size: 16px;
 	line-height: 24px;
+}
+:global(.room-page-container) .composer-textarea:focus-visible {
+	border-color: var(--color-border-hover);
 }
 :global(.room-page-container) .composer-footer {
 	margin: 0;

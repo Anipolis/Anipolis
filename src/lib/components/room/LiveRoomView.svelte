@@ -817,6 +817,12 @@ function formatCompactDate(iso: string) {
 		display: flex;
 	}
 }
+/* 前後の話が右のカードに出る幅では、状態の文言が無いと2段目は空になる。行ごと消して隙間を残さない */
+@media (min-width: 1161px) {
+	.header-bottom-row:not(:has(.room-mobile-timer)) {
+		display: none;
+	}
+}
 
 .room-page-container {
 	max-width: none;
@@ -848,6 +854,8 @@ function formatCompactDate(iso: string) {
 
 .room-mobile-bar {
 	order: 0;
+	/* 縦に並べた列の中で縮ませない（並び順を変えて一覧の中身の高さが変わると、バーの高さも変わっていた） */
+	flex: 0 0 auto;
 }
 
 .event-posts-header {
