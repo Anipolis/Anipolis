@@ -489,7 +489,7 @@ function listButtonFor(anime: Anime) {
 />
 
 <div class="page-container">
-	<main class="feed-column">
+	<div class="feed-column">
 		<div class="profile-header">
 			{#if profile.header_url}
 				<img class="profile-header-image" src={profile.header_url} alt="{displayName}のヘッダー画像">
@@ -1192,7 +1192,7 @@ function listButtonFor(anime: Anime) {
 				{/if}
 			{/if}
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />

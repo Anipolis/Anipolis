@@ -9,7 +9,7 @@ import { MYLIST_IMPORT_SOURCES } from "#lib/mylist-import-sources.ts";
 <svelte:head><title>マイリストの読み込み・書き出し - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<h1 class="settings-title">マイリストの読み込み・書き出し</h1>
@@ -45,7 +45,7 @@ import { MYLIST_IMPORT_SOURCES } from "#lib/mylist-import-sources.ts";
 				</ul>
 			</section>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

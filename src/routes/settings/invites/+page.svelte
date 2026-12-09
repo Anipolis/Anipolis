@@ -37,7 +37,7 @@ async function copyLink(code: string) {
 <svelte:head><title>招待 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -146,7 +146,7 @@ async function copyLink(code: string) {
 				</ul>
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

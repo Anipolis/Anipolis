@@ -17,7 +17,7 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 
 <svelte:head><title>招待管理 - Admin</title></svelte:head>
 
-<main class="list-page">
+<div class="list-page">
 	<header class="page-header">
 		<a href="/admin" class="back-link">← ダッシュボード</a>
 		<div class="page-title">
@@ -82,7 +82,7 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 			</table>
 		</div>
 	{/if}
-</main>
+</div>
 
 <style>
 .list-page {

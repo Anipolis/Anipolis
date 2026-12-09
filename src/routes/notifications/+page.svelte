@@ -51,7 +51,7 @@ function notificationLabel(type: string): string {
 <svelte:head> <title>通知 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column notifications-column">
+	<div class="feed-column notifications-column">
 		<header class="notifications-header">
 			<h1 class="with-info-tip">
 				通知
@@ -76,12 +76,16 @@ function notificationLabel(type: string): string {
 		{:else}
 			<ul class="notification-list">
 				{#each entries as notif (notif.id)}
-					<li class="notification-item">
+					<!-- 開く前に未読だった通知。データは既読にする前に読んだものなので、開いている間は印が残り、次に開くと消える -->
+					<li class="notification-item" class:notification-item--unread={!notif.read}>
 						{#if notif.type === "exchange_matched"}
 							<div class="notification-room-icon" aria-hidden="true">
 								<span class="i-lucide-arrow-left-right"></span>
 							</div>
 							<div class="notification-body">
+								{#if !notif.read}
+									<span class="sr-only">未読</span>
+								{/if}
 								<p class="notification-text">アニメトレードがマッチしました</p>
 								<a href="/exchange" class="notification-anime-preview">
 									{#if notif.exchange_anime_cover_url}
@@ -108,6 +112,9 @@ function notificationLabel(type: string): string {
 								/>
 							</a>
 							<div class="notification-body">
+								{#if !notif.read}
+									<span class="sr-only">未読</span>
+								{/if}
 								<p class="notification-text">
 									<a href="/profile/{notif.actor_username}" class="notification-actor">
 										{notif.actor_display_name ?? notif.actor_username}
@@ -147,6 +154,9 @@ function notificationLabel(type: string): string {
 								/>
 							</a>
 							<div class="notification-body">
+								{#if !notif.read}
+									<span class="sr-only">未読</span>
+								{/if}
 								<p class="notification-text">
 									<a href="/profile/{notif.actor_username}" class="notification-actor">
 										{notif.actor_display_name ?? notif.actor_username}
@@ -194,7 +204,7 @@ function notificationLabel(type: string): string {
 				 まとめたいいねを省いてページが空になっても、続きがあれば出す（#664） -->
 			<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
@@ -251,6 +261,27 @@ function notificationLabel(type: string): string {
 	gap: 12px;
 	padding: 14px 0;
 	border-bottom: 1px solid var(--color-border);
+}
+
+/* 未読の行は、ホバーと同じ灰色で背景を敷く（青は操作の色なので使わない）。中身の位置は変えない */
+.notification-item--unread {
+	margin: 0 -12px;
+	padding-inline: 12px;
+	background: var(--hover-bg);
+	/* 灰色の背景の上では薄い文字（時刻・投稿の抜粋）が 4.5:1 に届かない（ライトで 4.34:1）ので、一段濃くする */
+	--color-text-muted: var(--color-text-secondary);
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .notification-avatar {

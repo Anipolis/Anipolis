@@ -70,7 +70,7 @@ $effect(() => {
 />
 
 <div class="page-container">
-	<main class="feed-column">
+	<div class="feed-column">
 		<BackLink fallbackHref="/" class="post-detail-back">
 			<svg
 				width="18"
@@ -174,7 +174,7 @@ $effect(() => {
 				</div>
 			{/if}
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />

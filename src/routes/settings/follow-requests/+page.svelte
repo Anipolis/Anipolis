@@ -11,7 +11,7 @@ let { data, form }: PageProps = $props();
 <svelte:head> <title>フォロー申請 - Anipolis</title> </svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -73,7 +73,7 @@ let { data, form }: PageProps = $props();
 				</div>
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

@@ -28,7 +28,7 @@ const submitUsername: SubmitFunction = () => {
 <svelte:head><title>ユーザー名 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 560px; min-width: 0;">
+	<div style="flex: 0 1 560px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -115,5 +115,5 @@ const submitUsername: SubmitFunction = () => {
 				</div>
 			</form>
 		</div>
-	</main>
+	</div>
 </div>

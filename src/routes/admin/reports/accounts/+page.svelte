@@ -36,7 +36,7 @@ function toggleRow(id: string) {
 
 <svelte:head><title>アカウント通報 - Admin</title></svelte:head>
 
-<main class="list-page">
+<div class="list-page">
 	<header class="page-header">
 		<a href="/admin" class="back-link">← ダッシュボード</a>
 		<div class="page-title">
@@ -170,7 +170,7 @@ function toggleRow(id: string) {
 			{/each}
 		</div>
 	{/if}
-</main>
+</div>
 
 <style>
 .list-page {

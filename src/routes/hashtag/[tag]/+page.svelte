@@ -21,7 +21,7 @@ const timeline = createLatestResolved(
 <SeoMeta title="#{data.tag} - Anipolis" description="#{data.tag} の投稿 - Anipolis" />
 
 <div class="page-container">
-	<main class="feed-column">
+	<div class="feed-column">
 		<div class="hashtag-header">
 			<BackLink fallbackHref="/" class="hashtag-back-link" />
 			<div>
@@ -58,7 +58,7 @@ const timeline = createLatestResolved(
 				<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
 			{/if}
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
