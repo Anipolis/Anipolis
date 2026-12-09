@@ -16,11 +16,11 @@ vi.mock("$app/forms", () => ({
 vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn() }));
 
 /** Realtime の INSERT の通知を、テストから送れるようにしたチャンネル */
-let realtimeInsert: (() => void) | null = null;
+let realtimeInsert: ((payload?: { new?: { id?: unknown } }) => void) | null = null;
 /** Realtime のトークンの取り直しと購読を、呼ばれた順に記録する */
 let realtimeCalls: string[] = [];
 const channel = {
-	on(_type: string, _filter: unknown, callback: () => void) {
+	on(_type: string, _filter: unknown, callback: (payload?: { new?: { id?: unknown } }) => void) {
 		realtimeInsert = callback;
 		return this;
 	},
@@ -145,6 +145,29 @@ describe("ライブ更新", () => {
 		realtimeInsert?.();
 		realtimeInsert?.();
 		expect(roomPostFetches()).toBe(1);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(roomPostFetches()).toBe(2);
+	});
+
+	it("通知の投稿がもう表示済み（投稿した直後の自分の投稿）なら、取りに行かない", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+		const [shown] = makeTimelinePosts(1);
+		if (!shown) throw new Error("fixture");
+		await render({ ...roomData(), posts: [shown] });
+		await vi.waitFor(() => expect(roomPostFetches()).toBe(1));
+		realtimeInsert?.({ new: { id: shown.id } });
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(roomPostFetches()).toBe(1);
+	});
+
+	it("待っている間に表示済みの投稿と知らない投稿の通知が来たら、1回取る", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+		const [shown] = makeTimelinePosts(1);
+		if (!shown) throw new Error("fixture");
+		await render({ ...roomData(), posts: [shown] });
+		await vi.waitFor(() => expect(roomPostFetches()).toBe(1));
+		realtimeInsert?.({ new: { id: "someone-else" } });
+		realtimeInsert?.({ new: { id: shown.id } });
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(roomPostFetches()).toBe(2);
 	});

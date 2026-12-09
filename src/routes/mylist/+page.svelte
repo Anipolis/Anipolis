@@ -255,7 +255,7 @@ $effect(() => {
 <svelte:head> <title>マイリスト - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column feed-column--wide mylist-page">
+	<div class="feed-column feed-column--wide mylist-page">
 		<div class="mylist-container">
 			<header class="mylist-header">
 				<div class="mylist-title-row">
@@ -362,7 +362,7 @@ $effect(() => {
 				</div>
 			{/if}
 		</div>
-	</main>
+	</div>
 
 	<MyListQuickEdit
 		bind:this={quickEdit}

@@ -165,7 +165,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 {/snippet}
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -413,7 +413,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 				</section>
 			{/if}
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

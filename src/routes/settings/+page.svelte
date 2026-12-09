@@ -148,7 +148,7 @@ let privacyStatus = $state<"idle" | "saving" | "saved">("idle");
 <svelte:head><title>設定 - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 860px; min-width: 0;">
+	<div style="flex: 0 1 860px; min-width: 0;">
 		<div class="settings-card" style="padding: 0; overflow: hidden;">
 			<div class="settings-shell">
 				<nav class="settings-sidebar" aria-label="設定カテゴリ">
@@ -226,7 +226,7 @@ let privacyStatus = $state<"idle" | "saving" | "saved">("idle");
 				</div>
 			</div>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

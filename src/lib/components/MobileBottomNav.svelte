@@ -84,7 +84,7 @@ function isActive(path: string): boolean {
 			href="/notifications"
 			class="mobile-tab"
 			class:active={isActive("/notifications")}
-			aria-label="通知"
+			aria-label={unreadNotificationCount > 0 ? `通知（未読${unreadNotificationCount}件）` : "通知"}
 			aria-current={isActive("/notifications") ? "page" : undefined}
 		>
 			<span class="mobile-tab-icon-wrap">
