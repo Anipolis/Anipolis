@@ -234,40 +234,40 @@ const handleUndoProgress: SubmitFunction = () => {
 		</div>
 	{/if}
 	{#if isEpisodeRoom}
-		<!-- スマホは投稿欄が1行の帯なので、注意は帯の上に出す（PC は投稿ボタンの横） -->
-		<p class="composer-note composer-note--mobile">タイムラインにも表示されます</p>
+		<!-- 注意は投稿欄の上に小さく出す（横に並べると、打つ場所の幅を削る） -->
+		<p class="composer-note">タイムラインにも表示されます</p>
 	{/if}
 	<form method="POST" action="?/createPost" use:enhance={handleCreatePost} bind:this={composerFormEl}>
 		<div class="composer-body">
-			<textarea
-				bind:this={textareaEl}
-				class="composer-textarea room-composer-textarea"
-				name="content"
-				placeholder={isEpisodeRoom
-					? `${roomNameLabel}の感想を投稿`
-					: isMobileViewport
-						? "いまの感想を投稿..."
-						: "いまの感想を投稿... (Shift+Enterで改行)"}
-				rows="1"
-				aria-label="実況の投稿内容"
-				use:autosize={postContent}
-				enterkeyhint="send"
-				bind:value={postContent}
-				maxlength={maxLen}
-				onfocus={() => {
-					keepComposerFocused = true;
-				}}
-				onkeydown={(e) => {
-					if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
-						e.preventDefault();
-						submitComposer();
-					}
-				}}
-			></textarea>
+			<!-- 枠は外側の箱に付ける（textarea に付けると、高さの自動調整が枠の分だけ足りず、打つたびに少し動く） -->
+			<div class="room-input-box">
+				<textarea
+					bind:this={textareaEl}
+					class="composer-textarea room-composer-textarea"
+					name="content"
+					placeholder={isEpisodeRoom
+						? `${roomNameLabel}の感想を投稿`
+						: isMobileViewport
+							? "いまの感想を投稿..."
+							: "いまの感想を投稿... (Shift+Enterで改行)"}
+					rows="1"
+					aria-label="実況の投稿内容"
+					use:autosize={postContent}
+					enterkeyhint="send"
+					bind:value={postContent}
+					maxlength={maxLen}
+					onfocus={() => {
+						keepComposerFocused = true;
+					}}
+					onkeydown={(e) => {
+						if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+							e.preventDefault();
+							submitComposer();
+						}
+					}}
+				></textarea>
+			</div>
 			<div class="composer-footer">
-				{#if isEpisodeRoom}
-					<span class="composer-note">タイムラインにも表示されます</span>
-				{/if}
 				{#if charCount >= maxLen - 40}
 					<span class="char-count" class:danger={overLimit}>{charCount}/{maxLen}</span>
 				{/if}
@@ -285,13 +285,10 @@ const handleUndoProgress: SubmitFunction = () => {
 
 <style>
 .composer-note {
-	margin-right: auto;
-	font-size: 12px;
+	margin: 0 0 4px;
+	font-size: 11px;
+	line-height: 1.4;
 	color: var(--color-text-muted);
-}
-
-.composer-note--mobile {
-	display: none;
 }
 
 .progress-advance {
@@ -383,17 +380,6 @@ const handleUndoProgress: SubmitFunction = () => {
 		border-top: 0;
 	}
 
-	:global(.room-page-container) .composer-footer .composer-note {
-		display: none;
-	}
-
-	:global(.room-page-container) .composer-note--mobile {
-		display: block;
-		margin: 0 0 4px;
-		font-size: 11px;
-		line-height: 1.4;
-	}
-
 	:global(.room-page-container) .composer-footer .char-count {
 		font-size: 12px;
 		line-height: 1;
@@ -418,20 +404,26 @@ const handleUndoProgress: SubmitFunction = () => {
 	align-items: flex-end;
 	gap: 8px;
 }
-/* 打つ場所が分かるよう、背景より一段明るい面と枠で囲む */
-:global(.room-page-container) .composer-textarea {
-	min-height: 38px;
-	max-height: 144px;
-	padding: 6px 12px;
-	height: auto;
-	border: 1px solid var(--color-border);
+/* 打つ場所が分かるよう、背景より明るい面とはっきりした枠で囲む。打っている間は他の入力欄と同じく青い枠 */
+.room-input-box {
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 0 12px;
+	border: 1px solid var(--color-border-hover);
 	border-radius: var(--radius-xs);
-	background: var(--color-surface);
+	background: var(--color-surface-hover);
+}
+.room-input-box:focus-within {
+	border-color: var(--color-accent);
+}
+:global(.room-page-container) .composer-textarea {
+	min-height: 36px;
+	max-height: 144px;
+	padding: 6px 0;
+	height: auto;
 	font-size: 16px;
 	line-height: 24px;
-}
-:global(.room-page-container) .composer-textarea:focus-visible {
-	border-color: var(--color-border-hover);
 }
 :global(.room-page-container) .composer-footer {
 	margin: 0;
@@ -440,6 +432,6 @@ const handleUndoProgress: SubmitFunction = () => {
 	gap: 8px;
 }
 :global(.room-page-container) .composer-footer .btn {
-	min-height: 36px;
+	min-height: 38px;
 }
 </style>
