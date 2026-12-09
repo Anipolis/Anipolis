@@ -23,7 +23,7 @@ const editing = $derived(data.collections?.find((collection) => collection.id ==
 <svelte:head><title>コレクション - Anipolis</title></svelte:head>
 
 <div class="page-container">
-	<main class="feed-column feed-column--wide collections-page">
+	<div class="feed-column feed-column--wide collections-page">
 		<header class="collections-header">
 			<h1>コレクション</h1>
 			{#if data.collections && data.collections.length > 0}
@@ -123,7 +123,7 @@ const editing = $derived(data.collections?.find((collection) => collection.id ==
 				{/each}
 			</ul>
 		{/if}
-	</main>
+	</div>
 </div>
 
 {#if editing}

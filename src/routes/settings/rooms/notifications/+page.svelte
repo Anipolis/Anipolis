@@ -49,7 +49,7 @@ const settingsSubmit: SubmitFunction = () => {
 <svelte:head> <title>放送前リマインダー - Anipolis</title> </svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 640px; min-width: 0;">
+	<div style="flex: 0 1 640px; min-width: 0;">
 		<div class="settings-card">
 			<SettingsBackLink />
 			<div class="settings-header-row">
@@ -128,7 +128,7 @@ const settingsSubmit: SubmitFunction = () => {
 				</form>
 			</section>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>

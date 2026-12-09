@@ -74,10 +74,12 @@ function isAiringToday(): boolean {
 }
 </script>
 
-<a {href} class="anime-card">
+<!-- リンクの中にボタンを入れられないので、題名のリンクをカード全体に広げ、ボタンだけその上に出す -->
+<article class="anime-card">
 	<div class="anime-cover">
 		{#if anime.cover_url}
-			<img src={anime.cover_url} alt={anime.title} loading="lazy">
+			<!-- 題名がすぐ下にあるので、画像は読み上げない -->
+			<img src={anime.cover_url} alt="" loading="lazy">
 		{:else}
 			<div class="anime-cover-placeholder">
 				<AnimeIcon size={32} />
@@ -165,7 +167,7 @@ function isAiringToday(): boolean {
 		{/if}
 	</div>
 	<div class="anime-info" class:anime-info--title-only={titleOnlyOnPhone}>
-		<p class="anime-title">{anime.title}</p>
+		<p class="anime-title"><a {href} class="anime-card-link">{anime.title}</a></p>
 		<p
 			class="anime-title-en"
 			class:anime-title-en--placeholder={!anime.title_en}
@@ -178,10 +180,11 @@ function isAiringToday(): boolean {
 			{meta || " "}
 		</p>
 	</div>
-</a>
+</article>
 
 <style>
 .anime-card {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	text-decoration: none;
@@ -198,6 +201,24 @@ function isAiringToday(): boolean {
 .anime-card:has([aria-expanded="true"]) {
 	border-color: var(--color-accent);
 	transform: translateY(-2px);
+}
+
+/* 題名のリンクをカード全体に広げる（どこを押しても作品へ。中クリック・新しいタブも効く） */
+.anime-card-link {
+	color: inherit;
+	text-decoration: none;
+}
+.anime-card-link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.anime-card-link:focus-visible {
+	outline: none;
+}
+.anime-card:has(.anime-card-link:focus-visible) {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 2px;
 }
 
 .anime-cover {
@@ -337,6 +358,9 @@ function isAiringToday(): boolean {
 
 /* ─── 画像の下の行: 左にスコア、右にマイリストの状態 ─── */
 .anime-card-actions {
+	/* スコアとマイリストのボタンは、広げたリンクの上に出す */
+	position: relative;
+	z-index: 1;
 	display: grid;
 	grid-template-columns: 1fr;
 	height: 34px;

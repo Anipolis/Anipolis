@@ -8,7 +8,7 @@ let { data }: PageProps = $props();
 <svelte:head> <title>トレード履歴 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column history-page">
+	<div class="feed-column history-page">
 		<header class="history-header">
 			<a href="/exchange" class="back-link" aria-label="アニメトレードに戻る">← アニメトレード</a>
 			<h1>トレード履歴</h1>
@@ -51,7 +51,7 @@ let { data }: PageProps = $props();
 				{/each}
 			</div>
 		{/if}
-	</main>
+	</div>
 </div>
 
 <style>

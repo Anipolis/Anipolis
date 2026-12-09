@@ -20,7 +20,7 @@ const copyrightReviewSub = $derived(
 
 <svelte:head> <title>Admin - Anipolis</title> </svelte:head>
 
-<main class="admin-page">
+<div class="admin-page">
 	<header class="admin-header">
 		<div>
 			<p class="admin-kicker">Operation</p>
@@ -121,7 +121,7 @@ const copyrightReviewSub = $derived(
 			<span class="nav-link-arrow">→</span>
 		</a>
 	</div>
-</main>
+</div>
 
 <style>
 .admin-page {

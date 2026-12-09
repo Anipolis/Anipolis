@@ -128,7 +128,7 @@ $effect(() => {
 <SeoMeta title={data.user ? "タイムライン - Anipolis" : "Anipolis — アニメファンのためのSNS"} />
 
 <div class="page-container">
-	<main class="feed-column">
+	<div class="feed-column">
 		<!-- Desktop: composer / landing hero -->
 		<div class="composer-desktop" id="compose">
 			{#if data.profile}
@@ -304,7 +304,7 @@ $effect(() => {
 				{/if}
 			{/if}
 		{/if}
-	</main>
+	</div>
 
 	<aside class="sidebar-column home-sidebar-column" bind:this={homeSidebarSlot}>
 		<div class="home-sidebar-fixed scrollbar-thin-muted" class:home-sidebar-fixed-ready={homeSidebarReady}>

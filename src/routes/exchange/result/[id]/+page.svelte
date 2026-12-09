@@ -14,7 +14,7 @@ const relativeTime = $derived(formatRelativeTime(data.createdAt));
 <svelte:head> <title>トレード結果 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
-	<main class="feed-column exchange-result-page">
+	<div class="feed-column exchange-result-page">
 		<div class="exchange-result-shell">
 			<header class="exchange-result-header">
 				<a href="/profile/{data.author.username}" class="exchange-result-author">
@@ -58,7 +58,7 @@ const relativeTime = $derived(formatRelativeTime(data.createdAt));
 				</div>
 			</section>
 		</div>
-	</main>
+	</div>
 
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />

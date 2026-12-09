@@ -5,7 +5,7 @@
 <svelte:head><title>もう一方のメールアドレスも確認してください - Anipolis</title></svelte:head>
 
 <div class="page-container" style="justify-content: center;">
-	<main style="flex: 0 1 560px; min-width: 0;">
+	<div style="flex: 0 1 560px; min-width: 0;">
 		<div class="settings-card confirm-pending">
 			<h1>確認を受け付けました</h1>
 			<p>
@@ -13,7 +13,7 @@
 			</p>
 			<a href="/" class="btn btn-primary">ホームへ</a>
 		</div>
-	</main>
+	</div>
 </div>
 
 <style>
