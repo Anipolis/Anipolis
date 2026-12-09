@@ -54,6 +54,9 @@
 	--status-on-hold: #fbbf24;
 	--status-dropped: #f87171;
 	--status-score: #f59e0b;
+	/* カレンダーの日曜・土曜の文字。背景との差は 4.5:1 以上にする */
+	--day-sunday: #f87171;
+	--day-saturday: #60a5fa;
 	/* 作品カードの画像に重ねるリボン。文字との差は 4.5:1 以上にする。
 	   本日放送は赤地に白い文字、放送中は白地に緑の枠と緑の文字 */
 	--ribbon-today: #dc2626;
@@ -102,6 +105,8 @@
 	--status-on-hold: #a16207;
 	--status-dropped: #b91c1c;
 	--status-score: #a16207;
+	--day-sunday: #b91c1c;
+	--day-saturday: #1d4ed8;
 }
 
 *,
