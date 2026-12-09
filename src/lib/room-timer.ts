@@ -55,7 +55,8 @@ export function roomTimerLabel(input: {
 		}
 		// 日時と局は右のカード・放送枠の見出しに出ているので、種類（初回放送・再放送など）だけ
 		if (liveAiring) return `${airingKindLabel(liveAiring)}の実況中`;
-		return "いつでも実況・感想を投稿できます";
+		// 放送していない間は何も出さない（いつでも投稿できることは、投稿が無いときの案内で伝える）
+		return "";
 	}
 	if (status === "not_open") return untilLabel(now, "開場まで", openMs, (when) => `${when}に開場`);
 	if (status === "open" && now < scheduledMs) return `放送開始まで ${formatHMS(scheduledMs - now)}`;

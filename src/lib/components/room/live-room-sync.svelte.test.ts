@@ -188,18 +188,20 @@ describe("古い投稿の読み足し", () => {
 		await render(
 			roomData({ has_older_posts: true, older_cursor: { createdAt: "2026-09-08T00:00:00Z", id: "p1" } }),
 		);
-		const order = target.querySelector<HTMLSelectElement>('select[aria-label="投稿の表示順"]');
-		if (!order) throw new Error("Missing order select");
-		order.value = "newest";
-		order.dispatchEvent(new Event("change", { bubbles: true }));
+		const newest = [...target.querySelectorAll<HTMLButtonElement>('[aria-label="投稿の表示順"] button')].find(
+			(button) => button.textContent?.trim() === "新しい順",
+		);
+		if (!newest) throw new Error("Missing order button");
+		newest.click();
 		await tick();
+		expect(newest.getAttribute("aria-pressed")).toBe("true");
 		target.querySelector(".room-post-list")?.dispatchEvent(new Event("scroll"));
 		await vi.waitFor(() =>
 			expect(fetchMock.mock.calls.some(([url]) => String(url).includes("before_created_at="))).toBe(true),
 		);
 	});
 
-	it("時系列順では、ロビーでも「前の投稿を読み込む」を出す", async () => {
+	it("古い順では、ロビーでも「前の投稿を読み込む」を出す", async () => {
 		await render(roomData({ has_older_posts: true, older_cursor: null }));
 		expect(target.querySelector(".room-load-older")).not.toBeNull();
 	});
@@ -208,7 +210,7 @@ describe("古い投稿の読み足し", () => {
 describe("表示", () => {
 	it("件数はルーム全体の数を出す", async () => {
 		await render(roomData({ post_count: 1234 }));
-		expect(target.querySelector(".event-posts-count")?.textContent).toBe("1,234件の実況");
+		expect(target.querySelector(".event-posts-count")?.textContent).toBe("1,234件の投稿");
 	});
 
 	it("数えたあとに読み込んだ既存の投稿は件数に足さず、数えたあとに作られた投稿だけを足す", async () => {
@@ -222,7 +224,7 @@ describe("表示", () => {
 			async () => new Response(JSON.stringify({ posts, nextCursor: null, hasMore: false })),
 		);
 		await render(roomData({ post_count: 200, post_count_at: "2026-12-02T00:00:00.000Z" }));
-		await vi.waitFor(() => expect(target.querySelector(".event-posts-count")?.textContent).toBe("201件の実況"));
+		await vi.waitFor(() => expect(target.querySelector(".event-posts-count")?.textContent).toBe("201件の投稿"));
 	});
 
 	it("開場まで24時間以上あるときは、残り時間ではなく日時を出す", async () => {
@@ -238,11 +240,9 @@ describe("表示", () => {
 		expect(target.querySelector(".room-mobile-timer")?.textContent).toMatch(/^開場まで 02:00:\d\d$/);
 	});
 
-	it("退出は前のページへ戻り、直前がサイトの外なら作品ページへ（作品の無いルームはカレンダーへ）", async () => {
-		await render(roomData({}, { id: "42", title: "作品" } as LiveRoomData["anime"]));
-		expect(target.querySelector<HTMLAnchorElement>(".room-mobile-exit")?.getAttribute("href")).toBe("/anime/42");
-		if (component) await unmount(component);
-		await render(roomData());
-		expect(target.querySelector<HTMLAnchorElement>(".room-mobile-exit")?.getAttribute("href")).toBe("/schedule");
+	it("放送していない話数ルームは、上のバーに状態の文言を出さず、投稿が無いときの案内で伝える", async () => {
+		await render(roomData({ kind: "episode_room" }));
+		expect(target.querySelector(".room-mobile-timer")).toBeNull();
+		expect(target.querySelector(".anime-room-empty")?.textContent).toContain("いつでも投稿できます");
 	});
 });
