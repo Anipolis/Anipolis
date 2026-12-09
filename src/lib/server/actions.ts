@@ -19,6 +19,7 @@ import {
 	USERNAME_HELD_ERROR_MESSAGE,
 	USERNAME_HELD_USER_MESSAGE,
 } from "#lib/server/queries.ts";
+import { logWriteFailure } from "#lib/server/query-failure.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
 import { MULTIPART_OVERHEAD_BYTES, readFormDataWithLimit, validateImageBuffer } from "#lib/server/upload.ts";
 import type { Database, Json } from "#lib/supabase/database.types.ts";
@@ -397,15 +398,21 @@ export async function insertPostWithHashtags(
 	const roomLinkTags = [roomLinkTrendHashtag, eventLinkTrendHashtag].filter((tag): tag is string => Boolean(tag));
 	const tags = [...new Set([...extractHashtags(postContent), ...additionalTags, ...roomLinkTags])];
 	if (tags.length > 0) {
-		await supabase.from("hashtags").upsert(
-			tags.map((name) => ({ name })),
-			{ onConflict: "name", ignoreDuplicates: true },
+		logWriteFailure(
+			"createPost hashtags upsert",
+			await supabase.from("hashtags").upsert(
+				tags.map((name) => ({ name })),
+				{ onConflict: "name", ignoreDuplicates: true },
+			),
 		);
 		const { data: hashtagRows } = await supabase.from("hashtags").select("id").in("name", tags);
 		if (hashtagRows && hashtagRows.length > 0) {
-			await supabase.from("post_hashtags").upsert(
-				hashtagRows.map((h) => ({ post_id: post.id, hashtag_id: h.id })),
-				{ onConflict: "post_id,hashtag_id", ignoreDuplicates: true },
+			logWriteFailure(
+				"createPost post_hashtags upsert",
+				await supabase.from("post_hashtags").upsert(
+					hashtagRows.map((h) => ({ post_id: post.id, hashtag_id: h.id })),
+					{ onConflict: "post_id,hashtag_id", ignoreDuplicates: true },
+				),
 			);
 		}
 	}
@@ -608,7 +615,10 @@ export async function toggleRepostAction(request: Request, supabase: SupabaseCli
  * 全通知を既読にする
  */
 export async function markAllNotificationsRead(supabase: SupabaseClient<Database>, userId: string) {
-	await supabase.from("notifications").update({ read: true }).eq("recipient_id", userId).eq("read", false);
+	logWriteFailure(
+		"markAllNotificationsRead",
+		await supabase.from("notifications").update({ read: true }).eq("recipient_id", userId).eq("read", false),
+	);
 }
 
 export type NotificationCategory = "normal" | "room";
@@ -649,13 +659,16 @@ export async function updateReportStatusAction(request: Request, supabase: Supab
 		.eq("id", reportId);
 	if (error) return fail(500, { message: "通報ステータスの更新に失敗しました" });
 
-	await supabase.from("admin_audit_logs").insert({
-		admin_id: adminId,
-		action: "report_status_update",
-		target_type: "report",
-		target_id: reportId,
-		metadata: { from: report.status, to: status },
-	});
+	logWriteFailure(
+		"updateReportStatus audit log",
+		await supabase.from("admin_audit_logs").insert({
+			admin_id: adminId,
+			action: "report_status_update",
+			target_type: "report",
+			target_id: reportId,
+			metadata: { from: report.status, to: status },
+		}),
+	);
 
 	return { updated: true };
 }
@@ -706,32 +719,38 @@ export async function updateAccountModerationAction(
 	const { error } = await supabase.from("account_moderation").upsert(payload, { onConflict: "user_id" });
 	if (error) return fail(500, { message: "アカウント措置の更新に失敗しました" });
 
-	await supabase.from("admin_audit_logs").insert({
-		admin_id: adminId,
-		action: "account_moderation_update",
-		target_type: "user",
-		target_id: targetUserId,
-		metadata: {
-			report_id: reportId,
-			username: target.username,
-			from: {
-				status: currentModeration?.status ?? "active",
-				until: currentModeration?.restricted_until ?? null,
+	logWriteFailure(
+		"updateAccountModeration audit log",
+		await supabase.from("admin_audit_logs").insert({
+			admin_id: adminId,
+			action: "account_moderation_update",
+			target_type: "user",
+			target_id: targetUserId,
+			metadata: {
+				report_id: reportId,
+				username: target.username,
+				from: {
+					status: currentModeration?.status ?? "active",
+					until: currentModeration?.restricted_until ?? null,
+				},
+				to: {
+					status,
+					until: payload.restricted_until,
+					reason: payload.reason,
+				},
 			},
-			to: {
-				status,
-				until: payload.restricted_until,
-				reason: payload.reason,
-			},
-		},
-	});
+		}),
+	);
 
 	if (reportId && status !== "active") {
-		await supabase
-			.from("reports")
-			.update({ status: "resolved" })
-			.eq("id", reportId)
-			.in("status", ["open", "reviewing"]);
+		logWriteFailure(
+			"updateAccountModeration resolve report",
+			await supabase
+				.from("reports")
+				.update({ status: "resolved" })
+				.eq("id", reportId)
+				.in("status", ["open", "reviewing"]),
+		);
 	}
 
 	return { moderated: true };
@@ -756,20 +775,26 @@ export async function adminDeletePostAction(request: Request, supabase: Supabase
 	// 他ユーザーのフォルダはストレージ RLS で消せないため service role で削除する
 	if (post) await removePostImages(createServiceRoleClient(), post.image_urls ?? [], post.user_id);
 
-	await supabase.from("admin_audit_logs").insert({
-		admin_id: adminId,
-		action: "post_delete",
-		target_type: "post",
-		target_id: postId,
-		metadata: { report_id: reportId },
-	});
+	logWriteFailure(
+		"adminDeletePost audit log",
+		await supabase.from("admin_audit_logs").insert({
+			admin_id: adminId,
+			action: "post_delete",
+			target_type: "post",
+			target_id: postId,
+			metadata: { report_id: reportId },
+		}),
+	);
 
 	if (reportId) {
-		await supabase
-			.from("reports")
-			.update({ status: "resolved" })
-			.eq("id", reportId)
-			.in("status", ["open", "reviewing"]);
+		logWriteFailure(
+			"adminDeletePost resolve report",
+			await supabase
+				.from("reports")
+				.update({ status: "resolved" })
+				.eq("id", reportId)
+				.in("status", ["open", "reviewing"]),
+		);
 	}
 
 	return { deleted: true };
@@ -793,20 +818,26 @@ export async function adminTogglePostVisibilityAction(
 	const { error } = await supabase.from("posts").update({ hidden_by_admin: hide }).eq("id", postId);
 	if (error) return fail(500, { message: "投稿の表示状態の変更に失敗しました" });
 
-	await supabase.from("admin_audit_logs").insert({
-		admin_id: adminId,
-		action: hide ? "post_hide" : "post_unhide",
-		target_type: "post",
-		target_id: postId,
-		metadata: { report_id: reportId },
-	});
+	logWriteFailure(
+		"adminTogglePostVisibility audit log",
+		await supabase.from("admin_audit_logs").insert({
+			admin_id: adminId,
+			action: hide ? "post_hide" : "post_unhide",
+			target_type: "post",
+			target_id: postId,
+			metadata: { report_id: reportId },
+		}),
+	);
 
 	if (reportId && hide) {
-		await supabase
-			.from("reports")
-			.update({ status: "resolved" })
-			.eq("id", reportId)
-			.in("status", ["open", "reviewing"]);
+		logWriteFailure(
+			"adminTogglePostVisibility resolve report",
+			await supabase
+				.from("reports")
+				.update({ status: "resolved" })
+				.eq("id", reportId)
+				.in("status", ["open", "reviewing"]),
+		);
 	}
 
 	return { hidden: hide };
@@ -1033,7 +1064,10 @@ export async function toggleFollowAction(request: Request, supabase: SupabaseCli
 			.eq("follower_id", userId)
 			.eq("following_id", targetId);
 		if (deleteError) return fail(500, { message: "フォロー解除に失敗しました" });
-		await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId);
+		logWriteFailure(
+			"toggleFollow unfollow clear request",
+			await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId),
+		);
 		return { followed: false, requestStatus: "none" };
 	}
 
@@ -1049,7 +1083,10 @@ export async function toggleFollowAction(request: Request, supabase: SupabaseCli
 			.maybeSingle();
 
 		if (pendingRequest) {
-			await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId);
+			logWriteFailure(
+				"toggleFollow cancel request",
+				await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId),
+			);
 			return { followed: false, requestStatus: "none" };
 		}
 
@@ -1058,7 +1095,10 @@ export async function toggleFollowAction(request: Request, supabase: SupabaseCli
 		return { followed: false, requestStatus: "pending" };
 	}
 
-	await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId);
+	logWriteFailure(
+		"toggleFollow clear request before follow",
+		await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId),
+	);
 
 	const { error } = await supabase.from("follows").insert({ follower_id: userId, following_id: targetId });
 	if (error) return fail(403, { message: "フォローできませんでした" });
@@ -1099,7 +1139,10 @@ export async function approveFollowRequestAction(request: Request, supabase: Sup
 	if (followError?.code === "42501") return fail(403, { message: "この申請は今は承認できません" });
 	if (followError) return fail(500, { message: "フォロー申請の承認に失敗しました" });
 
-	await supabase.from("follow_requests").delete().eq("requester_id", requesterId).eq("target_id", userId);
+	logWriteFailure(
+		"approveFollowRequest clear request",
+		await supabase.from("follow_requests").delete().eq("requester_id", requesterId).eq("target_id", userId),
+	);
 	return { approved: true };
 }
 

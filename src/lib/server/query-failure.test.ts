@@ -2,8 +2,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isHttpError } from "@sveltejs/kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "#lib/supabase/database.types.ts";
-import { getEvent, getNotificationPage, getOwnAnimeList, getUserAnimeList } from "./queries";
-import { failQuery, QUERY_FAILED_MESSAGE } from "./query-failure";
+import {
+	getActiveAnimeMuteIds,
+	getEvent,
+	getMutedWords,
+	getNotificationPage,
+	getOwnAnimeList,
+	getUserAnimeList,
+	isBlockedByMe,
+	isMutedByMe,
+} from "./queries";
+import { failQuery, logWriteFailure, QUERY_FAILED_MESSAGE } from "./query-failure";
 
 type Result = { data: unknown; error: { code?: string; message: string } | null };
 
@@ -71,5 +80,43 @@ describe("主要な中身の取得の失敗を、空・見つからないと区�
 		await expectQueryFailed(getUserAnimeList(fakeSupabase({ data: null, error: DB_ERROR }), "me"));
 		expect(await getUserAnimeList(fakeSupabase({ data: [], error: null }), "me")).toEqual([]);
 		await expectQueryFailed(getOwnAnimeList(fakeSupabase({ data: null, error: DB_ERROR }), "me"));
+	});
+});
+
+describe("ブロック・ミュートの取得の失敗を、「していない」と区別する", () => {
+	it("相手をブロック・ミュートしているか: 失敗は 503、行が無ければ false、あれば true", async () => {
+		await expectQueryFailed(isBlockedByMe(fakeSupabase({ data: null, error: DB_ERROR }), "me", "other"));
+		await expectQueryFailed(isMutedByMe(fakeSupabase({ data: null, error: DB_ERROR }), "me", "other"));
+		expect(await isBlockedByMe(fakeSupabase({ data: null, error: null }), "me", "other")).toBe(false);
+		expect(await isBlockedByMe(fakeSupabase({ data: { blocked_id: "other" }, error: null }), "me", "other")).toBe(
+			true,
+		);
+		expect(await isMutedByMe(fakeSupabase({ data: { muted_id: "other" }, error: null }), "me", "other")).toBe(true);
+	});
+
+	it("ミュートした言葉・作品: 失敗してもページは出すが、ログに残す", async () => {
+		expect(await getMutedWords(fakeSupabase({ data: null, error: DB_ERROR }), "me")).toEqual([]);
+		expect(log).toHaveBeenCalledWith(
+			"[query_failed]",
+			JSON.stringify({ context: "getMutedWords", code: DB_ERROR.code, message: DB_ERROR.message }),
+		);
+		expect((await getActiveAnimeMuteIds(fakeSupabase({ data: null, error: DB_ERROR }), "me")).size).toBe(0);
+		expect(log).toHaveBeenCalledWith(
+			"[query_failed]",
+			JSON.stringify({ context: "getActiveAnimeMuteIds", code: DB_ERROR.code, message: DB_ERROR.message }),
+		);
+	});
+});
+
+describe("logWriteFailure", () => {
+	it("失敗したときだけ、処理の名前とコード・メッセージを1行の JSON で残す", () => {
+		logWriteFailure("audit log", { error: null });
+		expect(log).not.toHaveBeenCalled();
+		logWriteFailure("audit log", { error: { code: "42501", message: "denied", details: "secret row values" } });
+		expect(log).toHaveBeenCalledWith(
+			"[write_failed]",
+			JSON.stringify({ context: "audit log", code: "42501", message: "denied" }),
+		);
+		expect(JSON.stringify(log.mock.calls)).not.toContain("secret row values");
 	});
 });

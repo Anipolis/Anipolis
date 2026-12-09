@@ -32,3 +32,21 @@ export function logQueryFailure(context: string, cause: unknown): void {
 		}),
 	);
 }
+
+/**
+ * 本体の操作が済んだ後の付随の書き込み（監査ログ、通報を閉じる、ハッシュタグの保存、フォロー申請の片付けなど）が
+ * 失敗したら、ログに残す。本体は成功しているので、利用者には失敗として返さない。
+ * 結果を受け取らずに捨てると、監査ログが抜けても誰も気づけないため。
+ */
+export function logWriteFailure(context: string, result: { error: unknown }): void {
+	if (!result.error) return;
+	const detail = result.error as { code?: unknown; message?: unknown };
+	console.error(
+		"[write_failed]",
+		JSON.stringify({
+			context,
+			code: typeof detail.code === "string" ? detail.code : null,
+			message: typeof detail.message === "string" ? detail.message.slice(0, 300) : null,
+		}),
+	);
+}
