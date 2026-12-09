@@ -258,6 +258,15 @@ describe("表示", () => {
 		expect(target.querySelector(".sidebar-column .room-summary-card")).toBeNull();
 	});
 
+	it("放送前の話数ルームでは「いつでも投稿できます」と言わない", async () => {
+		const opens = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+		await render(roomData({ kind: "episode_room", posting_opens_at: opens, scheduled_at: opens }));
+		const empty = target.querySelector(".anime-room-empty")?.textContent ?? "";
+		expect(empty).toContain("まだ投稿はありません");
+		expect(empty).not.toContain("いつでも投稿できます");
+		expect(target.querySelector("textarea")).toBeNull();
+	});
+
 	it("終わったルームは、見出しに「終了」と放送の日時を出す", async () => {
 		await render(roomData({ kind: "episode", posting_closes_at: "2021-01-01T00:00:00Z" }));
 		expect(target.querySelector(".room-header-ended")?.textContent).toBe("終了");
