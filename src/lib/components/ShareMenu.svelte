@@ -8,7 +8,8 @@ import { page } from "$app/state";
  *
  * - url: 共有するページ。省略時は今のページ（クエリと # を除く）
  * - title: 共有文の題名（「… - Anipolis」の形にそろえる）
- * - variant: "text" は投稿の行の「削除」「通報」と同じ文字だけのボタン、"button" は枠つきのボタン
+ * - variant: "text" は投稿の行の「削除」「通報」と同じ文字だけのボタン、"button" は枠つきのボタン、
+ *   "icon" は "button" と同じ記号だけの丸いボタン（名前は aria-label で伝える）
  */
 let {
 	url = null,
@@ -20,7 +21,7 @@ let {
 	url?: string | null;
 	title: string;
 	label?: string;
-	variant?: "text" | "button";
+	variant?: "text" | "button" | "icon";
 	placement?: "below" | "above";
 } = $props();
 
@@ -84,15 +85,23 @@ function handleKeydown(event: KeyboardEvent) {
 <span class="share-menu">
 	<button
 		type="button"
-		class={variant === "text" ? "post-kebab-item share-menu-trigger--text" : "btn btn-secondary share-menu-trigger"}
+		class={variant === "text"
+			? "post-kebab-item share-menu-trigger--text"
+			: variant === "icon"
+				? "btn btn-secondary share-menu-trigger share-menu-trigger--icon"
+				: "btn btn-secondary share-menu-trigger"}
 		aria-haspopup="menu"
 		aria-expanded={open}
+		aria-label={variant === "icon" ? label : undefined}
+		title={variant === "icon" ? label : undefined}
 		onclick={handleClick}
 	>
-		{#if variant === "button"}
+		{#if variant !== "text"}
 			<span class="i-lucide-share-2" aria-hidden="true"></span>
 		{/if}
-		{label}
+		{#if variant !== "icon"}
+			{label}
+		{/if}
 	</button>
 
 	{#if open}
@@ -127,6 +136,21 @@ function handleKeydown(event: KeyboardEvent) {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
+}
+
+/* 記号だけのボタンは円にし、指で押せる 40px 四方にする（ux-guidelines「ボタンとタグの形」「スマホの余白と大きさ」） */
+.share-menu-trigger--icon {
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border-radius: 50%;
+	corner-shape: round;
+}
+
+.share-menu-trigger--icon [class^="i-lucide"] {
+	width: 18px;
+	height: 18px;
 }
 
 .share-menu-trigger--text {

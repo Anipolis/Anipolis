@@ -69,6 +69,7 @@ const hasWorkInfo = $derived(
 	displayStudios.length > 0 ||
 		(data.anime.producer?.length ?? 0) > 0 ||
 		!!data.anime.source ||
+		!!data.anime.season ||
 		displayGenres.length > 0,
 );
 const hasEntryInfo = $derived(
@@ -97,6 +98,7 @@ const latestEpisodeRoom = $derived(
 );
 const episodeRoomChips = $derived(episodeRoomChipLabels(data.episodeRooms));
 const isAnimeAiring = $derived(data.anime.computed_broadcast_status === "airing");
+const hasScore = $derived(data.anime.avg_score != null && (data.anime.score_count ?? 0) > 0);
 
 const broadcastLabels: Record<string, string> = {
 	airing: "放送中",
@@ -492,12 +494,19 @@ $effect(() => {
 
 	<div class="anime-layout">
 		<div class="title-block">
-			<h1 class="anime-title">{data.anime.title}</h1>
-			{#if data.anime.title_en}
-				<p class="anime-title-en">{data.anime.title_en}</p>
-			{/if}
-			<!-- 押せない情報（放送状態・種別・話数・放送期間）は「·」で区切った文字にし、押せるシーズン（一覧へのリンク）だけチップにする。
-			     放送状態は色の点で示す -->
+			<!-- 共有（#271）は未ログインでも使えるよう、操作の段ではなく題名の右に記号だけの丸いボタンで置く。
+			     情報の行に入れると情報の一部に見え、スマホ幅で1つだけ次の行に落ちる（#707） -->
+			<div class="title-head">
+				<div class="title-head-text">
+					<h1 class="anime-title">{data.anime.title}</h1>
+					{#if data.anime.title_en}
+						<p class="anime-title-en">{data.anime.title_en}</p>
+					{/if}
+				</div>
+				<ShareMenu title={data.anime.title} variant="icon" />
+			</div>
+			<!-- 押せない情報（放送状態・種別・話数・放送期間）は「·」で区切った文字にし、放送状態は色の点で示す。
+			     シーズン（一覧へのリンク）は放送期間の言い直しになるので、作品情報のタグの段に置く（#707） -->
 			<div class="meta-row">
 				<span class="meta-text">
 					<span class="meta-status status-{data.anime.computed_broadcast_status}">
@@ -512,15 +521,6 @@ $effect(() => {
 					{#if data.anime.aired_from}
 						<span>{formatAiredPeriod(data.anime.aired_from, data.anime.aired_to)}</span>
 					{/if}
-				</span>
-				{#if data.anime.season}
-					<a href="/anime?season={encodeURIComponent(data.anime.season)}" class="meta-chip meta-chip--link"
-						>{animeSeasonLabel(data.anime.season)}</a
-					>
-				{/if}
-				<!-- 共有（#271）。未ログインでも使えるよう、操作の段ではなく作品情報の行の右端に置く -->
-				<span class="meta-share">
-					<ShareMenu title={data.anime.title} variant="text" />
 				</span>
 			</div>
 		</div>
@@ -630,6 +630,18 @@ $effect(() => {
 										</dd>
 									</div>
 								{/if}
+								{#if data.anime.season}
+									<div class="prod-row">
+										<dt>シーズン</dt>
+										<dd>
+											<a
+												href="/anime?season={encodeURIComponent(data.anime.season)}"
+												class="genre-chip"
+												>{animeSeasonLabel(data.anime.season)}</a
+											>
+										</dd>
+									</div>
+								{/if}
 								{#if displayGenres.length}
 									<div class="prod-row prod-row--wrap">
 										<dt>ジャンル</dt>
@@ -707,10 +719,13 @@ $effect(() => {
 
 		<!-- Right column: スマホ版はアクション専用リモコン / PC版はmain上部に従来配置 -->
 		<div class="remote">
-			<!-- スコアと登録者数をカードにせず、大きい数字の下に説明を添えて並べる -->
+			<!-- スコアと登録者数をカードにせず、大きい数字の下に説明を添えて並べる。
+			     0件のものは大きく出さず、薄い1行にする（どちらも0件なら1行にまとめる、#708） -->
 			<div class="stats-line">
-				<span class="stat">
-					{#if data.anime.avg_score != null && (data.anime.score_count ?? 0) > 0}
+				{#if !hasScore && !listCount}
+					<span class="stats-empty">まだ評価・登録はありません</span>
+				{:else if hasScore && data.anime.avg_score != null}
+					<span class="stat">
 						<span class="stat-value stat-value--score">★ {data.anime.avg_score.toFixed(2)}</span>
 						<span class="stat-label">
 							<!-- スマホでは大きな数を「1.2万」と縮める（PC はそのまま） -->
@@ -720,11 +735,10 @@ $effect(() => {
 								>人が評価</span
 							>
 						</span>
-					{:else}
-						<span class="stat-value stat-value--empty">★ —</span>
-						<span class="stat-label"> 評価なし </span>
-					{/if}
-				</span>
+					</span>
+				{:else}
+					<span class="stats-empty">まだ評価はありません</span>
+				{/if}
 				{#if listCount}
 					<button
 						type="button"
@@ -741,11 +755,8 @@ $effect(() => {
 							>人が登録<span class="i-lucide-chevron-right" aria-hidden="true"></span></span
 						>
 					</button>
-				{:else}
-					<span class="stat">
-						<span class="stat-value">0</span>
-						<span class="stat-label">人が登録</span>
-					</span>
+				{:else if hasScore}
+					<span class="stats-empty">まだ登録はありません</span>
 				{/if}
 			</div>
 			<!-- アクションバー -->
@@ -1666,11 +1677,18 @@ $effect(() => {
 									{/if}
 									{#each data.episodeRooms as entry (entry.key)}
 										{@const entryState = episodeRoomEntryState(entry, episodeRoomNow)}
-										{@const entryDetail = liveEpisodeRoomKeys.has(entry.key)
-											? "放送中"
-											: entryState !== "open"
-												? "未放送"
-												: formatRoomDate(entry.firstAiredOn)}
+										{@const isLatestTile = isAnimeAiring && latestEpisodeRoom?.key === entry.key}
+										{@const entryDetail = [
+											isLatestTile ? "最新話" : null,
+											liveEpisodeRoomKeys.has(entry.key)
+												? "放送中"
+												: entryState !== "open"
+													? "未放送"
+													: formatRoomDate(entry.firstAiredOn),
+										]
+											.filter(Boolean)
+											.join("・")}
+										<!-- 最新話のマスは上の「最新話」のボタンと同じ行き先。抜くと穴があくので残し、印と「最新話」の説明で同じものと分かるようにする（#709） -->
 										<li>
 											<!-- 各話は数字だけの小さいボタン（未放送は暗くして見分ける）。話数と日付は読み上げとホバーで伝える -->
 											<svelte:element
@@ -1678,6 +1696,7 @@ $effect(() => {
 												href={entry.href ?? undefined}
 												class="room-log-item"
 												class:room-log-item--unaired={entryState !== "open"}
+												class:room-log-item--current={isLatestTile}
 												title={entryDetail ? `${entry.label}（${entryDetail}）` : entry.label}
 											>
 												<span class="room-log-ep-compact" aria-hidden="true"
@@ -2197,9 +2216,18 @@ $effect(() => {
 	flex-direction: column;
 	gap: 10px;
 }
-.meta-share {
-	margin-left: auto;
-	color: var(--color-text-muted);
+/* 題名（と英題）の右に共有のボタン。英題があれば題名と合わせた高さに収まり、ボタンで段が高くならない */
+.title-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+.title-head-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
 }
 .anime-title {
 	font-size: 1.6rem;
@@ -2218,16 +2246,6 @@ $effect(() => {
 	flex-wrap: wrap;
 	gap: 6px;
 	align-items: center;
-}
-/* 左の情報欄のチップ（.genre-chip）と同じ形にそろえる */
-.meta-chip {
-	font-size: 0.75rem;
-	padding: 2px 9px;
-	border-radius: 999px;
-	corner-shape: round;
-	background: var(--color-surface-hover);
-	color: var(--color-text-muted);
-	border: 1px solid var(--color-border);
 }
 /* 押せない情報は「·」で区切った文字。放送状態は先頭の点の色で示す */
 .meta-text {
@@ -2261,19 +2279,6 @@ $effect(() => {
 .meta-status.status-upcoming::before {
 	background: var(--status-plan);
 }
-/* シーズンは一覧へのリンク。ホバー・フォーカスの見た目は左のタグ（.genre-chip）とそろえる */
-.meta-chip--link {
-	text-decoration: none;
-	transition:
-		border-color 0.15s,
-		color 0.15s;
-}
-.meta-chip--link:hover,
-.meta-chip--link:focus-visible {
-	border-color: var(--color-border-hover);
-	color: var(--color-text);
-}
-
 /* 登録者数とスコア（カードにしない）。大きい数字の下に小さい説明を置いて左右に並べる */
 .stats-line {
 	display: flex;
@@ -2321,8 +2326,14 @@ $effect(() => {
 .stat-value--score {
 	color: var(--status-score);
 }
-.stat-value--empty {
+/* 0件の評価・登録は大きい数字にせず、説明と同じ薄い小さな文字の1行にする（#708）。
+   数のあるほうを先に出すため後ろへ回し、PC では横の数字の説明の段にそろえる */
+.stats-empty {
+	order: 1;
+	align-self: flex-end;
 	color: var(--color-text-muted);
+	font-size: 0.75rem;
+	line-height: 1.4;
 }
 .stat-label {
 	display: inline-flex;
@@ -3419,7 +3430,8 @@ $effect(() => {
 	padding: 0;
 	margin: 0;
 	display: grid;
-	grid-template-columns: repeat(auto-fill, 44px);
+	/* 使える幅いっぱいに広げ、右に余りを残さない（#709）。auto-fill なので話数が少なくても空の列が残り、マスは 44〜50px ほどに収まる */
+	grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
 	gap: 6px;
 }
 .room-log-item {
@@ -3457,6 +3469,21 @@ $effect(() => {
 .room-log-item.room-log-item--unaired:hover {
 	background: transparent;
 	border-color: var(--color-text-muted);
+}
+/* 上の「最新話」のボタンと同じ話のマス。ボタンと同じ灰色の太い枠にし、数字の下に短い線を引く（#709） */
+.room-log-item.room-log-item--current {
+	border: 1.5px solid var(--color-border-hover);
+}
+.room-log-item--current::after {
+	content: "";
+	position: absolute;
+	bottom: 6px;
+	left: 50%;
+	width: 14px;
+	height: 2px;
+	border-radius: 1px;
+	background: currentColor;
+	transform: translateX(-50%);
 }
 /* 最新話は1段目の横長のボタン。青はマイリストのボタンだけにするので、補助のボタン（.btn-secondary）と同じ灰色の枠にする */
 .room-log-item--latest {
@@ -3633,6 +3660,10 @@ $effect(() => {
 	}
 	.remote .stat-value {
 		font-size: 1.25rem;
+	}
+	/* 縦に積むので、0件の1行は数のあるほうの下に左寄せで置く */
+	.remote .stats-empty {
+		align-self: auto;
 	}
 	/* 右の列の文字は少し小さくして、「リストに追加」などが切れないようにする */
 	.remote .mylist-split-label {
