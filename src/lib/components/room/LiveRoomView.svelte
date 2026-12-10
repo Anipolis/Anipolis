@@ -435,7 +435,12 @@ async function scrollToAiring(airing: RoomAiring | null) {
 	const first = airing && !line ? feed.allPosts.find((post) => airingOfPost(post)?.id === airing.id) : null;
 	const target = line ?? (first ? postListEl.querySelector<HTMLElement>(`[data-post-id="${first.id}"]`) : null);
 	if (target) {
-		postListEl.scrollTo({ top: Math.max(0, target.offsetTop - postListEl.offsetTop - 48), behavior: "instant" });
+		// 古い順は線を上の端に置く（下にその放送の投稿が続く）。新しい順は並びが逆なので、線を下の端に置く
+		// （上にその放送の投稿が見える）
+		const offset = target.offsetTop - postListEl.offsetTop;
+		const top =
+			postOrder === "oldest" ? offset - 48 : offset - (postListEl.clientHeight - target.offsetHeight - 48);
+		postListEl.scrollTo({ top: Math.max(0, top), behavior: "instant" });
 		return;
 	}
 	if (airing && airing.id === liveAiring?.id) {
@@ -474,7 +479,7 @@ const canJumpToStart = $derived(
 async function jumpToAiringStart() {
 	const airing = headerAiring;
 	if (!airing) return;
-	if (postOrder !== "oldest") setPostOrder("oldest");
+	// 並び順は変えない（新しい順で読んでいる人を、黙って古い順へ切り替えない）
 	isFollowingLatest = false;
 	const startMs = Date.parse(airing.scheduled_at);
 	for (let page = 0; page < 20 && feed.hasOlderPosts; page += 1) {
