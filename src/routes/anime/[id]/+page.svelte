@@ -2697,7 +2697,7 @@ $effect(() => {
 .broadcast-override-submit {
 	border: 1px solid var(--accent);
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 .broadcast-override-submit:hover {
 	opacity: 0.9;
@@ -2852,7 +2852,7 @@ $effect(() => {
 }
 .action-bar-btn.active {
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 .action-bar-icon {
 	width: 18px;
@@ -2862,7 +2862,7 @@ $effect(() => {
 	display: none;
 }
 /* マイリスト: 左（状態を選ぶ）と右（スコア・進捗の詳細）をくっつけた青いボタン。
-   文字は背景色にする（青の上の白い文字はダークテーマで読みにくい、#500） */
+   文字は --color-on-accent にする（青の上の白い文字はダークテーマで読みにくい、#500） */
 .mylist-split {
 	display: flex;
 	min-width: 0;
@@ -2897,7 +2897,7 @@ $effect(() => {
 	padding: 8px 14px;
 	border: 0;
 	background: var(--color-accent);
-	color: var(--color-bg);
+	color: var(--color-on-accent);
 	cursor: pointer;
 	font: inherit;
 	transition: background 0.12s;
@@ -2990,7 +2990,7 @@ $effect(() => {
 	padding: 11px 24px;
 	border-radius: var(--radius-sm);
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border: none;
 	font-weight: 700;
 	cursor: pointer;

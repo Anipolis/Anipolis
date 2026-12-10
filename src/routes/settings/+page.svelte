@@ -394,7 +394,7 @@ let privacyStatus = $state<"idle" | "saving" | "saved">("idle");
 	padding: 0 5px;
 	border-radius: 9px;
 	background: var(--color-accent);
-	color: var(--color-bg);
+	color: var(--color-on-accent);
 	font-size: 0.72rem;
 	font-weight: 700;
 	vertical-align: 1px;

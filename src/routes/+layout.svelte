@@ -323,7 +323,7 @@ function handleFabClick() {
 	border-radius: 50%;
 	corner-shape: round;
 	background: var(--color-accent);
-	color: white;
+	color: var(--color-on-accent);
 	border: none;
 	cursor: pointer;
 	align-items: center;

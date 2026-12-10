@@ -11,6 +11,8 @@
 	--color-text-secondary: #c7c7c7;
 	--color-accent: #8ab5f9;
 	--color-accent-hover: #a8caff;
+	/* 青（--color-accent）の面の上の文字・アイコンの色。ダークは青が明るいので暗い文字にする（白だと 2.1:1、暗い文字で 9.3:1、#500） */
+	--color-on-accent: #0d0d0d;
 	--color-danger: #ef4444;
 	--color-error-bg: rgba(239, 68, 68, 0.1);
 	--color-error-border: rgba(239, 68, 68, 0.3);
@@ -90,6 +92,7 @@
 	--color-text-secondary: #334155;
 	--color-accent: #19448e;
 	--color-accent-hover: #132f62;
+	--color-on-accent: #ffffff;
 	--color-danger: #dc2626;
 	--color-error-bg: rgba(220, 38, 38, 0.08);
 	--color-error-border: rgba(220, 38, 38, 0.25);
@@ -542,7 +545,7 @@ textarea {
 	border-radius: 9999px;
 	corner-shape: round;
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-size: 10px;
 	font-weight: 700;
 	line-height: 16px;
@@ -592,7 +595,7 @@ textarea {
 
 .btn-primary {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	box-shadow: 0 2px 8px rgba(25, 68, 142, 0.2);
 	transition:
 		background 0.2s ease,
@@ -602,7 +605,7 @@ textarea {
 .btn-primary:hover:not(:disabled) {
 	background: var(--color-accent-hover);
 	text-decoration: none;
-	color: #fff;
+	color: var(--color-on-accent);
 	box-shadow: 0 4px 14px rgba(25, 68, 142, 0.3);
 }
 
@@ -1325,7 +1328,7 @@ textarea {
 	padding: 0 18px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-size: 14px;
 	font-weight: 700;
 	transition: background 0.15s;
@@ -2688,7 +2691,7 @@ textarea {
 }
 .calendar-cell--today .calendar-day-num {
 	background: var(--color-primary);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-radius: 50%;
 	corner-shape: round;
 	width: 24px;
@@ -2707,7 +2710,7 @@ textarea {
 	align-items: center;
 	gap: 3px;
 	background: var(--color-primary);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-radius: 4px;
 	padding: 2px 5px;
 	font-size: 11px;
@@ -3267,7 +3270,7 @@ textarea {
 }
 .btn-quote-post:hover {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 
 .fieldset-reset {

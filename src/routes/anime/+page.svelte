@@ -1177,7 +1177,7 @@ $effect(() => {
 	padding: 9px 18px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border: none;
 	font-size: 0.85rem;
 	font-weight: 600;
@@ -1223,7 +1223,7 @@ $effect(() => {
 }
 .filter-year-today-btn:hover {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-color: var(--color-accent);
 }
 .filter-select,
@@ -1302,7 +1302,7 @@ $effect(() => {
 }
 .tab-btn.active {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-color: var(--color-accent);
 }
 .tab-btn.active:hover {
@@ -1483,7 +1483,7 @@ $effect(() => {
 }
 .tab-btn--add.active {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 
 /* ─── クイック追加モーダル ─── */
@@ -1630,7 +1630,7 @@ $effect(() => {
 .genre-chip--active:focus-visible {
 	background: var(--accent);
 	border-color: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-weight: 600;
 }
 .season-chips {
@@ -1660,7 +1660,7 @@ $effect(() => {
 .season-chip--active {
 	background: var(--accent);
 	border-color: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 .season-chip--active:hover {
 	background: var(--accent);
@@ -1748,7 +1748,7 @@ $effect(() => {
 	border-radius: 14px;
 	border: none;
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-size: 0.95rem;
 	font-weight: 700;
 	cursor: pointer;
