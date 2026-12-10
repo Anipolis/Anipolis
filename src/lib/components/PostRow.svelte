@@ -536,6 +536,22 @@ function handleKeydown(event: KeyboardEvent) {
 		padding: 6.5px;
 	}
 }
+/*
+ * スマホのタイムラインは、いいねを本文・画像の下の行の右端へ移し、本文と画像を右端まで使う（#704）。
+ * 右端の位置（上の「…」の下）は広い幅と同じ。実況ルームの行は短い本文が続くので右の列のまま（ux-guidelines）
+ */
+@media (max-width: 480px) {
+	.post-row:not(.post-row--room) .post-row-main {
+		flex-wrap: wrap;
+		row-gap: 0;
+	}
+	.post-row:not(.post-row--room) .post-row-body {
+		flex-basis: 100%;
+	}
+	.post-row:not(.post-row--room) .post-row-main :global(.post-footer-like) {
+		margin-left: auto;
+	}
+}
 @media (max-width: 640px) {
 	.post-row {
 		--post-row-pad-x: 10px;
