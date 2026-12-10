@@ -1938,7 +1938,7 @@ $effect(() => {
 	margin-bottom: 20px;
 	color: var(--color-text-muted);
 	text-decoration: none;
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 }
 :global(.anime-detail-back:hover) {
 	color: var(--text);
@@ -2045,13 +2045,13 @@ $effect(() => {
 	opacity: 1;
 }
 .cover-error {
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	color: var(--danger, #ef4444);
 	margin: 0;
 }
 
 .cover-hidden-note {
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	color: var(--color-text-muted);
 	margin: 0;
 }
@@ -2083,12 +2083,12 @@ $effect(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 }
 .prod-row dt {
 	color: var(--color-text-muted);
 	font-weight: 600;
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	text-transform: uppercase;
 	letter-spacing: 0.04em;
 }
@@ -2104,7 +2104,7 @@ $effect(() => {
 }
 /* 押すとその値で絞った一覧へ移るタグ。ボタン（角丸）と見分けられるようピルにする（ux-guidelines「ボタンとタグの形」） */
 .genre-chip {
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	padding: 2px 7px;
 	border-radius: 999px;
 	corner-shape: round;
@@ -2128,7 +2128,7 @@ $effect(() => {
 	align-items: center;
 	gap: 2px;
 	color: var(--color-text-muted);
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 	text-decoration: underline;
 	text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 	text-underline-offset: 3px;
@@ -2149,11 +2149,11 @@ $effect(() => {
 }
 
 .copyright {
-	font-size: 0.72rem;
+	font-size: var(--text-2xs);
 	color: var(--color-text-muted);
 }
 .copyright-notice {
-	font-size: 0.68rem;
+	font-size: var(--text-2xs);
 	color: var(--color-text-muted);
 	line-height: 1.4;
 	margin: 6px 0 0;
@@ -2202,13 +2202,13 @@ $effect(() => {
 	color: var(--color-text-muted);
 }
 .anime-title {
-	font-size: 1.6rem;
+	font-size: var(--text-xl);
 	font-weight: 700;
 	margin: 0;
 	line-height: 1.3;
 }
 .anime-title-en {
-	font-size: 0.88rem;
+	font-size: var(--text-base);
 	color: var(--color-text-muted);
 	margin: 0;
 }
@@ -2221,7 +2221,7 @@ $effect(() => {
 }
 /* 左の情報欄のチップ（.genre-chip）と同じ形にそろえる */
 .meta-chip {
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	padding: 2px 9px;
 	border-radius: 999px;
 	corner-shape: round;
@@ -2236,7 +2236,7 @@ $effect(() => {
 	align-items: center;
 	gap: 0 6px;
 	color: var(--color-text-muted);
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 }
 .meta-text > span + span::before {
 	content: "·";
@@ -2313,7 +2313,7 @@ $effect(() => {
 	display: none;
 }
 .stat-value {
-	font-size: 1.5rem;
+	font-size: var(--text-xl);
 	font-weight: 800;
 	line-height: 1;
 	white-space: nowrap;
@@ -2329,7 +2329,7 @@ $effect(() => {
 	align-items: center;
 	gap: 4px;
 	color: var(--color-text-muted);
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	white-space: nowrap;
 }
 .stat-label [class^="i-lucide"] {
@@ -2339,12 +2339,12 @@ $effect(() => {
 
 /* Synopsis */
 .synopsis h2 {
-	font-size: 1rem;
+	font-size: var(--text-md);
 	font-weight: 600;
 	margin: 0 0 8px;
 }
 .synopsis p {
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 	line-height: 1.7;
 	color: var(--text-secondary, var(--text));
 	margin: 0;
@@ -2369,7 +2369,7 @@ $effect(() => {
 	border: 1px solid var(--border);
 	background: var(--card-bg);
 	color: var(--text);
-	font-size: 0.88rem;
+	font-size: var(--text-base);
 	font-weight: 700;
 	cursor: pointer;
 	transition:
@@ -2402,7 +2402,7 @@ $effect(() => {
 	border-radius: 13px;
 	background: transparent;
 	color: var(--text-muted);
-	font-size: 0.86rem;
+	font-size: var(--text-base);
 	font-weight: 700;
 	cursor: pointer;
 	transition:
@@ -2425,7 +2425,7 @@ $effect(() => {
 }
 
 .episode-room-admin-heading {
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 	font-weight: 600;
 	margin: 0;
 }
@@ -2434,7 +2434,7 @@ $effect(() => {
 	padding: 8px 12px;
 	border-radius: 8px;
 	background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 }
 .broadcast-override-section {
 	display: flex;
@@ -2442,12 +2442,12 @@ $effect(() => {
 	gap: 16px;
 }
 .broadcast-override-heading {
-	font-size: 1rem;
+	font-size: var(--text-md);
 	font-weight: 600;
 	margin: 0;
 }
 .broadcast-override-hint {
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 	color: var(--text-muted);
 	margin: 0;
 }
@@ -2461,7 +2461,7 @@ $effect(() => {
 	width: 100%;
 	border-collapse: collapse;
 	min-width: 680px;
-	font-size: 0.82rem;
+	font-size: var(--text-sm);
 }
 .broadcast-override-table th,
 .broadcast-override-table td {
@@ -2472,7 +2472,7 @@ $effect(() => {
 }
 .broadcast-override-table th {
 	color: var(--text-muted);
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	font-weight: 700;
 	letter-spacing: 0.04em;
 	background: var(--hover-bg);
@@ -2500,7 +2500,7 @@ $effect(() => {
 	corner-shape: round;
 	background: var(--card-bg);
 	color: var(--text-muted);
-	font-size: 0.76rem;
+	font-size: var(--text-xs);
 }
 .broadcast-override-tag--kind {
 	border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
@@ -2508,7 +2508,7 @@ $effect(() => {
 }
 .broadcast-override-note {
 	color: var(--text-muted);
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 	font-style: italic;
 }
 .broadcast-override-empty,
@@ -2529,7 +2529,7 @@ $effect(() => {
 	color: var(--text);
 	border-radius: var(--radius-xs);
 	padding: 4px 10px;
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	cursor: pointer;
 }
 .broadcast-override-delete:hover {
@@ -2544,7 +2544,7 @@ $effect(() => {
 	border-radius: 13px;
 	background: var(--card-bg);
 	color: var(--text);
-	font-size: 0.86rem;
+	font-size: var(--text-base);
 	font-weight: 700;
 	cursor: pointer;
 	transition:
@@ -2605,11 +2605,11 @@ $effect(() => {
 	outline-offset: 2px;
 }
 .broadcast-override-kind-option span {
-	font-size: 0.86rem;
+	font-size: var(--text-base);
 	font-weight: 700;
 }
 .broadcast-override-kind-option small {
-	font-size: 0.72rem;
+	font-size: var(--text-xs);
 	color: var(--text-muted);
 }
 .broadcast-override-kind-option--active {
@@ -2625,7 +2625,7 @@ $effect(() => {
 	gap: 4px;
 }
 .broadcast-override-field label {
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	color: var(--text-muted);
 }
 .broadcast-override-field input {
@@ -2635,14 +2635,14 @@ $effect(() => {
 	border: 1px solid var(--border);
 	background: var(--card-bg);
 	color: var(--text);
-	font-size: 0.85rem;
+	font-size: var(--text-md);
 }
 .broadcast-override-checkbox {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	min-height: 36px;
-	font-size: 0.82rem;
+	font-size: var(--text-sm);
 	color: var(--text);
 }
 .broadcast-override-checkbox input {
@@ -2661,7 +2661,7 @@ $effect(() => {
 	border-radius: 7px;
 	background: transparent;
 	color: var(--text-muted);
-	font-size: 0.8rem;
+	font-size: var(--text-sm);
 	font-weight: 700;
 	cursor: pointer;
 }
@@ -2690,7 +2690,7 @@ $effect(() => {
 	height: 40px;
 	border-radius: var(--radius-sm);
 	font-weight: 700;
-	font-size: 0.88rem;
+	font-size: var(--text-base);
 	cursor: pointer;
 	padding: 0 20px;
 }
@@ -2769,14 +2769,14 @@ $effect(() => {
 }
 .global-lobby-link > span:first-child {
 	flex: 0 0 auto;
-	font-size: 1.35rem;
+	font-size: var(--text-lg);
 	color: #0f766e;
 }
 .global-lobby-link strong {
 	display: block;
 }
 .global-lobby-link strong {
-	font-size: 0.95rem;
+	font-size: var(--text-md);
 	line-height: 1.35;
 }
 
@@ -2789,7 +2789,7 @@ $effect(() => {
 }
 .relations-section h2 {
 	flex-basis: 100%;
-	font-size: 1rem;
+	font-size: var(--text-md);
 	font-weight: 700;
 	margin: 0;
 }
@@ -2800,7 +2800,7 @@ $effect(() => {
 	min-width: 0;
 }
 .relation-group h3 {
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	color: var(--text-muted);
 	margin: 0;
 	font-weight: 600;
@@ -2840,7 +2840,7 @@ $effect(() => {
 	color: var(--text-muted);
 	text-decoration: none;
 	text-align: center;
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	transition:
 		background 0.12s,
 		color 0.12s;
@@ -2942,7 +2942,7 @@ $effect(() => {
 }
 .mylist-split-label {
 	overflow: hidden;
-	font-size: 0.92rem;
+	font-size: var(--text-base);
 	font-weight: 800;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -2960,7 +2960,7 @@ $effect(() => {
 	flex-direction: column;
 	gap: 4px;
 	min-width: 0;
-	font-size: 0.82rem;
+	font-size: var(--text-sm);
 	color: var(--color-text-muted);
 	font-weight: 500;
 }
@@ -2973,7 +2973,7 @@ $effect(() => {
 	border: 1px solid var(--color-border);
 	background: var(--bg);
 	color: var(--text);
-	font-size: 0.9rem;
+	font-size: var(--text-md);
 	min-width: 130px;
 }
 
@@ -2994,7 +2994,7 @@ $effect(() => {
 	border: none;
 	font-weight: 700;
 	cursor: pointer;
-	font-size: 1rem;
+	font-size: var(--text-md);
 	letter-spacing: 0.01em;
 	transition:
 		background 0.15s,
@@ -3020,12 +3020,12 @@ $effect(() => {
 }
 .form-error {
 	color: var(--danger, #ef4444);
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 	margin-bottom: 10px;
 }
 .form-success {
 	color: var(--status-watching);
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 	margin: 0 0 10px;
 }
 
@@ -3056,7 +3056,7 @@ $effect(() => {
 	border: 1px solid var(--color-border);
 	border-radius: 999px;
 	corner-shape: round;
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	color: var(--text);
 	background: var(--color-surface-hover);
 	max-width: 100%;
@@ -3078,7 +3078,7 @@ $effect(() => {
 	background: transparent;
 	color: var(--color-text-muted);
 	cursor: pointer;
-	font-size: 1rem;
+	font-size: var(--text-md);
 	line-height: 1;
 }
 
@@ -3129,7 +3129,7 @@ $effect(() => {
 .recommend-user-result small,
 .recommend-search-hint {
 	color: var(--color-text-muted);
-	font-size: 0.74rem;
+	font-size: var(--text-xs);
 }
 
 .recommend-user-avatar-fallback {
@@ -3145,7 +3145,7 @@ $effect(() => {
 	min-width: 96px;
 	justify-content: center;
 	padding: 9px 16px;
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 }
 
 .recommend-submit:disabled {
@@ -3184,7 +3184,7 @@ $effect(() => {
 }
 .user-list-modal-header h2 {
 	margin: 0;
-	font-size: 1rem;
+	font-size: var(--text-md);
 	font-weight: 700;
 }
 .user-list-modal-header h2 span {
@@ -3263,7 +3263,7 @@ $effect(() => {
 	background: var(--color-surface-hover);
 	color: var(--color-text-muted);
 	font-weight: 700;
-	font-size: 1.1rem;
+	font-size: var(--text-md);
 }
 
 .listed-user-status-dot {
@@ -3285,7 +3285,7 @@ $effect(() => {
 	gap: 2px;
 }
 .listed-user-name {
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 	font-weight: 600;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3294,7 +3294,7 @@ $effect(() => {
 }
 .listed-user-handle {
 	color: var(--text-muted);
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -3305,7 +3305,7 @@ $effect(() => {
 }
 
 .listed-user-score {
-	font-size: 0.68rem;
+	font-size: var(--text-2xs);
 	color: var(--status-score);
 	font-weight: 600;
 }
@@ -3329,7 +3329,7 @@ $effect(() => {
 	border: none;
 	border-bottom: 2px solid transparent;
 	padding: 8px 4px;
-	font-size: 1rem;
+	font-size: var(--text-md);
 	font-weight: 700;
 	color: var(--text-muted);
 	cursor: pointer;
@@ -3343,7 +3343,7 @@ $effect(() => {
 }
 .room-tab-empty {
 	color: var(--text-muted);
-	font-size: 0.85rem;
+	font-size: var(--text-sm);
 	text-align: center;
 	padding: 24px 0;
 }
@@ -3379,11 +3379,11 @@ $effect(() => {
 }
 .event-log-title {
 	font-weight: 600;
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 }
 .event-log-date {
 	color: var(--text-muted);
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 }
 .event-log-cancelled-badge {
 	display: inline-flex;
@@ -3396,7 +3396,7 @@ $effect(() => {
 	corner-shape: round;
 	background: #ef4444;
 	color: #fff;
-	font-size: 0.66rem;
+	font-size: var(--text-2xs);
 	font-weight: 800;
 	line-height: 1;
 }
@@ -3408,7 +3408,7 @@ $effect(() => {
 	gap: 10px;
 }
 .room-log-heading {
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	font-weight: 600;
 	color: var(--text-muted);
 	margin: 0;
@@ -3436,7 +3436,7 @@ $effect(() => {
 	color: var(--text);
 	border: 1px solid var(--border);
 	background: var(--card-bg);
-	font-size: 0.85rem;
+	font-size: var(--text-base);
 	transition:
 		transform 0.12s,
 		background 0.12s,
@@ -3483,19 +3483,19 @@ $effect(() => {
 	height: 16px;
 }
 .room-log-latest-label {
-	font-size: 0.78rem;
+	font-size: var(--text-xs);
 	font-weight: 700;
 	line-height: 1;
 	opacity: 0.85;
 }
 .room-log-ep {
-	font-size: 1rem;
+	font-size: var(--text-md);
 	font-weight: 750;
 	line-height: 1.2;
 	text-align: center;
 }
 .room-log-ep-compact {
-	font-size: 0.9rem;
+	font-size: var(--text-base);
 	font-weight: 750;
 	line-height: 1;
 	text-align: center;
@@ -3526,13 +3526,13 @@ $effect(() => {
 	corner-shape: round;
 	background: #ef4444;
 	color: #fff;
-	font-size: 0.66rem;
+	font-size: var(--text-2xs);
 	font-weight: 800;
 	line-height: 1;
 }
 .room-log-date {
 	color: var(--text-muted);
-	font-size: 0.68rem;
+	font-size: var(--text-2xs);
 	line-height: 1;
 }
 
@@ -3581,7 +3581,7 @@ $effect(() => {
 	.info-heading {
 		display: block;
 		margin: 0;
-		font-size: 1rem;
+		font-size: var(--text-md);
 		font-weight: 700;
 	}
 	.room-tabs-section,
@@ -3632,11 +3632,11 @@ $effect(() => {
 		gap: 6px;
 	}
 	.remote .stat-value {
-		font-size: 1.25rem;
+		font-size: var(--text-lg);
 	}
 	/* 右の列の文字は少し小さくして、「リストに追加」などが切れないようにする */
 	.remote .mylist-split-label {
-		font-size: 0.78rem;
+		font-size: var(--text-xs);
 	}
 	.remote .mylist-label-long {
 		display: none;
@@ -3659,7 +3659,7 @@ $effect(() => {
 		justify-content: flex-start;
 		gap: 8px;
 		padding: 7px 14px;
-		font-size: 0.72rem;
+		font-size: var(--text-xs);
 		white-space: nowrap;
 	}
 	.remote-admin-btn {
@@ -3670,7 +3670,7 @@ $effect(() => {
 		border: 0;
 		background: none;
 		color: var(--text-muted);
-		font-size: 11px;
+		font-size: var(--text-2xs);
 		text-align: left;
 		cursor: pointer;
 	}
@@ -3701,7 +3701,7 @@ $effect(() => {
 		right: 3px;
 		height: 14px;
 		padding: 0 4px;
-		font-size: 0.55rem;
+		font-size: var(--text-2xs);
 	}
 }
 
@@ -3710,7 +3710,7 @@ $effect(() => {
 		column-gap: 16px;
 	}
 	.anime-title {
-		font-size: 1.1rem;
+		font-size: var(--text-lg);
 	}
 	/* 左右の余白はスマホではどの画面も16px（docs/ux-guidelines.md「余白」） */
 	.detail-page {
