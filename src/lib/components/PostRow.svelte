@@ -383,6 +383,29 @@ function handleKeydown(event: KeyboardEvent) {
 	height: var(--post-row-avatar);
 	font-size: 12px;
 }
+/*
+ * タイムラインの行: アイコンを大きく（36px）し、名前の行と本文の左に通して置く（X と同じ形）。
+ * 名前の行の高さはアイコンに合わせず 1 行ぶん（20px）にして、本文をすぐ下に続ける
+ */
+.post-row:not(.post-row--room) {
+	--post-row-avatar: 36px;
+	--post-row-head-line: 20px;
+	min-height: calc(var(--post-row-avatar) + 16px);
+}
+.post-row:not(.post-row--room) > .post-row-head {
+	position: relative;
+	height: auto;
+	min-height: var(--post-row-head-line);
+	padding-left: var(--post-row-indent);
+}
+.post-row:not(.post-row--room) > .post-row-head > .post-row-avatar {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+.post-row:not(.post-row--room) .post-row-avatar :global(.avatar) {
+	font-size: 14px;
+}
 .post-row-name {
 	flex: 0 1 auto;
 	min-width: 0;
@@ -466,6 +489,10 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row--room.post-row--thread > .post-row-upper::before,
 .post-row--join-previous.post-row--thread > .post-row-upper::before {
 	top: 24px;
+}
+/* タイムラインの行は、名前の行より下にはみ出したアイコンのすぐ下から引く */
+.post-row:not(.post-row--room):not(.post-row--join-previous).post-row--thread > .post-row-upper::before {
+	top: calc(var(--post-row-avatar) - var(--post-row-head-line) + 4px);
 }
 
 /* Text and like share the second line; the like stays pinned to the right edge. */
@@ -615,6 +642,10 @@ function handleKeydown(event: KeyboardEvent) {
 	flex-direction: row-reverse;
 }
 @media (max-width: 960px) {
+	/* 「…」の押せる範囲（40px）が名前の行（20px）を広げないようにする */
+	.post-row .post-row-head > :global(.post-more) {
+		margin-block: -10px;
+	}
 	.post-row-actions {
 		--post-action-hit: 40px;
 		--post-action-slot: 66px;
@@ -694,11 +725,10 @@ function handleKeydown(event: KeyboardEvent) {
 		box-sizing: border-box;
 		min-width: 0;
 		height: var(--post-row-room-line);
-		padding-left: var(--post-row-indent);
 	}
-	/* 幹の線は、2 行目を飛び越えてアイコンのすぐ下から引く */
-	.post-row--room-link.post-row--thread > .post-row-upper::before {
-		top: calc(4px - var(--post-row-room-line));
+	/* 幹の線は、2 行目のぶんだけ上から引く（アイコンのすぐ下） */
+	.post-row:not(.post-row--room).post-row--room-link.post-row--thread > .post-row-upper::before {
+		top: calc(var(--post-row-avatar) - var(--post-row-head-line) - var(--post-row-room-line) + 4px);
 	}
 }
 </style>
