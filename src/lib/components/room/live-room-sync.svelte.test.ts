@@ -201,9 +201,15 @@ describe("古い投稿の読み足し", () => {
 		);
 	});
 
-	it("古い順では、ロビーでも「前の投稿を読み込む」を出す", async () => {
-		await render(roomData({ has_older_posts: true, older_cursor: null }));
-		expect(target.querySelector(".room-load-older")).not.toBeNull();
+	it("古い順では、一番上まで来たら前の投稿を自動で読み足す（ボタンは出さない）", async () => {
+		await render(
+			roomData({ has_older_posts: true, older_cursor: { createdAt: "2026-09-08T00:00:00Z", id: "p1" } }),
+		);
+		expect(target.querySelector(".room-load-older")).toBeNull();
+		target.querySelector(".room-post-list")?.dispatchEvent(new Event("scroll"));
+		await vi.waitFor(() =>
+			expect(fetchMock.mock.calls.some(([url]) => String(url).includes("before_created_at="))).toBe(true),
+		);
 	});
 });
 
