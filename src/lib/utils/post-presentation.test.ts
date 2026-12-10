@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeTimelinePosts } from "#lib/components/fixtures/timeline.ts";
 import { buildAnimeRoomLabel, type RawPost, toPost } from "#lib/types.ts";
-import { getPostDisplayContent, getPostRoomContext, isPostContinuation } from "./post-presentation";
+import { getPostDisplayContent, getPostPermalink, getPostRoomContext, isPostContinuation } from "./post-presentation";
 
 describe("adjacent post headings", () => {
 	const posts = makeTimelinePosts();
@@ -93,6 +93,9 @@ describe("話数ルームの投稿（153）", () => {
 		});
 		// 返信は一覧に出ないので、返信先の位置で開く
 		expect(getPostRoomContext({ ...post, parent_id: "p0" })?.href).toBe("/rooms/anime/1129/ep/15?post=p0");
+		// 投稿 1 件へのリンク（時刻・共有）も、ルームのその位置にする
+		expect(getPostPermalink(post)).toBe("/rooms/anime/1129/ep/15?post=p1");
+		expect(getPostPermalink({ ...post, anime_quote: null })).toBe("/posts/p1");
 		expect(getPostDisplayContent(post)).toBe("よかった");
 	});
 
@@ -130,6 +133,8 @@ describe("話数ルームの投稿（153）", () => {
 			post_hashtags: [],
 		};
 		expect(getPostRoomContext(toPost(raw))).toEqual({ href: "/rooms/anime/7/lobby", title: "名探偵 作品ルーム" });
+		// 作品ルームは投稿の位置で開けないので、投稿 1 件のページを使う
+		expect(getPostPermalink(toPost(raw))).toBe(`/posts/${raw.id}`);
 	});
 
 	it("統合済みのルームに残った投稿は、その話数を使わない（遷移先と食い違わないように）", () => {

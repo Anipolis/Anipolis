@@ -1,5 +1,4 @@
 <script lang="ts">
-import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
 import { enhance } from "$app/forms";
 import LikeButton from "./LikeButton.svelte";
 import type { PostController } from "./post-controller.svelte";
@@ -7,22 +6,30 @@ import type { PostController } from "./post-controller.svelte";
 interface Props {
 	controller: PostController;
 	id?: string;
-	/** Detail view: include the like button and emphasized, clickable counts. */
-	detail?: boolean;
+	/** 返信ボタンで、その場の入力欄を開け閉めする */
+	onReply: () => void;
+	replyOpen?: boolean;
+	/** いいねをこの行に含める（タイムライン）。実況ルームは本文の右に出すので含めない */
+	like?: boolean;
 }
 
-let { controller, id, detail = false }: Props = $props();
+let { controller, id, onReply, replyOpen = false, like = false }: Props = $props();
 
 const post = $derived(controller.post);
 const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー" : "リポスト");
-const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク解除" : "ブックマーク");
 </script>
 
 <div class="post-footer" {id}>
 	<div class="post-footer-item">
 		<div class="reaction-action-group">
-			<a href="/posts/{post.id}" class="post-action-btn post-reply-btn reaction-icon-hitbox" aria-label="返信">
-				<span class="sr-only">返信</span>
+			<button
+				type="button"
+				class="post-action-btn post-reply-btn reaction-icon-hitbox"
+				aria-label="返信"
+				title="返信"
+				aria-expanded={replyOpen}
+				onclick={onReply}
+			>
 				<svg
 					width="15"
 					height="15"
@@ -36,10 +43,8 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 				>
 					<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
 				</svg>
-			</a>
-			<span class="reaction-count-static" class:has-count={detail && post.reply_count > 0}
-				>{post.reply_count > 0 ? post.reply_count : ""}</span
-			>
+			</button>
+			<span class="reaction-count-static">{controller.replyCount > 0 ? controller.replyCount : ""}</span>
 		</div>
 	</div>
 
@@ -48,7 +53,7 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 			<button
 				type="button"
 				class="post-action-btn post-repost-btn reaction-icon-hitbox"
-				class:active={controller.repostedByMe}
+				class:active={controller.repostedByMe || controller.quotedByMe}
 				disabled={!controller.isLoggedIn}
 				aria-label={repostLabel}
 				title={repostLabel}
@@ -73,21 +78,8 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 					<path d="M21 13v2a4 4 0 0 1-4 4H3" />
 				</svg>
 			</button>
-			{#if detail}
-				{#if controller.repostCount > 0}
-					<button
-						type="button"
-						class="reaction-count-button post-repost-count reaction-count-hitbox"
-						aria-label="リポストしたユーザーを表示"
-						aria-expanded={controller.openReactionType === "repost"}
-						onclick={(event) => controller.openReactionPopover(event, "repost")}
-					>
-						{controller.repostCount}
-					</button>
-				{/if}
-			{:else}
-				<span class="reaction-count-static">{controller.repostCount > 0 ? controller.repostCount : ""}</span>
-			{/if}
+			<!-- 件数は押せない数字（いいねと同じ形）。リポストした人の一覧は、下のメニューの「リポストした人」から -->
+			<span class="reaction-count-static">{controller.repostCount > 0 ? controller.repostCount : ""}</span>
 
 			{#if controller.repostMenuOpen}
 				<button
@@ -152,49 +144,31 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 						</svg>
 						引用リポスト
 					</button>
+					<button
+						type="button"
+						class="repost-menu-item"
+						onclick={() => {
+							controller.repostMenuOpen = false;
+							controller.repostsModalOpen = true;
+						}}
+					>
+						<span class="i-lucide-users repost-menu-icon" aria-hidden="true"></span>
+						リポストした人
+					</button>
 				</div>
-			{/if}
-			{#if controller.openReactionType === "repost"}
-				<ReactionUsersPopover
-					title="リポストしたユーザー"
-					users={controller.reactionUsers}
-					loading={controller.reactionUsersLoading}
-					errorMessage={controller.reactionUsersError}
-					onClose={() => controller.closeReactionPopover()}
-				/>
 			{/if}
 		</div>
 	</div>
 
-	{#if detail}
-		<LikeButton {controller} detail />
+	{#if like}
+		<LikeButton {controller} />
 	{/if}
-
-	<div class="post-footer-item">
-		<form method="POST" action="?/bookmark" use:enhance={controller.handleBookmark}>
-			<input type="hidden" name="post_id" value={post.id}>
-			<button
-				type="submit"
-				class="post-action-btn post-bookmark-btn reaction-icon-hitbox"
-				class:active={controller.bookmarkedByMe}
-				disabled={!controller.isLoggedIn}
-				aria-label={bookmarkLabel}
-				title={bookmarkLabel}
-			>
-				<svg
-					width="15"
-					height="15"
-					viewBox="0 0 24 24"
-					fill={controller.bookmarkedByMe ? "currentColor" : "none"}
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-				</svg>
-			</button>
-		</form>
-	</div>
 </div>
+
+<style>
+.repost-menu-icon {
+	flex-shrink: 0;
+	width: 14px;
+	height: 14px;
+}
+</style>

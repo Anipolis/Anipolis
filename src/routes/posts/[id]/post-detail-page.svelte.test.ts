@@ -1,26 +1,17 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTimelinePosts } from "#lib/components/fixtures/timeline.ts";
-import { NETWORK_ERROR_MESSAGE } from "#lib/components/post-composer-submit.ts";
 import type { Post } from "#lib/types.ts";
-import type { ActionResult, SubmitFunction } from "$app/forms";
 
-// 返信フォームの use:enhance に渡された送信処理を受け取り、送信結果をこのテストから流し込む
-const forms = vi.hoisted(() => ({ submit: null as SubmitFunction | null }));
-vi.mock("$app/forms", () => ({
-	enhance: (form: HTMLFormElement, submit: SubmitFunction) => {
-		if (form.getAttribute("action") === "?/reply") forms.submit = submit;
-		return { destroy() {} };
-	},
-}));
+vi.mock("$app/forms", () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), replaceState: vi.fn(), invalidateAll: vi.fn() }));
 vi.mock("$app/state", () => ({
 	page: { url: new URL("http://localhost/posts/post-0"), params: { id: "post-0" }, state: {}, data: {} },
 }));
 
-import PostDetailPage from "./+page.svelte";
+import PostPage from "./+page.svelte";
 
-type Thread = { post: Post; parentPost: Post | null; replies: Post[] };
+type Thread = { post: Post; parentPost: Post | null };
 
 function fixture(index: number): Post {
 	const post = makeTimelinePosts()[index];
@@ -59,7 +50,7 @@ const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
 	for (const dispose of cleanup.splice(0)) await dispose();
 	document.body.innerHTML = "";
-	forms.submit = null;
+	vi.unstubAllGlobals();
 });
 
 beforeEach(() => {
@@ -70,116 +61,65 @@ beforeEach(() => {
 			disconnect() {}
 		},
 	);
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => Response.json({ replies: [], nextCursor: null, hasMore: false })),
+	);
 });
 
-async function mountPage(first: Thread) {
-	const props = $state({ data: pageData(Promise.resolve(first)), form: null });
+async function mountPage(data: ReturnType<typeof pageData>) {
+	const props = $state({ data, form: null });
 	const target = document.body.appendChild(document.createElement("div"));
-	const component = mount(PostDetailPage, { target, props: props as never });
+	const component = mount(PostPage, { target, props: props as never });
 	cleanup.push(() => unmount(component));
 	await settle();
 	return { props, target };
 }
 
-const replyCount = (target: HTMLElement) => target.querySelectorAll(".replies-section .post-row").length;
+describe("投稿 1 件のページ", () => {
+	it("タイムラインと同じ行を、開いた状態で出す（専用の見た目は持たない）", async () => {
+		const { target } = await mountPage(pageData(Promise.resolve({ post: fixture(0), parentPost: null })));
+		const rows = target.querySelectorAll(".post-row");
+		expect(rows).toHaveLength(1);
+		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(true);
+		expect(rows[0]?.querySelector('.post-footer [aria-label="返信"]')).not.toBeNull();
+		// 入力欄は返信ボタンを押すまで出さない
+		expect(rows[0]?.classList.contains("post-row--selected")).toBe(true);
+		expect(rows[0]?.querySelector(".post-reply-form")).toBeNull();
+		expect(target.querySelector(".post-detail")).toBeNull();
+	});
 
-describe("投稿詳細（#296）", () => {
-	it("返信後の再取得中も、スレッドと返信欄をスケルトンに戻さない", async () => {
-		const first = { post: fixture(0), parentPost: null, replies: [fixture(1)] };
-		const { props, target } = await mountPage(first);
-		expect(target.querySelector(".thread-main")).not.toBeNull();
-		expect(replyCount(target)).toBe(1);
-		const textarea = target.querySelector<HTMLTextAreaElement>("textarea[name=content]");
+	it("返信のときは返信先を上に出し、指した返信だけを開いて目立たせる", async () => {
+		const reply = { ...fixture(1), parent_id: fixture(0).id };
+		const { target } = await mountPage(pageData(Promise.resolve({ post: reply, parentPost: fixture(0) })));
+		const rows = [...target.querySelectorAll(".post-row")];
+		expect(rows).toHaveLength(2);
+		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(false);
+		expect(rows[0]?.classList.contains("post-row--selected")).toBe(false);
+		expect(rows[1]?.classList.contains("post-row--highlight")).toBe(true);
+		expect(rows[1]?.classList.contains("post-row--selected")).toBe(true);
+	});
 
-		// 返信の送信・削除のあとの invalidate で、遅れて解決する新しい Promise に差し替わる
+	it("再取得中も、表示をスケルトンに戻さない（#296）", async () => {
+		const first = { post: fixture(0), parentPost: null };
+		const { props, target } = await mountPage(pageData(Promise.resolve(first)));
+		const row = target.querySelector(".post-row");
+		expect(row).not.toBeNull();
+
 		const reload = deferred<Thread>();
 		props.data = pageData(reload.promise);
 		await settle();
 		expect(target.querySelector(".posts-loading-spinner")).toBeNull();
-		expect(target.querySelector(".thread-main")).not.toBeNull();
-		expect(replyCount(target)).toBe(1);
-		// 返信欄は作り直されない（入力中の内容やフォーカスが保たれる）
-		expect(target.querySelector("textarea[name=content]")).toBe(textarea);
+		expect(target.querySelector(".post-row")).toBe(row);
 
-		reload.resolve({ ...first, replies: [fixture(1), fixture(2)] });
+		reload.resolve(first);
 		await settle();
-		expect(replyCount(target)).toBe(2);
+		expect(target.querySelector(".post-row")).toBe(row);
 	});
 
-	it("通信エラーでは書きかけの返信を残し、理由を出す（エラーページへ進まない）", async () => {
-		const { target } = await mountPage({ post: fixture(0), parentPost: null, replies: [] });
-		const textarea = target.querySelector<HTMLTextAreaElement>("textarea[name=content]");
-		if (!textarea || !forms.submit) throw new Error("reply form was not rendered");
-		textarea.value = "書きかけの返信";
-		textarea.dispatchEvent(new Event("input", { bubbles: true }));
-		flushSync();
-
-		const update = vi.fn(async () => {});
-		const finish = await forms.submit({} as never);
-		if (typeof finish !== "function") throw new Error("submit handler did not return a callback");
-		await finish({
-			result: { type: "error", error: { message: "offline", status: 500 } } as ActionResult,
-			update,
-		} as never);
-		flushSync();
-
-		expect(update).not.toHaveBeenCalled();
-		expect(textarea.value).toBe("書きかけの返信");
-		expect(target.querySelector(".reply-composer [role=alert]")?.textContent).toBe(NETWORK_ERROR_MESSAGE);
-	});
-
-	it("サーバーが断った返信も残し、理由を出す", async () => {
-		const { target } = await mountPage({ post: fixture(0), parentPost: null, replies: [] });
-		const textarea = target.querySelector<HTMLTextAreaElement>("textarea[name=content]");
-		if (!textarea || !forms.submit) throw new Error("reply form was not rendered");
-		textarea.value = "\u0017";
-		textarea.dispatchEvent(new Event("input", { bubbles: true }));
-		flushSync();
-
-		const update = vi.fn(async () => {});
-		const finish = await forms.submit({} as never);
-		if (typeof finish !== "function") throw new Error("submit handler did not return a callback");
-		const failure = {
-			type: "failure",
-			status: 400,
-			location: "/",
-			data: { message: "本文に表示できる文字がありません" },
-		};
-		await finish({ result: failure as ActionResult, update } as never);
-		flushSync();
-
-		expect(update).not.toHaveBeenCalled();
-		expect(textarea.value).toBe("\u0017");
-		expect(target.querySelector(".reply-composer [role=alert]")?.textContent).toBe(
-			"本文に表示できる文字がありません",
-		);
-	});
-
-	it("返信が成功したら入力を空にして再取得する", async () => {
-		const { target } = await mountPage({ post: fixture(0), parentPost: null, replies: [] });
-		const textarea = target.querySelector<HTMLTextAreaElement>("textarea[name=content]");
-		if (!textarea || !forms.submit) throw new Error("reply form was not rendered");
-		textarea.value = "返信です";
-		textarea.dispatchEvent(new Event("input", { bubbles: true }));
-		flushSync();
-
-		const update = vi.fn(async () => {});
-		const finish = await forms.submit({} as never);
-		if (typeof finish !== "function") throw new Error("submit handler did not return a callback");
-		await finish({ result: { type: "success", status: 200, location: "/" } as ActionResult, update } as never);
-		flushSync();
-
-		expect(update).toHaveBeenCalledTimes(1);
-		expect(textarea.value).toBe("");
-	});
-
-	it("最初の読み込みに失敗したら、空のスレッドではなく再読み込みを出す", async () => {
-		const props = $state({ data: pageData(Promise.reject(new Error("db down"))), form: null });
-		const target = document.body.appendChild(document.createElement("div"));
-		const component = mount(PostDetailPage, { target, props: props as never });
-		cleanup.push(() => unmount(component));
-		await settle();
+	it("最初の読み込みに失敗したら、空の表示ではなく再読み込みを出す", async () => {
+		const { target } = await mountPage(pageData(Promise.reject(new Error("db down"))));
 		expect(target.querySelector("[role=alert]")?.textContent).toContain("投稿を読み込めませんでした");
-		expect(target.querySelector(".thread-main")).toBeNull();
+		expect(target.querySelector(".post-row")).toBeNull();
 	});
 });

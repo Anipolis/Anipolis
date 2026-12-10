@@ -6,6 +6,7 @@ import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
 import { postImageFallback } from "#lib/post-image-fallback.ts";
 import { enhance } from "$app/forms";
+import PostRepostsModal from "./PostRepostsModal.svelte";
 import type { PostController } from "./post-controller.svelte";
 
 interface Props {
@@ -51,6 +52,13 @@ function stopRowClick(event: MouseEvent) {
 <!-- biome-ignore lint/a11y/useKeyWithClickEvents: クリックを行へ伝えないためだけの入れ物 -->
 <!-- biome-ignore lint/a11y/noStaticElementInteractions: クリックを行へ伝えないためだけの入れ物 -->
 <div class="post-overlays" onclick={stopRowClick}>
+	{#if controller.repostsModalOpen}
+		<PostRepostsModal
+			postId={post.id}
+			currentUserId={controller.currentUserId}
+			onclose={() => (controller.repostsModalOpen = false)}
+		/>
+	{/if}
 	{#if controller.quoteModalOpen}
 		<Modal
 			onclose={() => controller.closeQuoteModal()}

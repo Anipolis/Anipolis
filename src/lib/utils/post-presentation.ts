@@ -67,6 +67,15 @@ function roomHrefAtPost(post: Post, href: string): string {
 	return `${href}?post=${encodeURIComponent(post.parent_id ?? post.id)}`;
 }
 
+/**
+ * 投稿 1 件へのリンク（共有）。話数ルーム・特番ルームの投稿は、ルームをその投稿の位置で開く
+ * （Discord のメッセージリンクと同じ考え方）。場所を持たない普通の投稿だけ /posts/… を使う
+ */
+export function getPostPermalink(post: Post): string {
+	const room = getPostRoomContext(post);
+	return room?.href.includes("?post=") ? room.href : `/posts/${post.id}`;
+}
+
 export function getPostRoomContext(post: Post): PostRoomContext | null {
 	if (post.anime_quote?.room_href) {
 		return { href: roomHrefAtPost(post, post.anime_quote.room_href), title: buildAnimeRoomLabel(post.anime_quote) };

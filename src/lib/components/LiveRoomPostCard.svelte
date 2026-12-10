@@ -1,17 +1,13 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
 import { fetchRoomPostPages, mergeReplies, type RoomPostCursor, type RoomPostPage } from "#lib/room-live-sync.ts";
 import type { Post } from "#lib/types.ts";
-import { formatRelativeTime } from "#lib/utils/format.ts";
 import PostRow from "./PostRow.svelte";
-import UserAvatar from "./UserAvatar.svelte";
+import PostReplyNode from "./post/PostReplyNode.svelte";
 
 interface Props {
 	post: Post;
 	currentUserId?: string | null;
-	broadcastStartAt?: string | null;
-	timelineTimeMode?: boolean;
 	joinPrevious?: boolean;
 	joinNext?: boolean;
 	/** ルームの再確認で見えなくなった投稿・返信の ID。返信欄からも外す（#559） */
@@ -22,8 +18,6 @@ interface Props {
 let {
 	post,
 	currentUserId = null,
-	broadcastStartAt = null,
-	timelineTimeMode = false,
 	joinPrevious = false,
 	joinNext = false,
 	hiddenPostIds,
@@ -54,9 +48,6 @@ const canLoadMoreReplies = $derived(
 /** 1回の「さらに表示する」で続けて取る最大ページ数（1ページ100件） */
 const MAX_REPLY_PAGES = 10;
 
-function stop(event: Event) {
-	event.stopPropagation();
-}
 async function toggleExpanded() {
 	expanded = !expanded;
 	if (expanded) await loadRecentReplies();
@@ -138,6 +129,20 @@ $effect(() => {
 	return () => report(postId, []);
 });
 
+/** この行から自分が返信を送った直後に、その返信を一覧へ取り足す（返信数の更新を待たない） */
+async function loadLatestReply() {
+	try {
+		const params = new URLSearchParams({ mode: "recent", limit: "1" });
+		const response = await fetch(`/api/posts/${encodeURIComponent(post.id)}/replies?${params}`);
+		if (!response.ok) return;
+		const body = (await response.json().catch(() => ({}))) as { replies?: Post[] };
+		replies = mergeReplies(replies, body.replies ?? []);
+		repliesLoaded = true;
+	} catch {
+		// ルームの再確認で返信数が増えたときに取り直せる
+	}
+}
+
 /** 返信を古い順に1ページ取る。失敗したら null（メッセージは repliesError に入れる） */
 async function fetchReplyPage(cursor: RoomPostCursor | null): Promise<RoomPostPage | null> {
 	const params = new URLSearchParams({ mode: "all", limit: "100" });
@@ -193,9 +198,9 @@ async function loadMoreReplies(event: MouseEvent) {
 	{joinPrevious}
 	{joinNext}
 	insideRoom
-	broadcastStartAt={timelineTimeMode ? null : broadcastStartAt}
 	{expanded}
 	onExpand={toggleExpanded}
+	onReplied={loadLatestReply}
 >
 	<div class="live-replies">
 		{#if repliesLoading}
@@ -205,22 +210,10 @@ async function loadMoreReplies(event: MouseEvent) {
 		{:else}
 			<!-- 最新の返信がミュートなどで全部隠れても、続きがあれば古い返信へ進めるようにする -->
 			{#each visibleReplies as reply (reply.id)}
-				<a href="/posts/{reply.id}" class="live-reply" onclick={stop}>
-					<UserAvatar
-						src={reply.avatar_url}
-						username={reply.username}
-						displayName={reply.display_name}
-						size="xs"
-					/>
-					<span class="live-reply-name">{reply.display_name || reply.username}</span>
-					<!-- 返信一覧は本文を1行で出すので、CW 付きは本文の代わりに警告を出す（#319） -->
-					<span class="live-reply-text"
-						>{hasContentWarning(reply) ? contentWarningLabel(reply) : reply.content}</span
-					>
-					<time class="live-reply-time" datetime={reply.created_at}
-						>{formatRelativeTime(reply.created_at)}</time
-					>
-				</a>
+				<!-- 返信もルームの行で出し、タイムラインと同じ樹形図の線でつなぐ -->
+				<PostReplyNode class="live-reply">
+					<PostRow post={reply} {currentUserId} insideRoom />
+				</PostReplyNode>
 			{/each}
 			{#if canLoadMoreReplies}
 				<button type="button" class="live-more-replies" onclick={loadMoreReplies}>
@@ -236,49 +229,7 @@ async function loadMoreReplies(event: MouseEvent) {
 .live-replies {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
 	margin-top: 6px;
-	padding-left: 10px;
-	border-left: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
-}
-
-.live-reply {
-	display: grid;
-	grid-template-columns: 20px max-content minmax(0, 1fr) max-content;
-	align-items: center;
-	gap: 6px;
-	min-height: 26px;
-	padding: 3px 0;
-	color: var(--color-text-secondary);
-}
-
-.live-reply-name {
-	max-width: 96px;
-	overflow: hidden;
-	color: var(--color-text-muted);
-	font-size: 11px;
-	font-weight: 700;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.live-reply-text {
-	overflow: hidden;
-	color: var(--color-text-secondary);
-	font-size: 12px;
-	line-height: 1.25;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.live-reply:hover .live-reply-text {
-	color: var(--color-text);
-}
-
-.live-reply-time {
-	color: var(--color-text-muted);
-	font-size: 10px;
-	white-space: nowrap;
 }
 
 .live-reply-status,

@@ -464,7 +464,10 @@ function getMutedUserIdsCached(supabase: SupabaseClient<Database>, userId: strin
 /** get_post_counts（121）に一度に渡せる投稿 ID の上限。超えると RPC 全体が例外になる */
 const POST_COUNTS_RPC_MAX_IDS = 200;
 
-type PostCountsRow = Database["public"]["Functions"]["get_post_counts"]["Returns"][number];
+// quoted_by_me は migration 217 で増えた列。型ファイルを作り直すまでの間、ここで足しておく（217 より前の DB では返らない）
+type PostCountsRow = Database["public"]["Functions"]["get_post_counts"]["Returns"][number] & {
+	quoted_by_me?: boolean;
+};
 
 /**
  * 投稿の件数と自分の反応を、RPC の上限（200件）ごとに分けて取る（#323）。
@@ -624,6 +627,7 @@ export async function enrichPostsWithCounts(
 			reply_count: countsByPostId.get(raw["id"])?.reply_count ?? 0,
 			liked_by_me: countsByPostId.get(raw["id"])?.liked_by_me ?? false,
 			reposted_by_me: countsByPostId.get(raw["id"])?.reposted_by_me ?? false,
+			quoted_by_me: countsByPostId.get(raw["id"])?.quoted_by_me ?? false,
 			bookmarked_by_me: countsByPostId.get(raw["id"])?.bookmarked_by_me ?? false,
 		});
 		if (post.anime_quote && post.anime_id) {
@@ -1798,6 +1802,23 @@ export async function getPostReplies(
 	if (error) throw error;
 	const rows = (data ?? []) as unknown as RawPost[];
 	return options.mode === "recent" ? [...rows].reverse() : rows;
+}
+
+/** 投稿を引用した投稿（引用リポスト）を新しい順に返す。見えない投稿は RLS が落とす */
+export async function getPostQuotes(
+	supabase: SupabaseClient<Database>,
+	quotedPostId: string,
+	limit: number,
+): Promise<RawPost[]> {
+	const { data, error } = await supabase
+		.from("posts")
+		.select(POST_LIST_SELECT)
+		.eq("quoted_post_id", quotedPostId)
+		.order("created_at", { ascending: false })
+		.order("id", { ascending: false })
+		.limit(limit);
+	if (error) throw error;
+	return (data ?? []) as unknown as RawPost[];
 }
 
 // ── ヘルパー ──────────────────────────────────────────────────────
@@ -4826,6 +4847,22 @@ export async function getBroadcastSubscriptions(supabase: SupabaseClient<Databas
 		.select("anime_id")
 		.eq("user_id", userId);
 	return (data ?? []).map((row) => String(row.anime_id));
+}
+
+/** 作品の放送通知を登録しているか。読めなかったときは null（未登録と区別する） */
+export async function isSubscribedToBroadcast(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	animeId: string,
+): Promise<boolean | null> {
+	const { data, error } = await supabase
+		.from("broadcast_notification_subscriptions")
+		.select("anime_id")
+		.eq("user_id", userId)
+		.eq("anime_id", Number(animeId))
+		.maybeSingle();
+	if (error) return null;
+	return data !== null;
 }
 
 export async function getBroadcastNotificationSettings(

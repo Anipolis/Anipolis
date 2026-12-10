@@ -276,6 +276,49 @@ describe("表示", () => {
 		]);
 	});
 
+	const notifyUrl = "/api/anime/7/broadcast-notification";
+	const bell = () => target.querySelector<HTMLButtonElement>('.room-side-action[aria-label="放送の通知"]');
+	const airingAnime = { ...listed, status: "airing", computed_broadcast_status: "airing" };
+	function stubNotify(initial: boolean, post: () => Response) {
+		fetchMock.mockImplementation(async (url: unknown, init?: RequestInit) => {
+			if (String(url) !== notifyUrl) return emptyPage();
+			return init?.method === "POST" ? post() : new Response(JSON.stringify({ subscribed: initial }));
+		});
+	}
+
+	it("放送中の作品では、カバーの横に通知のベルを出し、押すと切り替わる", async () => {
+		stubNotify(false, () => new Response(JSON.stringify({ subscribed: true })));
+		await render(roomData({ kind: "episode_room" }, airingAnime as unknown as LiveRoomData["anime"]));
+		await vi.waitFor(() => expect(bell()).not.toBeNull());
+		expect(bell()?.getAttribute("aria-pressed")).toBe("false");
+
+		bell()?.click();
+		await vi.waitFor(() => expect(bell()?.getAttribute("aria-pressed")).toBe("true"));
+		expect(fetchMock.mock.calls.some(([url, init]) => url === notifyUrl && init?.method === "POST")).toBe(true);
+		expect(bell()?.querySelector(".i-lucide-bell-ring")).not.toBeNull();
+	});
+
+	it("通知の切り替えに失敗したら、元の状態に戻す", async () => {
+		stubNotify(false, () => new Response(JSON.stringify({ message: "失敗" }), { status: 500 }));
+		await render(roomData({ kind: "episode_room" }, airingAnime as unknown as LiveRoomData["anime"]));
+		await vi.waitFor(() => expect(bell()).not.toBeNull());
+
+		bell()?.click();
+		await vi.waitFor(() =>
+			expect(fetchMock.mock.calls.some(([url, init]) => url === notifyUrl && init?.method === "POST")).toBe(true),
+		);
+		await vi.waitFor(() => expect(bell()?.getAttribute("aria-pressed")).toBe("false"));
+	});
+
+	it("放送が終わった作品では、登録していなければベルを出さない", async () => {
+		stubNotify(false, () => emptyPage());
+		const finished = { ...listed, status: "finished", computed_broadcast_status: "finished" };
+		await render(roomData({ kind: "episode_room" }, finished as unknown as LiveRoomData["anime"]));
+		await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url === notifyUrl)).toBe(true));
+		await tick();
+		expect(bell()).toBeNull();
+	});
+
 	it("ログインしていなければ、カバーだけを出す", async () => {
 		await render({ ...roomData({ kind: "episode_room" }, listed as unknown as LiveRoomData["anime"]), user: null });
 		expect(target.querySelector(".room-side-cover")).not.toBeNull();

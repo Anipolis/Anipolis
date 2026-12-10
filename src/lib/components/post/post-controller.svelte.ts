@@ -15,7 +15,12 @@ export class PostController {
 	likedByMeLocal = $state<boolean | null>(null);
 	repostCountLocal = $state<number | null>(null);
 	repostedByMeLocal = $state<boolean | null>(null);
+	quotedByMeLocal = $state<boolean | null>(null);
 	bookmarkedByMeLocal = $state<boolean | null>(null);
+	/** この画面で自分が付けた返信の数（確定した返信数が届くまで、返信数に足して出す） */
+	replyAdded = $state(0);
+	/** replyAdded を数えはじめたときの、確定した返信数 */
+	replyBase = $state<number | null>(null);
 
 	// いいね・リポスト・ブックマーク失敗時のカード内メッセージ
 	readonly reactionFeedback = createReactionFeedback();
@@ -33,6 +38,8 @@ export class PostController {
 	repostMenuOpen = $state(false);
 	repostForm = $state<HTMLFormElement | null>(null);
 	quoteModalOpen = $state(false);
+	/** 「リポストした人」の画面（引用とリポストの一覧） */
+	repostsModalOpen = $state(false);
 	exchangeModalOpen = $state(false);
 	reportModalOpen = $state(false);
 	deleteModalOpen = $state(false);
@@ -61,6 +68,10 @@ export class PostController {
 	get post() {
 		return this.#post();
 	}
+
+	get currentUserId() {
+		return this.#currentUserId();
+	}
 	get isLoggedIn() {
 		return !!this.#currentUserId();
 	}
@@ -80,6 +91,27 @@ export class PostController {
 	get repostedByMe() {
 		return this.repostedByMeLocal ?? this.post.reposted_by_me;
 	}
+	/** 自分がこの投稿を引用しているか（リポストの記号に色を付ける。メニューの「リポストを取り消す」には関係しない） */
+	get quotedByMe() {
+		return this.quotedByMeLocal ?? this.post.quoted_by_me ?? false;
+	}
+	/**
+	 * 返信数。自分が付けた分は、確定した数（post.reply_count）が動くまでだけ足す。
+	 * 読み直しで届いた数にはその返信がもう入っているので、足したままだと二重に数える
+	 */
+	get replyCount() {
+		const confirmed = this.post.reply_count;
+		return this.replyBase === confirmed ? confirmed + this.replyAdded : confirmed;
+	}
+	/** 自分の返信を送れたときに呼ぶ */
+	addReply() {
+		const confirmed = this.post.reply_count;
+		if (this.replyBase !== confirmed) {
+			this.replyBase = confirmed;
+			this.replyAdded = 0;
+		}
+		this.replyAdded += 1;
+	}
 	get bookmarkedByMe() {
 		return this.bookmarkedByMeLocal ?? this.post.bookmarked_by_me;
 	}
@@ -89,6 +121,7 @@ export class PostController {
 			this.deleteModalOpen ||
 			this.exchangeModalOpen ||
 			this.quoteModalOpen ||
+			this.repostsModalOpen ||
 			this.reportModalOpen ||
 			!!this.lightboxUrl
 		);
@@ -290,7 +323,8 @@ export class PostController {
 			} else {
 				const count = this.repostCount;
 				this.closeQuoteModal();
-				this.repostedByMeLocal = true;
+				// 引用もリポストの数に入る。「そのままのリポスト」の状態（repostedByMe）は変えない
+				this.quotedByMeLocal = true;
 				this.repostCountLocal = count + 1;
 			}
 		} catch {

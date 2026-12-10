@@ -1,16 +1,11 @@
-﻿import { error, fail } from "@sveltejs/kit";
+﻿import { error, fail, redirect } from "@sveltejs/kit";
 import { postImageMediaUrl } from "#lib/post-image-url.ts";
 import { postMetaDescription } from "#lib/seo.ts";
-import {
-	deletePostAction,
-	insertPostWithHashtags,
-	toggleBookmarkAction,
-	toggleLikeAction,
-	toggleRepostAction,
-} from "#lib/server/actions.ts";
+import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import { buildPostCardSelect } from "#lib/server/post-selects.ts";
 import { enrichPostsWithCounts, getAnimeRankingTrending } from "#lib/server/queries.ts";
 import type { Post, RawPost } from "#lib/types.ts";
+import { getPostPermalink } from "#lib/utils/post-presentation.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 const POSTS_SELECT = buildPostCardSelect();
@@ -45,29 +40,32 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	if (!rawPost) error(404, "投稿が見つかりません");
 	const post = rawPost as unknown as RawPost;
 
+	// 話数ルーム・特番ルームの投稿は、ルームをその投稿の位置で開く（通知・引用のカードなどから来たとき）。
+	// このページは、場所を持たない普通の投稿のためのもの
+	if (post.episode_room_id) {
+		const [inRoom] = await enrichPostsWithCounts(supabase, [post], user?.id ?? null, {
+			includeMutedRoomPosts: true,
+			showMutedUserId: post.user_id,
+		});
+		const permalink = inRoom ? getPostPermalink(inRoom) : null;
+		if (permalink && permalink !== `/posts/${params.id}`) redirect(307, permalink);
+	}
+
 	const [trendingResult, animeTrending] = await Promise.all([
 		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
 		getAnimeRankingTrending(supabase, 5),
 	]);
 
 	const enrichedDataPromise = (async () => {
-		const [rawParentRes, rawRepliesRes] = await Promise.all([
-			post.parent_id
-				? supabase.from("posts").select(POSTS_SELECT).eq("id", post.parent_id).maybeSingle()
-				: Promise.resolve({ data: null }),
-			supabase
-				.from("posts")
-				.select(POSTS_SELECT)
-				.eq("parent_id", params.id)
-				.order("created_at", { ascending: true }),
-		]);
-
+		// 返信は、行を開いたときに行が自分で取る（/api/posts/[id]/replies）。ここでは返信先（親）だけ取る
+		const rawParentRes = post.parent_id
+			? await supabase.from("posts").select(POSTS_SELECT).eq("id", post.parent_id).maybeSingle()
+			: { data: null };
 		const rawParent = rawParentRes.data;
-		const rawReplies = rawRepliesRes.data ?? [];
-		const rawAll = [post, ...(rawParent ? [rawParent] : []), ...rawReplies] as unknown as RawPost[];
+		const rawAll = [post, ...(rawParent ? [rawParent] : [])] as unknown as RawPost[];
 		const enriched = await enrichPostsWithCounts(supabase, rawAll, user?.id ?? null, {
 			includeMutedRoomPosts: true,
-			// ミュートした人の投稿でも、直接開いたときは見せる（返信のうち他のミュート相手は隠す）
+			// ミュートした人の投稿でも、直接開いたときは見せる
 			showMutedUserId: post.user_id,
 		});
 		const enrichedPost = enriched.find((item) => item.id === params.id);
@@ -76,11 +74,10 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		return {
 			post: enrichedPost,
 			parentPost: post.parent_id ? (enriched.find((item) => item.id === post.parent_id) ?? null) : null,
-			replies: enriched.filter((item) => item.id !== params.id && item.id !== post.parent_id),
 		};
 	})().catch((err) => {
 		console.error("[posts/id] enrich error:", err);
-		return { post: null as unknown as Post, parentPost: null, replies: [] as Post[] };
+		return { post: null as unknown as Post, parentPost: null as Post | null };
 	});
 
 	return {
@@ -94,34 +91,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 };
 
 export const actions: Actions = {
-	reply: async ({ request, params, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { message: "ログインが必要です" });
-
-		const form = await request.formData();
-		const content = (form.get("content") as string | null)?.trim() ?? "";
-		const imageUrlsRaw = (form.get("image_urls") as string | null) ?? "[]";
-		const animeId = (form.get("anime_id") as string | null)?.trim() || null;
-		const broadcastRoomSessionId = (form.get("broadcast_room_session_id") as string | null)?.trim() || null;
-		let imageUrls: string[] = [];
-		try {
-			imageUrls = JSON.parse(imageUrlsRaw);
-		} catch {
-			imageUrls = [];
-		}
-		return insertPostWithHashtags(
-			supabase,
-			user.id,
-			content,
-			params.id,
-			imageUrls,
-			animeId,
-			null,
-			null,
-			broadcastRoomSessionId,
-		);
-	},
-
+	// いいね・リポスト・ブックマーク・削除のフォームは、開いているページの action（?/like など）へ送られる
 	deletePost: async ({ request, locals: { supabase, safeGetSession } }) => {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { message: "ログインが必要です" });

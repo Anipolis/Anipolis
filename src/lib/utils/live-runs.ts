@@ -1,12 +1,9 @@
 import type { Post } from "#lib/types.ts";
-import { getPostRoomContext, type PostRoomContext } from "./post-presentation";
 
 /** タイムラインで、同じ人の同じルームへの実況がこの件数以上続いたらたたむ */
 export const LIVE_RUN_MIN = 3;
 
-export type TimelineItem =
-	| { kind: "post"; post: Post }
-	| { kind: "run"; key: string; posts: Post[]; room: PostRoomContext | null };
+export type TimelineItem = { kind: "post"; post: Post } | { kind: "run"; key: string; posts: Post[] };
 
 /** 実況（ルームへの投稿）ならルームのキー。返信とリポストは実況のまとまりに入れない */
 function liveRoomKey(post: Post): string | null {
@@ -36,12 +33,7 @@ export function groupLiveRuns(posts: readonly Post[], minRun = LIVE_RUN_MIN): Ti
 			}
 		}
 		if (key !== null && end - index >= minRun) {
-			items.push({
-				kind: "run",
-				key: `run:${first.id}`,
-				posts: posts.slice(index, end),
-				room: getPostRoomContext(first),
-			});
+			items.push({ kind: "run", key: `run:${first.id}`, posts: posts.slice(index, end) });
 		} else {
 			for (const post of posts.slice(index, end)) items.push({ kind: "post", post });
 		}

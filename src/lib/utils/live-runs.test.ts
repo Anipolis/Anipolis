@@ -49,8 +49,6 @@ describe("groupLiveRuns", () => {
 				broadcast_room_session_id: null,
 				event_room: { id: "ev", title: "上映会", hashtag: "上映会" },
 			});
-		const items = groupLiveRuns([event("1"), event("2"), event("3")]);
-		expect(shape(items)).toEqual([["1", "2", "3"]]);
-		expect(items[0]?.kind === "run" && items[0].room?.href).toBe("/events/ev");
+		expect(shape(groupLiveRuns([event("1"), event("2"), event("3")]))).toEqual([["1", "2", "3"]]);
 	});
 });

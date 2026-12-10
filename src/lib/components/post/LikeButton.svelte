@@ -1,16 +1,13 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
 import { enhance } from "$app/forms";
 import type { PostController } from "./post-controller.svelte";
 
 interface Props {
 	controller: PostController;
-	/** Detail view: emphasize the count and let the author see who liked. */
-	detail?: boolean;
 }
 
-let { controller, detail = false }: Props = $props();
+let { controller }: Props = $props();
 
 const label = $derived(controller.likedByMe ? "いいね取り消し" : "いいね");
 
@@ -61,14 +58,9 @@ $effect(() => {
 
 <div class="post-footer-item post-footer-like">
 	<div class="reaction-action-group">
-		{#if detail && controller.isOwn && controller.likeCount > 0}
-			<button
-				type="button"
-				class="reaction-count-button post-like-count reaction-count-hitbox"
-				aria-label="いいねしたユーザーを表示"
-				aria-expanded={controller.openReactionType === "like"}
-				onclick={(event) => controller.openReactionPopover(event, "like")}
-			>
+		<!-- 件数は誰の投稿でも同じ形（押せない数字）。投稿した本人が見る「いいねした人」の一覧は「…」のメニューから -->
+		<span class="reaction-count-static">
+			{#if displayedCount > 0 || rolling}
 				<span
 					class="reaction-count-roll"
 					style:--digits={digits}
@@ -77,29 +69,12 @@ $effect(() => {
 					onanimationend={() => (rolling = false)}
 				>
 					{#if rolling}
-						<span class="reaction-count-roll-old">{previousCount}</span>
+						<span class="reaction-count-roll-old">{previousCount > 0 ? previousCount : ""}</span>
 					{/if}
-					<span class="reaction-count-roll-new">{displayedCount}</span>
+					<span class="reaction-count-roll-new">{displayedCount > 0 ? displayedCount : ""}</span>
 				</span>
-			</button>
-		{:else}
-			<span class="reaction-count-static" class:has-count={detail && displayedCount > 0}>
-				{#if displayedCount > 0 || rolling}
-					<span
-						class="reaction-count-roll"
-						style:--digits={digits}
-						class:roll-up={rolling && rollUp}
-						class:roll-down={rolling && !rollUp}
-						onanimationend={() => (rolling = false)}
-					>
-						{#if rolling}
-							<span class="reaction-count-roll-old">{previousCount > 0 ? previousCount : ""}</span>
-						{/if}
-						<span class="reaction-count-roll-new">{displayedCount > 0 ? displayedCount : ""}</span>
-					</span>
-				{/if}
-			</span>
-		{/if}
+			{/if}
+		</span>
 		<form method="POST" action="?/like" use:enhance={controller.handleLike}>
 			<input type="hidden" name="post_id" value={controller.post.id}>
 			<button
@@ -134,14 +109,5 @@ $effect(() => {
 				</svg>
 			</button>
 		</form>
-		{#if controller.openReactionType === "like"}
-			<ReactionUsersPopover
-				title="いいねしたユーザー"
-				users={controller.reactionUsers}
-				loading={controller.reactionUsersLoading}
-				errorMessage={controller.reactionUsersError}
-				onClose={() => controller.closeReactionPopover()}
-			/>
-		{/if}
 	</div>
 </div>

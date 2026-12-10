@@ -2549,45 +2549,6 @@ textarea {
 	outline-offset: 2px;
 }
 
-.thread-parent {
-	position: relative;
-}
-
-.thread-line {
-	position: absolute;
-	left: 36px;
-	bottom: -12px;
-	width: 2px;
-	height: 20px;
-	background: var(--color-border);
-	border-radius: 1px; /* radius-allow: 太さ2pxの線の端を丸めるだけ */
-}
-
-.thread-main {
-	margin-bottom: 4px;
-}
-
-.reply-composer {
-	display: flex;
-	gap: 12px;
-	align-items: flex-start;
-	background: var(--color-surface);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius);
-	padding: 16px;
-	margin-bottom: 12px;
-}
-
-.reply-hint {
-	font-size: 13px;
-	color: var(--color-text-muted);
-	margin-bottom: 8px;
-}
-
-.replies-section {
-	margin-top: 4px;
-}
-
 /* ================================================================
    繧ｫ繝ｬ繝ｳ繝繝ｼ / 繧､繝吶Φ繝郁ｦ冶・繝ｫ繝ｼ繝
    ================================================================ */
@@ -3362,6 +3323,8 @@ textarea {
 	font-family: inherit;
 	cursor: pointer;
 	text-align: left;
+	/* 「リポストを取り消す」が 2 行に折り返さないように、メニューの幅を文字に合わせる */
+	white-space: nowrap;
 	transition: background 0.12s;
 }
 
@@ -3370,6 +3333,11 @@ textarea {
 }
 
 .repost-menu-item + .repost-menu-item,
+/* メニューの中のフォームは幅いっぱいに広げ、行のどこを押しても効くようにする */
+.repost-dropdown form {
+	display: flex;
+}
+
 form + .repost-menu-item {
 	border-top: 1px solid var(--color-border, #313244);
 }

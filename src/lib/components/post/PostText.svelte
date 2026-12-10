@@ -1,17 +1,13 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
 import { parseContentParts } from "#lib/utils/hashtag.ts";
 
 interface Props {
 	content: string;
 	/** Clip long text behind a "もっと見る" toggle. */
 	collapsible?: boolean;
-	/** Let `trailing` flow on the same line as short text. */
-	inline?: boolean;
-	trailing?: Snippet;
 }
 
-let { content, collapsible = false, inline = false, trailing }: Props = $props();
+let { content, collapsible = false }: Props = $props();
 
 const parts = $derived(parseContentParts(content));
 const isLong = $derived(collapsible && (content.length > 300 || (content.match(/\n/g)?.length ?? 0) >= 5));
@@ -47,9 +43,8 @@ let collapsed = $state(true);
 {/snippet}
 
 <!-- CW（ネタバレ注意）の折り畳みは、本文と添付をまとめて包む PostCwGuard が受け持つ（#318） -->
-<div class="post-text" class:post-text--inline={inline && !(isLong && collapsed)}>
+<div class="post-text">
 	{@render text()}
-	{@render trailing?.()}
 </div>
 
 <style>
@@ -87,10 +82,5 @@ let collapsed = $state(true);
 
 .post-content-toggle:hover {
 	text-decoration: underline;
-}
-
-.post-text--inline .post-content-inner,
-.post-text--inline .post-content {
-	display: inline;
 }
 </style>

@@ -79,3 +79,50 @@ it("keeps following the latest post when only the viewport shrinks", () => {
 		action.destroy();
 	}
 });
+
+it("opens a clicked row downward even while following the latest post", () => {
+	let resize = () => {};
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			constructor(callback: () => void) {
+				resize = callback;
+			}
+			observe() {}
+			disconnect() {}
+		},
+	);
+	const list = document.body.appendChild(document.createElement("div"));
+	const content = list.appendChild(document.createElement("div"));
+	const post = content.appendChild(document.createElement("div"));
+	post.dataset["postId"] = "middle";
+	let contentHeight = 1000;
+	let postHeight = 46;
+	const postTop = 700;
+	list.scrollTop = 600;
+	Object.defineProperty(list, "scrollHeight", { get: () => contentHeight });
+	vi.spyOn(list, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 0, 600, 400));
+	vi.spyOn(post, "getBoundingClientRect").mockImplementation(
+		() => new DOMRect(0, postTop - list.scrollTop, 600, postHeight),
+	);
+	const action = timelineScroll(list, { following: true, newestFirst: false });
+	try {
+		// 行を押して操作と返信が開く: 最新へ寄せず、行の上端は動かない（下へ開く）
+		post.click();
+		postHeight = 126;
+		contentHeight = 1080;
+		resize();
+		expect(list.scrollTop).toBe(600);
+		// 返信が後から読み込まれて入りきらなくなったら、入りきらない分だけ送る
+		postHeight = 346;
+		contentHeight = 1300;
+		resize();
+		expect(list.scrollTop).toBe(646);
+		// 行の高さが変わらない変化（新しい投稿）は、今までどおり最新へ寄せる
+		contentHeight = 1400;
+		resize();
+		expect(list.scrollTop).toBe(1400);
+	} finally {
+		action.destroy();
+	}
+});

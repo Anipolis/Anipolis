@@ -291,11 +291,7 @@ $effect(() => {
 					<!-- 同じ人の同じルームへの実況が続いたら 1 つにたたむ（読み飛ばしやすく、開けば続けて読める） -->
 					{#each groupLiveRuns(posts) as item (item.kind === "run" ? item.key : item.post.id)}
 						{#if item.kind === "run"}
-							<TimelineLiveRun
-								posts={item.posts}
-								room={item.room}
-								currentUserId={data.user?.id ?? null}
-							/>
+							<TimelineLiveRun posts={item.posts} currentUserId={data.user?.id ?? null} />
 						{:else}
 							<PostRow post={item.post} currentUserId={data.user?.id ?? null} />
 						{/if}

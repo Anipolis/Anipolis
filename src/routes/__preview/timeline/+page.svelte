@@ -9,7 +9,7 @@ import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import type { LiveRoomData } from "#lib/types/live-room.ts";
 import { groupLiveRuns } from "#lib/utils/live-runs.ts";
 
-// 4〜9 件目を同じ人の連投にして、ホームで実況のまとまり（groupLiveRuns）を確かめられるようにする。
+// 4〜9 件目を同じ人の話数ルームへの連投にして、ホームで実況のまとまり（groupLiveRuns）を確かめられるようにする。
 // 「○分前」や当日だけ出す時刻を確かめられるよう、いちばん新しい投稿が 5 分前になるよう時刻をずらす
 const basePosts = makeTimelinePosts();
 const shiftMs = Date.now() - 5 * 60 * 1000 - Date.parse(basePosts.at(-1)?.created_at ?? new Date().toISOString());
@@ -21,11 +21,19 @@ let posts = $state(
 			? {
 					...post,
 					created_at,
+					// 話数ルームへの実況にして、名前の行のルームリンクを確かめる
+					episode_room_id: "preview-episode-room",
+					anime_quote: post.anime_quote && {
+						...post.anime_quote,
+						room_href: "/rooms/anime/42/ep/7",
+						episode_number: 7,
+					},
 					user_id: runner.user_id,
 					username: runner.username,
 					display_name: runner.display_name,
 				}
-			: { ...post, created_at };
+			: // 3 件に 1 件は返信付きにして、行を開いたときの返信の一覧を確かめる
+				{ ...post, created_at, reply_count: index % 3 === 1 ? 2 : post.reply_count };
 	}),
 );
 let room = $state(false);
@@ -33,6 +41,9 @@ let room = $state(false);
 let episodeRoom = $state(true);
 let dark = $state(false);
 let submitted = $state(0);
+const previewCover = `data:image/svg+xml,${encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 566"><rect width="400" height="566" fill="#4b6584"/><circle cx="280" cy="150" r="60" fill="#f7d794"/></svg>',
+)}`;
 const channel = {
 	on() {
 		return this;
@@ -44,8 +55,22 @@ const channel = {
 	},
 };
 const roomData = $derived({
-	supabase: { channel: () => channel, removeChannel: async () => "ok" } as unknown as LiveRoomData["supabase"],
-	anime: null,
+	supabase: {
+		channel: () => channel,
+		removeChannel: async () => "ok",
+		// ルームは購読の前にトークンを取り直す（migration 212）。プレビューでは何もしない
+		realtime: { setAuth: async () => {} },
+	} as unknown as LiveRoomData["supabase"],
+	// 右の列のカバーと、その横のボタン（マイリスト・コレクション・通知）を見るための見本の作品
+	anime: {
+		id: "1",
+		title: "星をめぐる旅",
+		cover_url: previewCover,
+		episode_count: 12,
+		status: "airing",
+		computed_broadcast_status: "airing",
+		user_entry: null,
+	} as unknown as LiveRoomData["anime"],
 	room: {
 		session_id: "preview-room",
 		date: "2026-09-08",
@@ -69,6 +94,8 @@ const roomData = $derived({
 	},
 } satisfies LiveRoomData);
 
+let previewNotify = false;
+
 function addPost() {
 	const post = makeTimelinePosts(1)[0];
 	if (post)
@@ -88,8 +115,63 @@ onMount(() => {
 	const originalFetch = window.fetch;
 	window.fetch = (input, init) => {
 		const url = String(input);
-		if (url.startsWith("/api/rooms/posts") || url.startsWith("/api/posts/preview-"))
-			return Promise.resolve(Response.json({ posts: [], replies: [] }));
+		// 返信の一覧の見た目を確かめられるよう、返信数のある投稿には別の投稿を返信として返す
+		const replyParent = /^\/api\/posts\/([^/]+)\/replies/.exec(url)?.[1];
+		if (replyParent) {
+			const count = posts.find((post) => post.id === replyParent)?.reply_count ?? 0;
+			const replies = basePosts.slice(0, Math.min(count, 2)).map((post, index) => ({
+				...post,
+				id: `${replyParent}-reply-${index}`,
+				parent_id: replyParent,
+				reply_count: 0,
+				anime_quote: null,
+			}));
+			return Promise.resolve(Response.json({ replies, nextCursor: null, hasMore: false }));
+		}
+		// 「リポストした人」の画面の見た目を確かめられるよう、引用とリポストした人の見本を返す
+		const quoteParent = /^\/api\/posts\/([^/]+)\/quotes/.exec(url)?.[1];
+		if (quoteParent) {
+			const original = posts.find((post) => post.id === quoteParent) ?? basePosts[0];
+			const quotes = basePosts.slice(0, 2).map((post, index) => ({
+				...post,
+				id: `${quoteParent}-quote-${index}`,
+				reply_count: 0,
+				anime_quote: null,
+				quoted_post_id: quoteParent,
+				quoted_post: original
+					? {
+							id: original.id,
+							content: original.content,
+							user_id: original.user_id,
+							created_at: original.created_at,
+							username: original.username,
+							display_name: original.display_name,
+							avatar_url: original.avatar_url,
+							cw_anime_id: null,
+							cw_anime: null,
+							image_urls: [],
+							anime_id: null,
+							anime: null,
+							quoted_post_id: null,
+						}
+					: null,
+			}));
+			return Promise.resolve(Response.json({ quotes }));
+		}
+		if (/^\/api\/posts\/[^/]+\/reactions\?type=repost/.test(url)) {
+			const users = basePosts.slice(0, 3).map((post, index) => ({
+				user_id: `preview-reposter-${index}`,
+				username: post.username,
+				display_name: post.display_name,
+				avatar_url: post.avatar_url,
+			}));
+			return Promise.resolve(Response.json({ users }));
+		}
+		if (url.startsWith("/api/anime/1/broadcast-notification")) {
+			if (init?.method === "POST") previewNotify = !previewNotify;
+			return Promise.resolve(Response.json({ subscribed: previewNotify }));
+		}
+		if (url.startsWith("/api/rooms/posts")) return Promise.resolve(Response.json({ posts: [], replies: [] }));
 		return originalFetch(input, init);
 	};
 	function interceptSubmit(event: SubmitEvent) {
@@ -132,7 +214,7 @@ $effect(() => {
 			<PostComposer username="viewer_0" avatarUrl={null} />
 			{#each groupLiveRuns([...posts].reverse()) as item (item.kind === "run" ? item.key : item.post.id)}
 				{#if item.kind === "run"}
-					<TimelineLiveRun posts={item.posts} room={item.room} currentUserId="preview-user-0" />
+					<TimelineLiveRun posts={item.posts} currentUserId="preview-user-0" />
 				{:else}
 					<PostRow post={item.post} currentUserId="preview-user-0" />
 				{/if}
