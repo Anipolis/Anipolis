@@ -343,3 +343,23 @@ export function resolveBroadcastEpisodeSlot(input: ResolveBroadcastEpisodeInput)
 	const slots = generateBroadcastEpisodeSlots({ ...input, today: target });
 	return slots.find((slot) => slot.date === input.date) ?? null;
 }
+
+/**
+ * しょぼい由来の話数がある枠の話数。話数はしょぼいが第一で、オーバーライドからはラベル（総集編など）を添える。
+ * しょぼい同期は同じ日の番組を1本しか残さないので、一挙放送の日も話数は1話分になる。オーバーライドに
+ * 複数話の範囲があり、しょぼいの話数がその範囲に入るときだけ、範囲を出す（#748）。範囲の外の話数は
+ * オーバーライドの日付か話数の入れ違いが疑われるので、しょぼいの話数のままにする
+ */
+export function sessionEpisodeSlot(
+	date: string,
+	sessionEpisode: number,
+	override: BroadcastRoomOverride | undefined,
+): BroadcastEpisodeSlot {
+	const label = normalizedBroadcastEpisodeLabel(override);
+	const start = override?.episode_start ?? null;
+	const end = override?.episode_end ?? null;
+	if (start != null && end != null && end > start && sessionEpisode >= start && sessionEpisode <= end) {
+		return { date, start, end, label };
+	}
+	return { date, start: sessionEpisode, end: sessionEpisode, label };
+}

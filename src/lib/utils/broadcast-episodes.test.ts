@@ -7,6 +7,7 @@ import {
 	generateBroadcastEpisodeSlots,
 	inferEpisodeNumbersBackward,
 	inferEpisodeNumbersForward,
+	sessionEpisodeSlot,
 } from "./broadcast-episodes";
 
 function slot(date: string, start: number | null = null, label: string | null = null): BroadcastEpisodeSlot {
@@ -114,6 +115,41 @@ describe("inferEpisodeNumbersForward", () => {
 		const slots = [slot("2026-07-07"), slot("2026-07-14", null, "特番"), slot("2026-07-21")];
 		expect(inferEpisodeNumbersForward(slots, new Map())).toBe(2);
 		expect(slots.map((s) => s.start)).toEqual([1, null, 2]);
+	});
+});
+
+describe("sessionEpisodeSlot", () => {
+	it("uses the Syobocal episode when there is no override", () => {
+		expect(sessionEpisodeSlot("2026-07-07", 10, undefined)).toEqual(slot("2026-07-07", 10));
+	});
+
+	it("adds the override label to the Syobocal episode (#102)", () => {
+		const recap = override({ room_date: "2026-07-07", episode_label: "特別編" });
+		expect(sessionEpisodeSlot("2026-07-07", 10, recap)).toEqual(slot("2026-07-07", 10, "特別編"));
+	});
+
+	it("shows the marathon range when it contains the Syobocal episode (#748)", () => {
+		const marathon = override({ room_date: "2026-07-07", episode_start: 1, episode_end: 3 });
+		for (const sessionEpisode of [1, 2, 3]) {
+			const result = sessionEpisodeSlot("2026-07-07", sessionEpisode, marathon);
+			expect(result).toEqual({ date: "2026-07-07", start: 1, end: 3, label: null });
+			expect(formatEpisodeSlotDisplay(result, "12")).toEqual({
+				episode: "第1話〜第3話",
+				total: null,
+				marathon: "一挙放送",
+				label: null,
+			});
+		}
+	});
+
+	it("keeps the Syobocal episode when it is outside the override range", () => {
+		const marathon = override({ room_date: "2026-07-07", episode_start: 1, episode_end: 3 });
+		expect(sessionEpisodeSlot("2026-07-07", 7, marathon)).toEqual(slot("2026-07-07", 7));
+	});
+
+	it("keeps the Syobocal episode for a single-episode override", () => {
+		const single = override({ room_date: "2026-07-07", episode_start: 5, episode_end: 5, episode_label: "特別編" });
+		expect(sessionEpisodeSlot("2026-07-07", 4, single)).toEqual(slot("2026-07-07", 4, "特別編"));
 	});
 });
 

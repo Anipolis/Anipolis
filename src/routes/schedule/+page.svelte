@@ -12,8 +12,8 @@ import type { Anime, BroadcastRoomOverride } from "#lib/types.ts";
 import {
 	type BroadcastEpisodeSlot,
 	formatEpisodeSlotDisplay,
-	normalizedBroadcastEpisodeLabel,
 	resolveBroadcastEpisodeSlot,
+	sessionEpisodeSlot,
 } from "#lib/utils/broadcast-episodes.ts";
 import {
 	broadcastTimeMinutes,
@@ -443,10 +443,9 @@ function currentEpisodeForSlot(
 	const sessionKey = `${anime.id}:${dateStr}`;
 	const sessionEpisode = data.sessionEpisodeNumbers[sessionKey];
 	if (sessionEpisode != null) {
-		// ラベル（総集編など）はオーバーライドから添える（ルームのログと同じ、#102）
+		// ラベル（総集編など）と一挙放送の範囲はオーバーライドから添える（#102・#748）
 		const override = overrides.find((item) => item.room_date.slice(0, 10) === dateStr);
-		const label = override ? normalizedBroadcastEpisodeLabel(override) : null;
-		return { date: dateStr, start: sessionEpisode, end: sessionEpisode, label };
+		return sessionEpisodeSlot(dateStr, sessionEpisode, override);
 	}
 	// 話数異常で番号を外した枠は補完もしない（誤った回を機械カウントで復活させない、#246）
 	if (suppressedEpisodeKeys.has(sessionKey)) return null;
