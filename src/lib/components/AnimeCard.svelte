@@ -123,7 +123,10 @@ function isAiringToday(): boolean {
 				title={score.value != null ? `${score.label}（押して変更）` : `${score.label}を付ける`}
 			>
 				<span class="anime-score-star" aria-hidden="true">★</span>
-				<span aria-hidden="true">{score.value ?? "—"}</span>
+				<!-- 未評価は薄い星だけにして、評価済みのカードと見分けられるようにする（#710） -->
+				{#if score.value != null}
+					<span aria-hidden="true">{score.value}</span>
+				{/if}
 			</button>
 		{:else}
 			<span
@@ -406,6 +409,11 @@ function isAiringToday(): boolean {
 .anime-score--none .anime-score-star {
 	color: inherit;
 	opacity: 0.6;
+}
+/* 未評価の星も押せる入口なので、ホバーと開いている間は濃くする */
+.anime-score-btn.anime-score--none:hover .anime-score-star,
+.anime-score-btn.anime-score--none[aria-expanded="true"] .anime-score-star {
+	opacity: 1;
 }
 .quick-add-btn {
 	display: flex;

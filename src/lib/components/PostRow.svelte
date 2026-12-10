@@ -182,7 +182,9 @@ function handleKeydown(event: KeyboardEvent) {
 				<PostText {content} collapsible inline>
 					{#snippet trailing()}
 						{#if !insideRoom && roomContext}
-							<a href={roomContext.href} class="post-inline-context" title={roomContext.title}
+							<!-- 間隔は margin ではなく空白で取る。折り返すと空白は行末で消え、リンクが本文の左端から始まる（#705） -->
+							<span class="post-inline-context-gap">{" "}</span
+							><a href={roomContext.href} class="post-inline-context" title={roomContext.title}
 								><span class="i-lucide-messages-square" aria-hidden="true"></span
 								><span class="post-context-title">{roomContext.title}</span></a
 							>
@@ -487,7 +489,6 @@ function handleKeydown(event: KeyboardEvent) {
 	align-items: center;
 	gap: 4px;
 	max-width: 160px;
-	margin-left: 10px;
 	vertical-align: baseline;
 	font-size: 11px;
 	line-height: 20px;
@@ -495,6 +496,10 @@ function handleKeydown(event: KeyboardEvent) {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+.post-inline-context-gap {
+	/* 空白（約 4px）と合わせて、本文とのあいだを約 10px にする */
+	word-spacing: 6px;
 }
 .post-inline-context:hover {
 	color: var(--color-accent);

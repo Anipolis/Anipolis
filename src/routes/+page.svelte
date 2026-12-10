@@ -1,5 +1,6 @@
 <script lang="ts">
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
+import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
 import Modal from "#lib/components/Modal.svelte";
@@ -201,8 +202,11 @@ $effect(() => {
 			<div class="home-guest">
 				<p>投稿は登録すると読めるようになります。</p>
 				<div class="home-guest-links">
-					<a href="/anime" class="btn btn-ghost">アニメを探す</a>
-					<a href="/schedule" class="btn btn-ghost">放送カレンダー</a>
+					<!-- 灰色の文字だけだと押せると分からないので、補助のボタン（灰色の枠）に記号を添える（#706） -->
+					<a href="/anime" class="btn btn-secondary"><AnimeIcon size={16} />アニメを探す</a>
+					<a href="/schedule" class="btn btn-secondary"
+						><span class="i-lucide-calendar" aria-hidden="true"></span>放送カレンダー</a
+					>
 				</div>
 			</div>
 		{:else if data.tab === "activity"}
@@ -446,6 +450,14 @@ $effect(() => {
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 8px;
+}
+.home-guest-links .btn {
+	/* 指で押す範囲は 40px 以上（ux-guidelines「スマホの余白と大きさ」） */
+	min-height: 40px;
+}
+.home-guest-links .i-lucide-calendar {
+	width: 16px;
+	height: 16px;
 }
 
 /* Compose modal（上から出るシート。背景・最前面への表示は Modal の <dialog> が受け持つ） */
