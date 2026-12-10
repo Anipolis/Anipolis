@@ -6,11 +6,11 @@ import type { PostController } from "./post-controller.svelte";
 
 interface Props {
 	controller: PostController;
-	/** Detail view: emphasize the count and let the author see who liked. */
-	detail?: boolean;
+	/** 行を開いているあいだ、投稿した本人は件数を押すと、いいねした人の一覧を見られる */
+	usersList?: boolean;
 }
 
-let { controller, detail = false }: Props = $props();
+let { controller, usersList = false }: Props = $props();
 
 const label = $derived(controller.likedByMe ? "いいね取り消し" : "いいね");
 
@@ -61,7 +61,7 @@ $effect(() => {
 
 <div class="post-footer-item post-footer-like">
 	<div class="reaction-action-group">
-		{#if detail && controller.isOwn && controller.likeCount > 0}
+		{#if usersList && controller.isOwn && controller.likeCount > 0}
 			<button
 				type="button"
 				class="reaction-count-button post-like-count reaction-count-hitbox"
@@ -83,7 +83,7 @@ $effect(() => {
 				</span>
 			</button>
 		{:else}
-			<span class="reaction-count-static" class:has-count={detail && displayedCount > 0}>
+			<span class="reaction-count-static">
 				{#if displayedCount > 0 || rolling}
 					<span
 						class="reaction-count-roll"

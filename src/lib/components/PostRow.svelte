@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
+import { type Snippet, untrack } from "svelte";
 import type { Post } from "#lib/types.ts";
 import {
 	formatBroadcastRelativeTime,
@@ -8,7 +8,7 @@ import {
 	formatPostDay,
 	formatRelativeTime,
 } from "#lib/utils/format.ts";
-import { getPostDisplayContent, getPostRoomContext } from "#lib/utils/post-presentation.ts";
+import { getPostDisplayContent, getPostPermalink, getPostRoomContext } from "#lib/utils/post-presentation.ts";
 import LikeButton from "./post/LikeButton.svelte";
 import PostActionBar from "./post/PostActionBar.svelte";
 import PostCwGuard from "./post/PostCwGuard.svelte";
@@ -43,6 +43,10 @@ interface Props {
 	onExpand?: () => void;
 	expanded?: boolean;
 	children?: Snippet;
+	/** 最初から開いておく（投稿 1 件のページ） */
+	defaultOpen?: boolean;
+	/** リンクで指した投稿として、左に線を引いて目立たせる（投稿 1 件のページ） */
+	highlight?: boolean;
 	/** この行から返信を送れたときに呼ぶ（親が返信の一覧を出しているとき、取り足すため） */
 	onReplied?: () => void;
 }
@@ -58,6 +62,8 @@ let {
 	onExpand,
 	expanded = false,
 	children,
+	defaultOpen = false,
+	highlight = false,
 	onReplied,
 }: Props = $props();
 
@@ -69,6 +75,8 @@ const controller = new PostController(
 const displayName = $derived(post.display_name || post.username);
 const content = $derived(getPostDisplayContent(post));
 const roomContext = $derived(getPostRoomContext(post));
+// 時刻と共有のリンク先。ルームの投稿はルームのその位置、普通の投稿は投稿 1 件のページ
+const permalink = $derived(getPostPermalink(post));
 // 投稿時刻: タイムラインは「3分前」のような相対時刻を名前の横に。実況画面（insideRoom）は時刻をアイコンの列（左端）に
 // そろえて出し、名前の横には日付（今日・昨日・10/21）を出す
 const headTime = $derived(insideRoom ? formatPostDay(post.created_at) : formatRelativeTime(post.created_at));
@@ -81,7 +89,7 @@ const broadcastRelativeTime = $derived(
 	broadcastStartAt ? formatBroadcastRelativeTime(post.created_at, broadcastStartAt) : null,
 );
 
-let showActions = $state(false);
+let showActions = $state(untrack(() => defaultOpen));
 const actionsOpen = $derived(showActions || expanded);
 // 返信の入力欄。返信ボタンで開け閉めする。行を閉じても書きかけは残る
 let replying = $state(false);
@@ -130,6 +138,7 @@ function handleKeydown(event: KeyboardEvent) {
 	class:post-row--join-next={joinNext}
 	class:post-row--quiet-like={quietLike}
 	class:post-row--selected={actionsOpen}
+	class:post-row--highlight={highlight}
 	class:post-row--deleting={controller.deleting}
 	class:post-row--modal-open={controller.modalOpen}
 	onclick={handleClick}
@@ -160,7 +169,7 @@ function handleKeydown(event: KeyboardEvent) {
 				<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="sm" />
 			</a>
 			<a href="/profile/{post.username}" class="post-row-name" title={displayName}>{displayName}</a>
-			<a href="/posts/{post.id}" class="post-row-time" title={postDateTime}
+			<a href={permalink} class="post-row-time" title={postDateTime}
 				><time datetime={post.created_at}>{headTime}</time></a
 			>
 			{#if !insideRoom && roomContext}
@@ -182,7 +191,7 @@ function handleKeydown(event: KeyboardEvent) {
 	<div class="post-row-main">
 		{#if showGutterTime}
 			<!-- 実況画面と、まとまりの続きの行は、アイコンの列に時刻を出す -->
-			<a href="/posts/{post.id}" class="post-row-gutter-time" title={postDateTime}
+			<a href={permalink} class="post-row-gutter-time" title={postDateTime}
 				><time datetime={post.created_at}>{formatPostClock(post.created_at)}</time></a
 			>
 		{/if}
@@ -194,7 +203,7 @@ function handleKeydown(event: KeyboardEvent) {
 				<PostEmbeds {controller} animeCard={!insideRoom && !roomContext} />
 			</PostCwGuard>
 		</div>
-		<LikeButton {controller} />
+		<LikeButton {controller} usersList={actionsOpen} />
 	</div>
 
 	<!-- 操作行を閉じたままのいいねでも見えるよう、展開ブロックの外に置く -->
@@ -216,7 +225,7 @@ function handleKeydown(event: KeyboardEvent) {
 					<span class="post-time">放送開始から {broadcastRelativeTime}</span>
 				{/if}
 				<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
-				<ShareMenu url="/posts/{post.id}" title="{displayName}の投稿" variant="quiet" placement="above" />
+				<ShareMenu url={permalink} title="{displayName}の投稿" variant="quiet" placement="above" />
 				{#if controller.isOwn}
 					<button
 						type="button"
@@ -283,6 +292,13 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row:hover,
 .post-row--selected {
 	background: var(--color-surface-hover);
+}
+/* 開いたまま出す行（投稿 1 件のページ）は、地の色を変えない */
+.post-row--highlight {
+	box-shadow: inset 3px 0 0 var(--color-accent);
+}
+.post-row--highlight.post-row--selected:not(:hover) {
+	background: none;
 }
 .post-row--modal-open {
 	z-index: 1100;

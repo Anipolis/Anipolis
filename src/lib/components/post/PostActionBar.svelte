@@ -1,20 +1,17 @@
 <script lang="ts">
 import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
 import { enhance } from "$app/forms";
-import LikeButton from "./LikeButton.svelte";
 import type { PostController } from "./post-controller.svelte";
 
 interface Props {
 	controller: PostController;
 	id?: string;
-	/** Detail view: include the like button and emphasized, clickable counts. */
-	detail?: boolean;
-	/** 渡すと、返信は投稿のページへ移らず、その場の入力欄を開け閉めするボタンになる */
-	onReply?: () => void;
+	/** 返信ボタンで、その場の入力欄を開け閉めする */
+	onReply: () => void;
 	replyOpen?: boolean;
 }
 
-let { controller, id, detail = false, onReply, replyOpen = false }: Props = $props();
+let { controller, id, onReply, replyOpen = false }: Props = $props();
 
 const post = $derived(controller.post);
 const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー" : "リポスト");
@@ -24,7 +21,14 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 <div class="post-footer" {id}>
 	<div class="post-footer-item">
 		<div class="reaction-action-group">
-			{#snippet replyIcon()}
+			<button
+				type="button"
+				class="post-action-btn post-reply-btn reaction-icon-hitbox"
+				aria-label="返信"
+				title="返信"
+				aria-expanded={replyOpen}
+				onclick={onReply}
+			>
 				<svg
 					width="15"
 					height="15"
@@ -38,30 +42,8 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 				>
 					<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
 				</svg>
-			{/snippet}
-			{#if onReply}
-				<button
-					type="button"
-					class="post-action-btn post-reply-btn reaction-icon-hitbox"
-					aria-label="返信"
-					title="返信"
-					aria-expanded={replyOpen}
-					onclick={onReply}
-				>
-					{@render replyIcon()}
-				</button>
-			{:else}
-				<a
-					href="/posts/{post.id}"
-					class="post-action-btn post-reply-btn reaction-icon-hitbox"
-					aria-label="返信"
-				>
-					{@render replyIcon()}
-				</a>
-			{/if}
-			<span class="reaction-count-static" class:has-count={detail && controller.replyCount > 0}
-				>{controller.replyCount > 0 ? controller.replyCount : ""}</span
-			>
+			</button>
+			<span class="reaction-count-static">{controller.replyCount > 0 ? controller.replyCount : ""}</span>
 		</div>
 	</div>
 
@@ -95,20 +77,16 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 					<path d="M21 13v2a4 4 0 0 1-4 4H3" />
 				</svg>
 			</button>
-			{#if detail}
-				{#if controller.repostCount > 0}
-					<button
-						type="button"
-						class="reaction-count-button post-repost-count reaction-count-hitbox"
-						aria-label="リポストしたユーザーを表示"
-						aria-expanded={controller.openReactionType === "repost"}
-						onclick={(event) => controller.openReactionPopover(event, "repost")}
-					>
-						{controller.repostCount}
-					</button>
-				{/if}
-			{:else}
-				<span class="reaction-count-static">{controller.repostCount > 0 ? controller.repostCount : ""}</span>
+			{#if controller.repostCount > 0}
+				<button
+					type="button"
+					class="reaction-count-button post-repost-count reaction-count-hitbox"
+					aria-label="リポストしたユーザーを表示"
+					aria-expanded={controller.openReactionType === "repost"}
+					onclick={(event) => controller.openReactionPopover(event, "repost")}
+				>
+					{controller.repostCount}
+				</button>
 			{/if}
 
 			{#if controller.repostMenuOpen}
@@ -187,10 +165,6 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 			{/if}
 		</div>
 	</div>
-
-	{#if detail}
-		<LikeButton {controller} detail />
-	{/if}
 
 	<div class="post-footer-item">
 		<form method="POST" action="?/bookmark" use:enhance={controller.handleBookmark}>

@@ -4,7 +4,6 @@ import type { Post } from "#lib/types.ts";
 import { makeTimelinePosts } from "./fixtures/timeline";
 import LiveRoomPostCard from "./LiveRoomPostCard.svelte";
 import PostComposer from "./PostComposer.svelte";
-import PostDetail from "./PostDetail.svelte";
 import PostRow from "./PostRow.svelte";
 
 vi.mock("$app/forms", () => ({ enhance: () => ({ destroy() {} }) }));
@@ -51,44 +50,30 @@ describe("shared reaction rows", () => {
 		expect(target.querySelector(".post-row-main .post-content")).not.toBeNull();
 		expect(target.querySelector('.post-row-main [aria-label="いいね"]')).not.toBeNull();
 	});
-	it("shows every reaction in the detail footer without timeline row chrome", async () => {
-		const target = document.body.appendChild(document.createElement("div"));
-		const component = mount(PostDetail, {
-			target,
-			props: { post: fixturePost(0), currentUserId: "preview-user-0" },
-		});
-		cleanup.push(() => unmount(component));
-		await tick();
-		expect(target.querySelector(".post-row")).toBeNull();
-		for (const label of ["返信", "リポスト", "いいね", "ブックマーク"]) {
-			expect(target.querySelector(`.post-footer [aria-label="${label}"]`)).not.toBeNull();
-		}
-		expect(target.querySelector(".post-display-name")?.textContent).toContain("@");
-	});
-	it.each([
-		["detail", PostDetail],
-		["timeline", PostRow],
-	] as const)("lays %s images out in rows of two sized by each image's own ratio", async (_, Component) => {
-		const urls = ["https://example.com/a.png", "https://example.com/b.png", "https://example.com/c.png"];
-		const target = document.body.appendChild(document.createElement("div"));
-		const component = mount(Component, {
-			target,
-			props: { post: { ...fixturePost(0), image_urls: urls } },
-		});
-		cleanup.push(() => unmount(component));
-		await tick();
-		const rows = [...target.querySelectorAll<HTMLElement>(".post-image-row")];
-		expect(rows.map((row) => row.querySelectorAll("img").length)).toEqual([2, 1]);
-		const img = rows[0]?.querySelector("img");
-		if (!img) throw new Error("Missing image");
-		Object.defineProperty(img, "naturalWidth", { value: 600 });
-		Object.defineProperty(img, "naturalHeight", { value: 1200 });
-		img.dispatchEvent(new Event("load"));
-		await tick();
-		expect(img.parentElement?.style.aspectRatio).toBe("0.5 / 1");
-		// 行の中で合計 1 になるよう割るので、隣（測る前は 4:3）と縦横比の割合で幅を分ける
-		expect(Number(img.parentElement?.style.flexGrow)).toBeCloseTo(0.5 / (0.5 + 4 / 3));
-	});
+	it.each([["timeline", PostRow]] as const)(
+		"lays %s images out in rows of two sized by each image's own ratio",
+		async (_, Component) => {
+			const urls = ["https://example.com/a.png", "https://example.com/b.png", "https://example.com/c.png"];
+			const target = document.body.appendChild(document.createElement("div"));
+			const component = mount(Component, {
+				target,
+				props: { post: { ...fixturePost(0), image_urls: urls } },
+			});
+			cleanup.push(() => unmount(component));
+			await tick();
+			const rows = [...target.querySelectorAll<HTMLElement>(".post-image-row")];
+			expect(rows.map((row) => row.querySelectorAll("img").length)).toEqual([2, 1]);
+			const img = rows[0]?.querySelector("img");
+			if (!img) throw new Error("Missing image");
+			Object.defineProperty(img, "naturalWidth", { value: 600 });
+			Object.defineProperty(img, "naturalHeight", { value: 1200 });
+			img.dispatchEvent(new Event("load"));
+			await tick();
+			expect(img.parentElement?.style.aspectRatio).toBe("0.5 / 1");
+			// 行の中で合計 1 になるよう割るので、隣（測る前は 4:3）と縦横比の割合で幅を分ける
+			expect(Number(img.parentElement?.style.flexGrow)).toBeCloseTo(0.5 / (0.5 + 4 / 3));
+		},
+	);
 	it("keeps a measured image ratio when the signed URL is reissued on reload", async () => {
 		const signed = (token: string) =>
 			`https://example.supabase.co/storage/v1/object/sign/post-images/u/a.png?token=${token}`;
@@ -199,7 +184,7 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 		quoted_post_id: null,
 	};
 
-	async function render(component: typeof PostRow | typeof PostDetail, post: ReturnType<typeof fixturePost>) {
+	async function render(component: typeof PostRow, post: ReturnType<typeof fixturePost>) {
 		const target = document.body.appendChild(document.createElement("div"));
 		const instance = mount(component, { target, props: { post } });
 		cleanup.push(() => unmount(instance));
@@ -207,10 +192,7 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 		return target;
 	}
 
-	for (const [name, component] of [
-		["タイムライン", PostRow],
-		["投稿詳細", PostDetail],
-	] as const) {
+	for (const [name, component] of [["タイムライン", PostRow]] as const) {
 		it(`${name}: 折り畳み中は本文だけでなく画像・引用も隠し、展開すると見せる`, async () => {
 			const post = { ...fixturePost(22), image_urls: ["https://example.com/spoiler.png"], quoted_post: null };
 			const target = await render(component, post);
@@ -257,10 +239,7 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 		expect(quote?.getAttribute("href")).toBe("/posts/quoted-1");
 	});
 
-	for (const [name, component] of [
-		["タイムライン", PostRow],
-		["投稿詳細", PostDetail],
-	] as const) {
+	for (const [name, component] of [["タイムライン", PostRow]] as const) {
 		it(`${name}: 引用リポストの作成画面でも、CW 付き投稿の本文をプレビューに出さない`, async () => {
 			const target = document.body.appendChild(document.createElement("div"));
 			const instance = mount(component, {
@@ -354,7 +333,7 @@ describe("引用枠の画像・作品名（#290）", () => {
 	}
 
 	async function renderQuote(
-		component: typeof PostRow | typeof PostDetail | typeof LiveRoomPostCard,
+		component: typeof PostRow | typeof LiveRoomPostCard,
 		quoted: NonNullable<Post["quoted_post"]>,
 		base: Post = fixturePost(0),
 	) {
@@ -372,7 +351,6 @@ describe("引用枠の画像・作品名（#290）", () => {
 
 	for (const [name, component] of [
 		["タイムライン", PostRow],
-		["投稿詳細", PostDetail],
 		["実況ルーム", LiveRoomPostCard],
 	] as const) {
 		it(`${name}: 画像だけの投稿の引用は、縮小した画像を出し（ラベルは出さない）、押すと元の投稿へ`, async () => {
@@ -653,7 +631,9 @@ describe("実況ルームの返信の続き（#325）", () => {
 				: Response.json({ replies: [reply("old-reply", "前からある返信")], nextCursor: null, hasMore: false });
 		});
 		vi.stubGlobal("fetch", fetchMock);
-		cleanup.push(async () => vi.unstubAllGlobals());
+		cleanup.push(async () => {
+			vi.unstubAllGlobals();
+		});
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, { target, props: { post: parent, currentUserId: "preview-user-0" } });
 		cleanup.push(() => unmount(component));
