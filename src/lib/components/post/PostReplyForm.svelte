@@ -8,21 +8,25 @@ import { page } from "$app/state";
 interface Props {
 	post: Pick<Post, "id" | "username" | "display_name">;
 	loggedIn: boolean;
+	/** 書きかけの本文。行を閉じても残るよう、行の側で持つ */
+	content: string;
+	/** 増えるたびに入力欄へ移す（返信ボタンを押したとき）。0 のあいだは移さない */
+	focusToken?: number;
 	onReplied: () => void;
 }
-let { post, loggedIn, onReplied }: Props = $props();
+let { post, loggedIn, content = $bindable(), focusToken = 0, onReplied }: Props = $props();
 
 const MAX_LENGTH = 280;
-let content = $state("");
 let submitting = $state(false);
 let errorMessage = $state("");
 const remaining = $derived(MAX_LENGTH - content.length);
 const canSubmit = $derived(content.trim().length > 0 && content.length <= MAX_LENGTH && !submitting);
 
-// 返信ボタンを押して開いた欄なので、すぐ書けるよう入力欄へ移す
-function focusOnOpen(node: HTMLTextAreaElement) {
-	node.focus({ preventScroll: true });
-}
+let input = $state<HTMLTextAreaElement>();
+// 返信ボタンを押したときだけ、すぐ書けるよう入力欄へ移す
+$effect(() => {
+	if (focusToken > 0) input?.focus({ preventScroll: true });
+});
 
 async function submit(event: SubmitEvent) {
 	event.preventDefault();
@@ -70,7 +74,7 @@ function handleKeydown(event: KeyboardEvent) {
 			maxlength={MAX_LENGTH + 10}
 			bind:value={content}
 			onkeydown={handleKeydown}
-			{@attach focusOnOpen}
+			bind:this={input}
 		></textarea>
 		<div class="post-reply-foot">
 			<span class="char-count {charCountClass(content.length, MAX_LENGTH)}">{remaining}</span>

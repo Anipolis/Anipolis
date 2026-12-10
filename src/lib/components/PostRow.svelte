@@ -31,8 +31,6 @@ interface Props {
 	 */
 	joinPrevious?: boolean;
 	joinNext?: boolean;
-	/** アイコンの列（左端）に時刻を出すか。省略時は実況画面とまとまりの続きの行で出す */
-	gutterTime?: boolean;
 	/** Inside a live room, which already shows the room and anime context. */
 	insideRoom?: boolean;
 	broadcastStartAt?: string | null;
@@ -56,7 +54,6 @@ let {
 	currentUserId = null,
 	joinPrevious = false,
 	joinNext = false,
-	gutterTime,
 	insideRoom = false,
 	broadcastStartAt = null,
 	onExpand,
@@ -80,7 +77,8 @@ const permalink = $derived(getPostPermalink(post));
 // 投稿時刻: タイムラインは「3分前」のような相対時刻を名前の横に。実況画面（insideRoom）は時刻をアイコンの列（左端）に
 // そろえて出し、名前の横には日付（今日・昨日・10/21）を出す
 const headTime = $derived(insideRoom ? formatPostDay(post.created_at) : formatRelativeTime(post.created_at));
-const showGutterTime = $derived(gutterTime ?? (joinPrevious || insideRoom));
+// アイコンの列（左端）の時刻は、実況ルームの行だけ
+const showGutterTime = $derived(insideRoom);
 const postDateTime = $derived(formatPostDateTime(post.created_at));
 // まとまりの続きの行は、空のいいねを並べると圧迫感があるので、ホバー・フォーカス・操作中だけ出す。
 // いいねが付いている・自分がいいねした投稿は常に出す
@@ -91,8 +89,16 @@ const broadcastRelativeTime = $derived(
 
 let showActions = $state(untrack(() => defaultOpen));
 const actionsOpen = $derived(showActions || expanded);
-// 返信の入力欄。返信ボタンで開け閉めする。行を閉じても書きかけは残る
-let replying = $state(false);
+// タイムラインの行は、操作の行（返信・リポスト・いいね・ブックマーク）を閉じていても出す。
+// 実況ルームの行は短い本文が続くので、開くまで本文といいねだけにする
+const barVisible = $derived(!insideRoom || actionsOpen);
+// 書きかけの返信。行を閉じても残るよう、入力欄ではなくここに持つ
+let replyDraft = $state("");
+// 返信ボタンで開いたときだけ、入力欄へ移す（行を押して開いたときは移さない。スマホでキーボードが出るため）
+let replyFocusToken = $state(0);
+$effect(() => {
+	if (!actionsOpen) replyFocusToken = 0;
+});
 // 自分が返信を送るたびに増やし、返信の一覧に最新の返信を取り足させる
 let replyRefreshKey = $state(0);
 
@@ -112,8 +118,16 @@ function handleClick(e: MouseEvent) {
 	toggleActions();
 }
 
+/** 返信ボタン: 閉じていれば開き、入力欄へ移す。開いていても閉じない */
+function openForReply() {
+	if (!actionsOpen) {
+		if (onExpand) onExpand();
+		else showActions = true;
+	}
+	replyFocusToken += 1;
+}
+
 function handleReplied() {
-	replying = false;
 	controller.replyAdded += 1;
 	replyRefreshKey += 1;
 	onReplied?.();
@@ -125,7 +139,8 @@ function toggleActions() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-	if (event.key === "Escape") showActions = false;
+	// 返信を書いている途中の Esc では閉じない
+	if (event.key === "Escape" && !(event.target instanceof HTMLTextAreaElement)) showActions = false;
 }
 </script>
 
@@ -156,11 +171,11 @@ function handleKeydown(event: KeyboardEvent) {
 			onclick={onExpand}
 		></button>
 	{:else}
-		<!-- 行を押すと、操作と返信がその場に開く（「…」は置かない） -->
+		<!-- 行を押すと、返信の入力欄と返信の一覧がその場に開く（「…」は置かない） -->
 		<button
 			type="button"
 			class="post-row-hitarea"
-			aria-label="投稿の操作"
+			aria-label="投稿の返信を表示"
 			aria-expanded={actionsOpen}
 			aria-controls="post-actions-{post.id}"
 			onclick={toggleActions}
@@ -208,7 +223,9 @@ function handleKeydown(event: KeyboardEvent) {
 					<PostEmbeds {controller} animeCard={!insideRoom && !roomContext} />
 				</PostCwGuard>
 			</div>
-			<LikeButton {controller} usersList={actionsOpen} />
+			{#if insideRoom}
+				<LikeButton {controller} usersList={actionsOpen} />
+			{/if}
 		</div>
 
 		<!-- 操作行を閉じたままのいいねでも見えるよう、展開ブロックの外に置く -->
@@ -216,49 +233,59 @@ function handleKeydown(event: KeyboardEvent) {
 			<div class="post-row-indent"><ReactionErrorNotice feedback={controller.reactionFeedback} /></div>
 		{/if}
 
-		{#if actionsOpen}
-			<!-- 操作（返信・リポスト・ブックマーク）と、放送開始からの時間・削除／通報を 1 行にまとめる。日時は名前の横に出している -->
+		{#if barVisible}
+			<!-- 操作（返信・リポスト・いいね・ブックマーク）。開いているあいだは、右端に共有と削除／通報が加わる -->
 			<div class="post-row-indent post-row-actions">
 				<PostActionBar
 					{controller}
 					id="post-actions-{post.id}"
-					onReply={() => (replying = !replying)}
-					replyOpen={replying}
+					onReply={openForReply}
+					replyOpen={actionsOpen}
+					like={!insideRoom}
+					usersList={actionsOpen}
 				/>
-				<div class="post-row-details">
-					{#if broadcastRelativeTime}
-						<span class="post-time">放送開始から {broadcastRelativeTime}</span>
-					{/if}
-					<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
-					<ShareMenu url={permalink} title="{displayName}の投稿" variant="quiet" placement="above" />
-					{#if controller.isOwn}
-						<button
-							type="button"
-							class="post-row-tool post-row-tool--danger"
-							aria-label="削除"
-							title="削除"
-							onclick={() => (controller.deleteModalOpen = true)}
-						>
-							<span class="i-lucide-trash-2" aria-hidden="true"></span>
-						</button>
-					{:else if controller.isLoggedIn}
-						<button
-							type="button"
-							class="post-row-tool"
-							aria-label="通報"
-							title="通報"
-							onclick={() => (controller.reportModalOpen = true)}
-						>
-							<span class="i-lucide-flag" aria-hidden="true"></span>
-						</button>
-					{/if}
-				</div>
+				{#if actionsOpen}
+					<div class="post-row-details">
+						{#if broadcastRelativeTime}
+							<span class="post-time">放送開始から {broadcastRelativeTime}</span>
+						{/if}
+						<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
+						<ShareMenu url={permalink} title="{displayName}の投稿" variant="quiet" placement="above" />
+						{#if controller.isOwn}
+							<button
+								type="button"
+								class="post-row-tool post-row-tool--danger"
+								aria-label="削除"
+								title="削除"
+								onclick={() => (controller.deleteModalOpen = true)}
+							>
+								<span class="i-lucide-trash-2" aria-hidden="true"></span>
+							</button>
+						{:else if controller.isLoggedIn}
+							<button
+								type="button"
+								class="post-row-tool"
+								aria-label="通報"
+								title="通報"
+								onclick={() => (controller.reportModalOpen = true)}
+							>
+								<span class="i-lucide-flag" aria-hidden="true"></span>
+							</button>
+						{/if}
+					</div>
+				{/if}
 			</div>
 		{/if}
 
-		{#if actionsOpen && replying}
+		{#if actionsOpen}
 			<div class="post-row-indent">
-				<PostReplyForm {post} loggedIn={controller.isLoggedIn} onReplied={handleReplied} />
+				<PostReplyForm
+					{post}
+					loggedIn={controller.isLoggedIn}
+					bind:content={replyDraft}
+					focusToken={replyFocusToken}
+					onReplied={handleReplied}
+				/>
 			</div>
 		{/if}
 	</div>
@@ -519,6 +546,10 @@ function handleKeydown(event: KeyboardEvent) {
 	gap: 20px;
 	padding-top: 6px;
 }
+/* 操作の行の中のいいねは、返信・リポストと同じく記号の右に件数を出す（本文の右に出すときは件数が左） */
+.post-row-indent :global(.post-footer .post-footer-like .reaction-action-group) {
+	flex-direction: row-reverse;
+}
 .post-row-actions {
 	display: flex;
 	align-items: center;
@@ -593,22 +624,6 @@ function handleKeydown(event: KeyboardEvent) {
 		width: 40px;
 		margin-right: -4px;
 		padding: 6.5px;
-	}
-}
-/*
- * スマホのタイムラインは、いいねを本文・画像の下の行の右端へ移し、本文と画像を右端まで使う（#704）。
- * 右端の位置（上の「…」の下）は広い幅と同じ。実況ルームの行は短い本文が続くので右の列のまま（ux-guidelines）
- */
-@media (max-width: 480px) {
-	.post-row:not(.post-row--room) .post-row-main {
-		flex-wrap: wrap;
-		row-gap: 0;
-	}
-	.post-row:not(.post-row--room) .post-row-body {
-		flex-basis: 100%;
-	}
-	.post-row:not(.post-row--room) .post-row-main :global(.post-footer-like) {
-		margin-left: auto;
 	}
 }
 @media (max-width: 640px) {

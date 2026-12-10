@@ -77,14 +77,15 @@ async function mountPage(data: ReturnType<typeof pageData>) {
 }
 
 describe("投稿 1 件のページ", () => {
-	it("タイムラインと同じ行を、操作を開いた状態で出す（専用の見た目も返信欄も持たない）", async () => {
+	it("タイムラインと同じ行を、開いた状態で出す（専用の見た目は持たない）", async () => {
 		const { target } = await mountPage(pageData(Promise.resolve({ post: fixture(0), parentPost: null })));
 		const rows = target.querySelectorAll(".post-row");
 		expect(rows).toHaveLength(1);
 		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(true);
 		expect(rows[0]?.querySelector('.post-footer [aria-label="返信"]')).not.toBeNull();
+		expect(rows[0]?.querySelector('[aria-label="共有"]')).not.toBeNull();
+		expect(rows[0]?.querySelector(".post-reply-form")).not.toBeNull();
 		expect(target.querySelector(".post-detail")).toBeNull();
-		expect(target.querySelector("textarea")).toBeNull();
 	});
 
 	it("返信のときは返信先を上に出し、指した返信だけを開いて目立たせる", async () => {
@@ -93,9 +94,9 @@ describe("投稿 1 件のページ", () => {
 		const rows = [...target.querySelectorAll(".post-row")];
 		expect(rows).toHaveLength(2);
 		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(false);
-		expect(rows[0]?.querySelector(".post-footer")).toBeNull();
+		expect(rows[0]?.querySelector(".post-reply-form")).toBeNull();
 		expect(rows[1]?.classList.contains("post-row--highlight")).toBe(true);
-		expect(rows[1]?.querySelector(".post-footer")).not.toBeNull();
+		expect(rows[1]?.querySelector(".post-reply-form")).not.toBeNull();
 	});
 
 	it("再取得中も、表示をスケルトンに戻さない（#296）", async () => {

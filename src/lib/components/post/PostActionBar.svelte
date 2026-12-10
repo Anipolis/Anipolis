@@ -1,6 +1,7 @@
 <script lang="ts">
 import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
 import { enhance } from "$app/forms";
+import LikeButton from "./LikeButton.svelte";
 import type { PostController } from "./post-controller.svelte";
 
 interface Props {
@@ -9,9 +10,13 @@ interface Props {
 	/** 返信ボタンで、その場の入力欄を開け閉めする */
 	onReply: () => void;
 	replyOpen?: boolean;
+	/** いいねをこの行に含める（タイムライン）。実況ルームは本文の右に出すので含めない */
+	like?: boolean;
+	/** 件数を押すと、いいね・リポストした人の一覧を出す */
+	usersList?: boolean;
 }
 
-let { controller, id, onReply, replyOpen = false }: Props = $props();
+let { controller, id, onReply, replyOpen = false, like = false, usersList = false }: Props = $props();
 
 const post = $derived(controller.post);
 const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー" : "リポスト");
@@ -77,7 +82,9 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 					<path d="M21 13v2a4 4 0 0 1-4 4H3" />
 				</svg>
 			</button>
-			{#if controller.repostCount > 0}
+			{#if controller.repostCount > 0 && !usersList}
+				<span class="reaction-count-static">{controller.repostCount}</span>
+			{:else if controller.repostCount > 0}
 				<button
 					type="button"
 					class="reaction-count-button post-repost-count reaction-count-hitbox"
@@ -165,6 +172,10 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 			{/if}
 		</div>
 	</div>
+
+	{#if like}
+		<LikeButton {controller} {usersList} />
+	{/if}
 
 	<div class="post-footer-item">
 		<form method="POST" action="?/bookmark" use:enhance={controller.handleBookmark}>

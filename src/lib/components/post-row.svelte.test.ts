@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe("shared reaction rows", () => {
-	it("reveals secondary actions by button and closes them with Escape", async () => {
+	it("keeps the action row visible and reveals share, delete and replies on open", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, {
 			target,
@@ -31,24 +31,34 @@ describe("shared reaction rows", () => {
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		expect(target.querySelector('[aria-label="返信"]')).toBeNull();
+		// タイムラインの行は、閉じていても返信・リポスト・いいね・ブックマークが出ている
+		for (const label of ["返信", "リポスト", "いいね", "ブックマーク"]) {
+			expect(target.querySelector(`.post-footer [aria-label="${label}"]`)).not.toBeNull();
+		}
+		expect(target.querySelector('[aria-label="共有"]')).toBeNull();
+		expect(target.querySelector(".post-reply-form")).toBeNull();
 		expect(target.querySelector(".anime-quote-card .anime-quote-title")?.textContent).toContain("星をめぐる旅");
-		target.querySelector<HTMLButtonElement>('[aria-label="投稿の操作"]')?.click();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
-		expect(target.querySelector('[aria-label="返信"]')).not.toBeNull();
+		// 開くと、共有・削除と返信の入力欄が加わる
+		expect(target.querySelector('[aria-label="共有"]')).not.toBeNull();
+		expect(target.querySelector('[aria-label="削除"]')).not.toBeNull();
+		expect(target.querySelector(".post-reply-form")).not.toBeNull();
 		expect(target.querySelector("time")?.getAttribute("datetime")).toBe("2026-09-08T12:00:00.000Z");
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 		await tick();
-		expect(target.querySelector('[aria-label="返信"]')).toBeNull();
+		expect(target.querySelector('[aria-label="共有"]')).toBeNull();
+		expect(target.querySelector('.post-footer [aria-label="返信"]')).not.toBeNull();
 	});
-	it("puts the author on the first line and the like beside the text", async () => {
+	it("puts the author on the first line and the like in the action row", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, { target, props: { post: fixturePost(0) } });
 		cleanup.push(() => unmount(component));
 		await tick();
 		expect(target.querySelector(".post-row-head .post-row-name")).not.toBeNull();
 		expect(target.querySelector(".post-row-main .post-content")).not.toBeNull();
-		expect(target.querySelector('.post-row-main [aria-label="いいね"]')).not.toBeNull();
+		expect(target.querySelector('.post-row-main [aria-label="いいね"]')).toBeNull();
+		expect(target.querySelector('.post-footer [aria-label="いいね"]')).not.toBeNull();
 	});
 	it.each([["timeline", PostRow]] as const)(
 		"lays %s images out in rows of two sized by each image's own ratio",
@@ -133,7 +143,7 @@ describe("shared reaction rows", () => {
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		target.querySelector<HTMLButtonElement>('[aria-label="投稿の操作"]')?.click();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
 		target.querySelector<HTMLButtonElement>('[aria-label="リポスト"]')?.click();
 		await tick();
@@ -249,7 +259,7 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 			cleanup.push(() => unmount(instance));
 			await tick();
 			// CW を折り畳んだまま 投稿の操作 → リポスト → 引用リポスト
-			target.querySelector<HTMLButtonElement>('[aria-label="投稿の操作"]')?.click();
+			target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 			await tick();
 			target.querySelector<HTMLButtonElement>('[aria-label="リポスト"]')?.click();
 			await tick();
@@ -276,7 +286,7 @@ describe("CW（ネタバレ注意）の保護（#317〜#319）", () => {
 		const instance = mount(PostRow, { target, props: { post, currentUserId: "preview-user-0" } });
 		cleanup.push(() => unmount(instance));
 		await tick();
-		target.querySelector<HTMLButtonElement>('[aria-label="投稿の操作"]')?.click();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
 		target.querySelector<HTMLButtonElement>('[aria-label="リポスト"]')?.click();
 		await tick();
@@ -641,20 +651,22 @@ describe("実況ルームの返信の続き（#325）", () => {
 		// 「…」も投稿のページへのリンクも無く、行を押すとその場に開く
 		expect(target.querySelector(".post-row-menu")).toBeNull();
 		expect(target.querySelector("a.post-row-hitarea")).toBeNull();
-		target.querySelector<HTMLButtonElement>('[aria-label="投稿の操作"]')?.click();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await vi.waitFor(() => expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(1));
-		expect(target.querySelector(".post-reply-form")).toBeNull();
-		target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')?.click();
-		await tick();
+		// 開くと入力欄が出ている。行を押して開いたときは入力欄へ移さず、返信ボタンで移す
 		const input = target.querySelector<HTMLTextAreaElement>(".post-reply-input");
 		if (!input) throw new Error("Missing reply input");
+		expect(document.activeElement).not.toBe(input);
+		target.querySelector<HTMLButtonElement>('.post-footer button[aria-label="返信"]')?.click();
+		await tick();
+		expect(document.activeElement).toBe(input);
 		input.value = "送った返信";
 		input.dispatchEvent(new Event("input", { bubbles: true }));
 		await tick();
 		target.querySelector<HTMLFormElement>(".post-reply-form")?.requestSubmit();
 		await vi.waitFor(() => expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(2));
 		expect((sent as FormData | null)?.get("parent_id")).toBe(parent.id);
-		expect(target.querySelector(".post-reply-form")).toBeNull();
+		expect(input.value).toBe("");
 		expect(target.querySelector(".post-footer .reaction-count-static")?.textContent).toBe("2");
 	});
 });
