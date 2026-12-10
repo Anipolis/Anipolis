@@ -464,7 +464,10 @@ function getMutedUserIdsCached(supabase: SupabaseClient<Database>, userId: strin
 /** get_post_counts（121）に一度に渡せる投稿 ID の上限。超えると RPC 全体が例外になる */
 const POST_COUNTS_RPC_MAX_IDS = 200;
 
-type PostCountsRow = Database["public"]["Functions"]["get_post_counts"]["Returns"][number];
+// quoted_by_me は migration 217 で増えた列。型ファイルを作り直すまでの間、ここで足しておく（217 より前の DB では返らない）
+type PostCountsRow = Database["public"]["Functions"]["get_post_counts"]["Returns"][number] & {
+	quoted_by_me?: boolean;
+};
 
 /**
  * 投稿の件数と自分の反応を、RPC の上限（200件）ごとに分けて取る（#323）。
@@ -624,6 +627,7 @@ export async function enrichPostsWithCounts(
 			reply_count: countsByPostId.get(raw["id"])?.reply_count ?? 0,
 			liked_by_me: countsByPostId.get(raw["id"])?.liked_by_me ?? false,
 			reposted_by_me: countsByPostId.get(raw["id"])?.reposted_by_me ?? false,
+			quoted_by_me: countsByPostId.get(raw["id"])?.quoted_by_me ?? false,
 			bookmarked_by_me: countsByPostId.get(raw["id"])?.bookmarked_by_me ?? false,
 		});
 		if (post.anime_quote && post.anime_id) {

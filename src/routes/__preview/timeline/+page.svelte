@@ -117,11 +117,30 @@ onMount(() => {
 		// 「リポストした人」の画面の見た目を確かめられるよう、引用とリポストした人の見本を返す
 		const quoteParent = /^\/api\/posts\/([^/]+)\/quotes/.exec(url)?.[1];
 		if (quoteParent) {
+			const original = posts.find((post) => post.id === quoteParent) ?? basePosts[0];
 			const quotes = basePosts.slice(0, 2).map((post, index) => ({
 				...post,
 				id: `${quoteParent}-quote-${index}`,
 				reply_count: 0,
 				anime_quote: null,
+				quoted_post_id: quoteParent,
+				quoted_post: original
+					? {
+							id: original.id,
+							content: original.content,
+							user_id: original.user_id,
+							created_at: original.created_at,
+							username: original.username,
+							display_name: original.display_name,
+							avatar_url: original.avatar_url,
+							cw_anime_id: null,
+							cw_anime: null,
+							image_urls: [],
+							anime_id: null,
+							anime: null,
+							quoted_post_id: null,
+						}
+					: null,
 			}));
 			return Promise.resolve(Response.json({ quotes }));
 		}

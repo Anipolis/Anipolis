@@ -15,6 +15,7 @@ export class PostController {
 	likedByMeLocal = $state<boolean | null>(null);
 	repostCountLocal = $state<number | null>(null);
 	repostedByMeLocal = $state<boolean | null>(null);
+	quotedByMeLocal = $state<boolean | null>(null);
 	bookmarkedByMeLocal = $state<boolean | null>(null);
 	/** この画面で自分が付けた返信の数（一覧を読み直すまで、返信数に足して出す） */
 	replyAdded = $state(0);
@@ -87,6 +88,10 @@ export class PostController {
 	}
 	get repostedByMe() {
 		return this.repostedByMeLocal ?? this.post.reposted_by_me;
+	}
+	/** 自分がこの投稿を引用しているか（リポストの記号に色を付ける。メニューの「リポストを取り消す」には関係しない） */
+	get quotedByMe() {
+		return this.quotedByMeLocal ?? this.post.quoted_by_me ?? false;
 	}
 	get replyCount() {
 		return this.post.reply_count + this.replyAdded;
@@ -302,7 +307,8 @@ export class PostController {
 			} else {
 				const count = this.repostCount;
 				this.closeQuoteModal();
-				this.repostedByMeLocal = true;
+				// 引用もリポストの数に入る。「そのままのリポスト」の状態（repostedByMe）は変えない
+				this.quotedByMeLocal = true;
 				this.repostCountLocal = count + 1;
 			}
 		} catch {

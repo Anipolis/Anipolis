@@ -41,8 +41,8 @@ $effect(() => {
 		load<ReactionUser>("reactions?type=repost", "users", "一覧を取得できませんでした"),
 	]).then(([quoteResult, userResult]) => {
 		if (cancelled) return;
-		// 一覧の中では、引用元（この投稿）のカードは繰り返さない
-		quotes = quoteResult.items.map((quote) => ({ ...quote, quoted_post: null }));
+		// 引用した投稿は、引用元（この投稿）のカードごと出す（何に対して書いたのかが分かるように）
+		quotes = quoteResult.items;
 		quotesError = quoteResult.error;
 		users = userResult.items;
 		usersError = userResult.error;

@@ -3323,6 +3323,8 @@ textarea {
 	font-family: inherit;
 	cursor: pointer;
 	text-align: left;
+	/* 「リポストを取り消す」が 2 行に折り返さないように、メニューの幅を文字に合わせる */
+	white-space: nowrap;
 	transition: background 0.12s;
 }
 
@@ -3331,6 +3333,11 @@ textarea {
 }
 
 .repost-menu-item + .repost-menu-item,
+/* メニューの中のフォームは幅いっぱいに広げ、行のどこを押しても効くようにする */
+.repost-dropdown form {
+	display: flex;
+}
+
 form + .repost-menu-item {
 	border-top: 1px solid var(--color-border, #313244);
 }

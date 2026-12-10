@@ -136,6 +136,8 @@ export interface Post {
 	reply_count: number;
 	liked_by_me: boolean;
 	reposted_by_me: boolean;
+	/** 自分がこの投稿を引用しているか（リポストの記号の色に使う。217 より前の DB では常に false） */
+	quoted_by_me?: boolean;
 	bookmarked_by_me: boolean;
 	anime_id: string | null;
 	broadcast_room_session_id: string | null;
@@ -488,6 +490,7 @@ export function toPost(
 		reply_count?: number;
 		liked_by_me?: boolean;
 		reposted_by_me?: boolean;
+		quoted_by_me?: boolean;
 		bookmarked_by_me?: boolean;
 	},
 ): Post {
@@ -532,6 +535,7 @@ export function toPost(
 		reply_count: counts?.reply_count ?? 0,
 		liked_by_me: counts?.liked_by_me ?? false,
 		reposted_by_me: counts?.reposted_by_me ?? false,
+		quoted_by_me: counts?.quoted_by_me ?? false,
 		bookmarked_by_me: counts?.bookmarked_by_me ?? false,
 		anime_id: raw.anime_id != null ? String(raw.anime_id) : null,
 		broadcast_room_session_id: raw.broadcast_room_session_id ?? null,

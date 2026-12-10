@@ -53,7 +53,7 @@ const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー
 			<button
 				type="button"
 				class="post-action-btn post-repost-btn reaction-icon-hitbox"
-				class:active={controller.repostedByMe}
+				class:active={controller.repostedByMe || controller.quotedByMe}
 				disabled={!controller.isLoggedIn}
 				aria-label={repostLabel}
 				title={repostLabel}

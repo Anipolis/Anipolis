@@ -177,3 +177,23 @@ describe("PostController delete", () => {
 		expect(update).toHaveBeenCalled();
 	});
 });
+
+describe("引用リポスト", () => {
+	it("引用するとリポストの数が増え、引用した印が付く（そのままのリポストの状態は変えない）", async () => {
+		const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+		vi.stubGlobal("fetch", fetchMock);
+		try {
+			const controller = new PostController(
+				() => makePost(),
+				() => "me",
+			);
+			controller.quoteText = "これは良い";
+			await controller.submitQuoteRepost();
+			expect(controller.repostCount).toBe(3);
+			expect(controller.quotedByMe).toBe(true);
+			expect(controller.repostedByMe).toBe(false);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+});
