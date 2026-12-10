@@ -1446,7 +1446,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 }
 .day-slots {
 	border: 1px solid var(--color-border);
-	border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+	border-radius: var(--radius-xs);
 	padding: 6px 0;
 	display: flex;
 	flex-direction: column;
