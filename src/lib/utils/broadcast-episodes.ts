@@ -114,13 +114,15 @@ function episodeIncrement(override: BroadcastRoomOverride | undefined): number {
 	return normalizedBroadcastEpisodeLabel(override) ? 0 : 1;
 }
 
+/** 話数の書き方（「第3話」「第1話〜第3話」）。ルームのログ・管理画面・カレンダーでそろえる */
+export function formatEpisodeRange(start: number, end: number): string {
+	return start === end ? `第${start}話` : `第${start}話〜第${end}話`;
+}
+
 export function formatBroadcastOverrideEpisodeSummary(override: BroadcastRoomOverride): string | null {
 	const label = normalizedBroadcastEpisodeLabel(override);
 	if (override.episode_start != null && override.episode_end != null) {
-		const episode =
-			override.episode_start === override.episode_end
-				? `第${override.episode_start}話`
-				: `第${override.episode_start}話〜第${override.episode_end}話`;
+		const episode = formatEpisodeRange(override.episode_start, override.episode_end);
 		const suffix = inferBroadcastOverrideKind(override) === "marathon" ? " 一挙放送" : "";
 		return label ? `${episode}${suffix} ${label}` : `${episode}${suffix}`;
 	}
@@ -133,6 +135,34 @@ export function isMarathonEpisodeSlot(slot: BroadcastEpisodeSlot): boolean {
 
 export function formatMarathonBadge(_slot: BroadcastEpisodeSlot): string {
 	return "一挙放送";
+}
+
+export interface EpisodeSlotDisplay {
+	/** 「第10話」「第1話〜第3話」。番号が無い枠（総集編など）は null */
+	episode: string | null;
+	/** 「全20話」。1話だけの枠で、総話数が分かり、番号が総話数を超えないときだけ */
+	total: string | null;
+	/** 「一挙放送」。話数の範囲を放送する枠だけ */
+	marathon: string | null;
+	/** 総集編・特別編などのラベル。話数の範囲と一緒に入っていても出す */
+	label: string | null;
+}
+
+/**
+ * カレンダーの1行に出す話数。「10/20」は日付に読めるので使わず、総話数が分からない作品も
+ * 同じ「第N話」にそろえる。一挙放送は「一挙放送」と範囲（「第1話〜第3話」）を別に返し、総話数は付けない
+ */
+export function formatEpisodeSlotDisplay(slot: BroadcastEpisodeSlot, totalEpisodes: string | null): EpisodeSlotDisplay {
+	const label = slot.label?.trim() || null;
+	if (slot.start == null || slot.end == null) return { episode: null, total: null, marathon: null, label };
+	const marathon = isMarathonEpisodeSlot(slot) ? formatMarathonBadge(slot) : null;
+	// 総話数を超える番号（通し番号や古い総話数）に総話数を添えると「第22話（全13話）」のような矛盾になる（#246）
+	const totalCount = totalEpisodes ? Number.parseInt(totalEpisodes, 10) : Number.NaN;
+	const total =
+		marathon === null && Number.isInteger(totalCount) && totalCount > 0 && slot.end <= totalCount
+			? `全${totalCount}話`
+			: null;
+	return { episode: formatEpisodeRange(slot.start, slot.end), total, marathon, label };
 }
 
 export function generateBroadcastEpisodeSlots({
