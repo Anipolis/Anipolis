@@ -505,7 +505,7 @@ function formatCompactDate(iso: string) {
 					<span class="room-header-station">{broadcastMetaLine}</span>
 				{/if}
 				<span class="event-posts-count">{postCountLabel}件の投稿</span>
-				<!-- 接続状態は、問題があるとき（15秒ごとの更新に落ちた・止まった・失敗・オフライン・再接続中）だけ出す -->
+				<!-- 更新が止まったとき（取得の失敗・一定時間届かない・回線切れ）だけ「更新が止まっています」を出す -->
 				{#if status === "open"}
 					<RoomConnectionStatus
 						connection={feed.connection}

@@ -28,6 +28,14 @@
 	--radius-sm: 12px;
 	--radius: 18px;
 	--radius-lg: 28px;
+	/* 文字の大きさの段階（使いどころは下のコメントと docs/ux-guidelines.md「文字の大きさ」） */
+	--text-2xs: 0.6875rem;
+	--text-xs: 0.75rem;
+	--text-sm: 0.8125rem;
+	--text-base: 0.875rem;
+	--text-md: 1rem;
+	--text-lg: 1.25rem;
+	--text-xl: 1.5rem;
 	--color-primary: var(--color-accent);
 	--color-hover: var(--color-surface-hover);
 	--color-bg-card: var(--color-surface);
@@ -67,6 +75,23 @@
 
 /*
 円とピルは corner-shape: round で描く。カード・モーダル・入力欄等の面は既定の squircle で描く。通常の円弧は corner-shape を解さないブラウザの表示として扱う。border-radius を高さの半分以上にする要素は corner-shape: round を併記する。半径は --radius-xs、--radius-sm、--radius、--radius-lg のトークンを参照して記述する。入れ子の面の半径は外側から余白を差し引いた値を上限とする。押すと何かが起きるボタンは、主ボタンも補助のボタンも --radius-sm の角丸とする。選ぶもの・状態を表すもの（タグ、チップ、バッジ、スイッチ）はピル、アバターとアイコンだけのボタンは円とする（docs/ux-guidelines.md「ボタンとタグの形」）。
+*/
+
+/*
+文字の大きさは --text-* の7段階から選ぶ（docs/ux-guidelines.md「文字の大きさ」）。
+  --text-2xs 11px: 小さなバッジ（LIVE・キャンセル済み）、権利表記、★の点数、最新話の日付など、読まなくても困らない添え書き
+  --text-xs  12px: 補足と小さなラベル（数字の下の説明、作品情報の項目名、ハンドル、日付、段の小見出し）、タグ・チップ
+  --text-sm  13px: 情報の値（作品情報の中身、放送状態の行）、補足の文、エラー・完了のお知らせ、小さなボタン
+  --text-base 14px: ボタン・タブの文字、一覧の名前・題名、あらすじなどの説明文、副題
+  --text-md  16px: 段の見出し（h2）、大きなボタン、文字を打つ欄とプルダウン（指で操作する端末で 16px 以上の決まり）
+  --text-lg  20px: スマホ幅のページの題名、狭い列の大きな数字
+  --text-xl  24px: ページの題名、大きな数字（スコア・登録者数）
+本文の 15px（body の既定と投稿の本文、「投稿の名前と本文」）は段階に入れず、本文の決まりとして残す。投稿の名前の 13px・12px は --text-sm・--text-xs に当たる。
+--text・--text-muted・--text-secondary は色の別名で、大きさの段階とは別物。
+UnoCSS（presetWind3）の text-xs 等のクラスは値が違う（text-xs 12px は同じ、text-sm 14px、text-base 16px、text-lg 18px、text-xl 20px、2xs は無い）。
+クラスの方は今使っていないので theme は変えず、大きさは --text-* で書く。
+太さは役割で決める: 本文 400〜500（body の既定は 500）、名前・見出し・ボタン・タブ 700、大きな数字と赤い小さなバッジだけ 900。
+読み込んでいる太さは 400・500・700・900 だけなので、600 は 700、750・800 は 900 と同じに描かれる。
 */
 *,
 ::before,
