@@ -402,10 +402,11 @@ function handleKeydown(event: KeyboardEvent) {
  * タイムライン（フォローした人の投稿を読む場所）は、誰の投稿かを先に見せるため名前を本文の色・太字にする。
  * 実況ルーム（insideRoom）は本文が主役なので、名前は薄い小さな文字のまま（ux-guidelines）
  */
+/* タイムラインで太字にするのは名前だけ（時刻・ルーム名・リポストの表示は薄い色の普通の太さ） */
 .post-row:not(.post-row--room) .post-row-name {
 	color: var(--color-text);
-	font-size: 13px;
-	font-weight: 600;
+	font-size: 14px;
+	font-weight: 700;
 }
 .post-row:not(.post-row--room) .post-row-name:hover {
 	color: var(--color-text);
@@ -523,8 +524,8 @@ function handleKeydown(event: KeyboardEvent) {
 	flex: 0 100 auto;
 	min-width: 0;
 	color: var(--color-text-muted);
-	font-size: 11px;
-	font-weight: 700;
+	font-size: 12px;
+	font-weight: 400;
 	line-height: 20px;
 	text-decoration: none;
 }

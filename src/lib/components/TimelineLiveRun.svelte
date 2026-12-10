@@ -48,7 +48,7 @@ const room = $derived(getPostRoomContext(first));
 	border-radius: var(--radius-xs);
 	color: var(--color-text-muted);
 	font-size: 12px;
-	font-weight: 700;
+	font-weight: 500;
 	text-decoration: none;
 	white-space: nowrap;
 }
