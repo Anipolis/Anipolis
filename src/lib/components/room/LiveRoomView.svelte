@@ -200,6 +200,7 @@ async function handleComposerPosted() {
 	// 自分の投稿は最新の位置で見せる（上の方を読んでいても最新へ戻す）
 	isFollowingLatest = true;
 	unreadNewPostCount = 0;
+	void focusLatestPost();
 	// 自分の投稿は、ライブ更新と同じ差分APIで反映する（invalidateAll は load 全体の再実行で重い）
 	void feed.fetchNewPosts();
 }
