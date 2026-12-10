@@ -1165,7 +1165,8 @@ function formatCompactDate(iso: string) {
 	display: flex;
 	align-items: center;
 	min-width: 0;
-	font-size: 15px;
+	/* ページの題名。右の列のない狭い列なので --text-lg（app.css の文字サイズの段階） */
+	font-size: var(--text-lg);
 	font-weight: 700;
 	color: var(--color-text);
 	white-space: nowrap;

@@ -239,10 +239,6 @@ const handleUndoProgress: SubmitFunction = () => {
 			</button>
 		</div>
 	{/if}
-	{#if isEpisodeRoom}
-		<!-- 注意は投稿欄の上に小さく出す（横に並べると、打つ場所の幅を削る） -->
-		<p class="composer-note">タイムラインにも表示されます</p>
-	{/if}
 	<form method="POST" action="?/createPost" use:enhance={handleCreatePost} bind:this={composerFormEl}>
 		<div class="composer-body">
 			<!-- 枠は外側の箱に付ける（textarea に付けると、高さの自動調整が枠の分だけ足りず、打つたびに少し動く） -->
@@ -287,11 +283,15 @@ const handleUndoProgress: SubmitFunction = () => {
 			</div>
 		</div>
 	</form>
+	{#if isEpisodeRoom}
+		<!-- 注意は投稿欄の下に小さく出す（上に置くと、実況の一覧と投稿欄の間に割り込む。横に並べると、打つ場所の幅を削る） -->
+		<p class="composer-note">タイムラインにも表示されます</p>
+	{/if}
 </div>
 
 <style>
 .composer-note {
-	margin: 0 0 4px;
+	margin: 4px 0 0;
 	font-size: 11px;
 	line-height: 1.4;
 	color: var(--color-text-muted);
