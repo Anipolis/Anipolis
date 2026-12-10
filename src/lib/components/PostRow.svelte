@@ -405,8 +405,12 @@ function handleKeydown(event: KeyboardEvent) {
 /* タイムラインで太字にするのは名前だけ（時刻・ルーム名・リポストの表示は薄い色の普通の太さ） */
 .post-row:not(.post-row--room) .post-row-name {
 	color: var(--color-text);
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 700;
+}
+/* 本文は普通の太さにして、名前との差を付ける（サイトの基本は 500） */
+.post-row:not(.post-row--room) .post-row-body :global(.post-content) {
+	font-weight: 400;
 }
 .post-row:not(.post-row--room) .post-row-name:hover {
 	color: var(--color-text);
