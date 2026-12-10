@@ -7,7 +7,37 @@ interface Options {
 export function timelineScroll(node: HTMLElement, options: Options) {
 	let anchor: HTMLElement | undefined;
 	let offset = 0;
+	// 押して開け閉めした行。この行の高さが変わったとき（操作や返信が開く・返信が読み込まれる）は、
+	// 最新へ寄せずに行の上端を動かさない。追従中に最新へ寄せると、行が上へ開いたように見える
+	let opened: HTMLElement | undefined;
+	let openedHeight = 0;
+	let openedOffset = 0;
+	function rememberOpened() {
+		if (!opened?.isConnected) return;
+		openedOffset = opened.getBoundingClientRect().top - node.getBoundingClientRect().top;
+	}
+	function handleClick(event: MouseEvent) {
+		const row = (event.target as Element | null)?.closest<HTMLElement>("[data-post-id]");
+		if (!row || !node.contains(row)) return;
+		opened = row;
+		openedHeight = row.getBoundingClientRect().height;
+		rememberOpened();
+	}
+	/** 押した行の高さが変わっていたら、上端を保って下へ開く。入りきらない分だけ、行の上端が隠れない範囲で送る */
+	function keepOpenedRow(): boolean {
+		if (!opened?.isConnected) return false;
+		const height = opened.getBoundingClientRect().height;
+		if (height === openedHeight) return false;
+		openedHeight = height;
+		const view = node.getBoundingClientRect();
+		node.scrollTop += opened.getBoundingClientRect().top - view.top - openedOffset;
+		const row = opened.getBoundingClientRect();
+		const below = row.bottom - view.bottom;
+		if (below > 0) node.scrollTop += Math.min(below, Math.max(0, row.top - view.top));
+		return true;
+	}
 	function remember() {
+		rememberOpened();
 		const top = node.getBoundingClientRect().top;
 		anchor = Array.from(node.querySelectorAll<HTMLElement>("[data-post-id]")).find(
 			(post) => post.getBoundingClientRect().bottom > top,
@@ -15,6 +45,10 @@ export function timelineScroll(node: HTMLElement, options: Options) {
 		if (anchor) offset = anchor.getBoundingClientRect().top - top;
 	}
 	function restore() {
+		if (keepOpenedRow()) {
+			remember();
+			return;
+		}
 		if (options.following) {
 			node.scrollTop = options.newestFirst ? 0 : node.scrollHeight;
 		} else if (anchor?.isConnected) {
@@ -27,6 +61,7 @@ export function timelineScroll(node: HTMLElement, options: Options) {
 	observer.observe(node);
 	if (node.firstElementChild) observer.observe(node.firstElementChild);
 	node.addEventListener("scroll", remember);
+	node.addEventListener("click", handleClick);
 	remember();
 	return {
 		update(next: Options) {
@@ -40,6 +75,7 @@ export function timelineScroll(node: HTMLElement, options: Options) {
 		destroy() {
 			observer.disconnect();
 			node.removeEventListener("scroll", remember);
+			node.removeEventListener("click", handleClick);
 		},
 	};
 }
