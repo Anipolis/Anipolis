@@ -96,6 +96,9 @@ let replying = $state(false);
 // 自分が返信を送るたびに増やし、返信の一覧に最新の返信を取り足させる
 let replyRefreshKey = $state(0);
 
+// 返信の一覧をこの行が出しているか（樹形図の幹の線を引く）
+const showsThread = $derived(actionsOpen && !onExpand && controller.replyCount > 0);
+
 function handleClick(e: MouseEvent) {
 	const target = e.target as HTMLElement;
 	if (target.closest("a, button, input, textarea, select, form")) return;
@@ -139,6 +142,7 @@ function handleKeydown(event: KeyboardEvent) {
 	class:post-row--quiet-like={quietLike}
 	class:post-row--selected={actionsOpen}
 	class:post-row--highlight={highlight}
+	class:post-row--thread={showsThread}
 	class:post-row--deleting={controller.deleting}
 	class:post-row--modal-open={controller.modalOpen}
 	onclick={handleClick}
@@ -188,74 +192,77 @@ function handleKeydown(event: KeyboardEvent) {
 		</div>
 	{/if}
 
-	<div class="post-row-main">
-		{#if showGutterTime}
-			<!-- 実況画面と、まとまりの続きの行は、アイコンの列に時刻を出す -->
-			<a href={permalink} class="post-row-gutter-time" title={postDateTime}
-				><time datetime={post.created_at}>{formatPostClock(post.created_at)}</time></a
-			>
-		{/if}
-		<div class="post-row-body">
-			<!-- CW 中は本文と画像・引用・トレード結果をまとめて隠す（#318） -->
-			<PostCwGuard {post}>
-				<PostText {content} collapsible />
-				<!-- 引用した作品は本文の下にカードで出す（ルームの投稿は名前の行のルームリンクだけ） -->
-				<PostEmbeds {controller} animeCard={!insideRoom && !roomContext} />
-			</PostCwGuard>
-		</div>
-		<LikeButton {controller} usersList={actionsOpen} />
-	</div>
-
-	<!-- 操作行を閉じたままのいいねでも見えるよう、展開ブロックの外に置く -->
-	{#if controller.reactionFeedback.message}
-		<div class="post-row-indent"><ReactionErrorNotice feedback={controller.reactionFeedback} /></div>
-	{/if}
-
-	{#if actionsOpen}
-		<!-- 操作（返信・リポスト・ブックマーク）と、放送開始からの時間・削除／通報を 1 行にまとめる。日時は名前の横に出している -->
-		<div class="post-row-indent post-row-actions">
-			<PostActionBar
-				{controller}
-				id="post-actions-{post.id}"
-				onReply={() => (replying = !replying)}
-				replyOpen={replying}
-			/>
-			<div class="post-row-details">
-				{#if broadcastRelativeTime}
-					<span class="post-time">放送開始から {broadcastRelativeTime}</span>
-				{/if}
-				<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
-				<ShareMenu url={permalink} title="{displayName}の投稿" variant="quiet" placement="above" />
-				{#if controller.isOwn}
-					<button
-						type="button"
-						class="post-row-tool post-row-tool--danger"
-						aria-label="削除"
-						title="削除"
-						onclick={() => (controller.deleteModalOpen = true)}
-					>
-						<span class="i-lucide-trash-2" aria-hidden="true"></span>
-					</button>
-				{:else if controller.isLoggedIn}
-					<button
-						type="button"
-						class="post-row-tool"
-						aria-label="通報"
-						title="通報"
-						onclick={() => (controller.reportModalOpen = true)}
-					>
-						<span class="i-lucide-flag" aria-hidden="true"></span>
-					</button>
-				{/if}
+	<!-- 返信の一覧を出しているあいだ、アイコンの下から一覧まで幹の線を引く（.post-row--thread） -->
+	<div class="post-row-upper">
+		<div class="post-row-main">
+			{#if showGutterTime}
+				<!-- 実況画面と、まとまりの続きの行は、アイコンの列に時刻を出す -->
+				<a href={permalink} class="post-row-gutter-time" title={postDateTime}
+					><time datetime={post.created_at}>{formatPostClock(post.created_at)}</time></a
+				>
+			{/if}
+			<div class="post-row-body">
+				<!-- CW 中は本文と画像・引用・トレード結果をまとめて隠す（#318） -->
+				<PostCwGuard {post}>
+					<PostText {content} collapsible />
+					<!-- 引用した作品は本文の下にカードで出す（ルームの投稿は名前の行のルームリンクだけ） -->
+					<PostEmbeds {controller} animeCard={!insideRoom && !roomContext} />
+				</PostCwGuard>
 			</div>
+			<LikeButton {controller} usersList={actionsOpen} />
 		</div>
-	{/if}
 
-	{#if actionsOpen && replying}
-		<div class="post-row-indent">
-			<PostReplyForm {post} loggedIn={controller.isLoggedIn} onReplied={handleReplied} />
-		</div>
-	{/if}
+		<!-- 操作行を閉じたままのいいねでも見えるよう、展開ブロックの外に置く -->
+		{#if controller.reactionFeedback.message}
+			<div class="post-row-indent"><ReactionErrorNotice feedback={controller.reactionFeedback} /></div>
+		{/if}
+
+		{#if actionsOpen}
+			<!-- 操作（返信・リポスト・ブックマーク）と、放送開始からの時間・削除／通報を 1 行にまとめる。日時は名前の横に出している -->
+			<div class="post-row-indent post-row-actions">
+				<PostActionBar
+					{controller}
+					id="post-actions-{post.id}"
+					onReply={() => (replying = !replying)}
+					replyOpen={replying}
+				/>
+				<div class="post-row-details">
+					{#if broadcastRelativeTime}
+						<span class="post-time">放送開始から {broadcastRelativeTime}</span>
+					{/if}
+					<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
+					<ShareMenu url={permalink} title="{displayName}の投稿" variant="quiet" placement="above" />
+					{#if controller.isOwn}
+						<button
+							type="button"
+							class="post-row-tool post-row-tool--danger"
+							aria-label="削除"
+							title="削除"
+							onclick={() => (controller.deleteModalOpen = true)}
+						>
+							<span class="i-lucide-trash-2" aria-hidden="true"></span>
+						</button>
+					{:else if controller.isLoggedIn}
+						<button
+							type="button"
+							class="post-row-tool"
+							aria-label="通報"
+							title="通報"
+							onclick={() => (controller.reportModalOpen = true)}
+						>
+							<span class="i-lucide-flag" aria-hidden="true"></span>
+						</button>
+					{/if}
+				</div>
+			</div>
+		{/if}
+
+		{#if actionsOpen && replying}
+			<div class="post-row-indent">
+				<PostReplyForm {post} loggedIn={controller.isLoggedIn} onReplied={handleReplied} />
+			</div>
+		{/if}
+	</div>
 
 	{#if expanded && children}
 		<div class="post-row-indent">{@render children()}</div>
@@ -403,6 +410,24 @@ function handleKeydown(event: KeyboardEvent) {
 /* 連投の時刻はほとんど同じなので、知りたいときだけ（ホバー・フォーカス・操作中）出す。タッチでは行をタップすると出る */
 .post-row:not(:hover):not(:focus-within):not(.post-row--selected) .post-row-gutter-time {
 	visibility: hidden;
+}
+
+/*
+ * 返信の樹形図: アイコンの中心の下から、返信の一覧まで幹の線を下ろす。
+ * 枝（各返信のアイコンへの曲がった線）は PostReplies が引く。線の位置と太さは --post-thread-* でそろえる
+ */
+.post-row {
+	--post-thread-x: calc(var(--post-row-avatar) / 2 - 1px);
+	--post-thread-line: 2px solid var(--color-border-hover);
+}
+.post-row--thread > .post-row-upper::before {
+	content: "";
+	position: absolute;
+	top: 4px;
+	/* 返信の一覧の上の余白（6px）まで届かせる */
+	bottom: -6px;
+	left: var(--post-thread-x);
+	border-left: var(--post-thread-line);
 }
 
 /* Text and like share the second line; the like stays pinned to the right edge. */
