@@ -169,6 +169,23 @@ describe("home page quote flow (#294)", () => {
 		target.remove();
 	});
 
+	it("leaves posting to the FAB on narrow screens only while logged in (#508)", async () => {
+		const props = $state({ data: pageData(null) });
+		const target = document.createElement("div");
+		document.body.appendChild(target);
+		const component = mount(HomePage, { target, props: props as never });
+		await settle();
+		// 960px 以下で隠す印（FAB と同じ条件）。ログイン中だけに付け、未ログインの案内は隠さない
+		expect(desktopComposer(target).classList.contains("composer-desktop--fab")).toBe(true);
+
+		props.data = { ...pageData(null), profile: null, session: null, user: null } as never;
+		await settle();
+		expect(desktopComposer(target).classList.contains("composer-desktop--fab")).toBe(false);
+
+		await unmount(component);
+		target.remove();
+	});
+
 	it("cleans the quote params from the URL without re-running the page load", async () => {
 		const props = $state({ data: pageData(QUOTED_ANIME) });
 		const target = document.createElement("div");
