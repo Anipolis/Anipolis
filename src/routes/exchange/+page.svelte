@@ -744,7 +744,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 .exchange-tag-chip--selected {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 
 .exchange-tag-chip--locked:not(.exchange-tag-chip--selected) {
@@ -850,7 +850,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	padding: 0 18px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-weight: 700;
 	white-space: nowrap;
 }

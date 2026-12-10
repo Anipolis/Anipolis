@@ -828,7 +828,7 @@ function formatCompactDate(iso: string) {
 	border-radius: 999px;
 	corner-shape: round;
 	background: var(--color-primary);
-	color: white;
+	color: var(--color-on-accent);
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }

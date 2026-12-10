@@ -713,7 +713,7 @@ async function handlePasskeyLogin(): Promise<void> {
 	border-radius: 999px;
 	corner-shape: round;
 	background: var(--accent);
-	color: var(--color-bg);
+	color: var(--color-on-accent);
 	font-size: 0.68rem;
 	font-weight: 700;
 	line-height: 1.5;

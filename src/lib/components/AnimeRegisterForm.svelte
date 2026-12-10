@@ -752,7 +752,7 @@ async function handleFileChange(e: Event) {
 }
 .tag-btn.selected {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-color: var(--color-accent);
 }
 
@@ -776,7 +776,7 @@ async function handleFileChange(e: Event) {
 }
 .tag-add-btn:hover {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-color: var(--color-accent);
 }
 .tag-chips {
@@ -793,7 +793,7 @@ async function handleFileChange(e: Event) {
 	border-radius: 999px;
 	corner-shape: round;
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-size: 0.8rem;
 }
 .chip-remove {
@@ -820,7 +820,7 @@ async function handleFileChange(e: Event) {
 	padding: 10px 28px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border: none;
 	font-size: 0.9rem;
 	font-weight: 600;

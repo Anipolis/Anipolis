@@ -511,7 +511,7 @@ form {
 .status-grid button.active {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
-	color: var(--color-bg);
+	color: var(--color-on-accent);
 	font-weight: 800;
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 20%, transparent);
 }

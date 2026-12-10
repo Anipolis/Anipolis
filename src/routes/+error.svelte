@@ -77,12 +77,12 @@ import { page } from "$app/state";
 
 .btn-primary {
 	background: var(--color-accent);
-	color: white;
+	color: var(--color-on-accent);
 }
 
 .btn-primary:hover {
 	background: var(--color-accent-hover);
 	text-decoration: none;
-	color: white;
+	color: var(--color-on-accent);
 }
 </style>
