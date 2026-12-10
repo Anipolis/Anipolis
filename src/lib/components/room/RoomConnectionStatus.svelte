@@ -1,17 +1,14 @@
 <script lang="ts">
 import {
 	deriveRoomConnectionPhase,
-	formatRelativeTime,
-	ROOM_CONNECTION_PHASE_LABELS,
-	ROOM_CONNECTION_PHASE_TONES,
+	isRoomUpdateStopped,
 	type RoomConnectionState,
-	shouldOfferManualReconnect,
-	shouldShowRoomConnectionStatus,
-	shouldShowRoomLastUpdate,
 } from "#lib/utils/room-connection.ts";
 
 /**
- * ルームのライブ更新の接続状態。問題があるとき（定期取得に落ちた・止まった・失敗・オフライン・再接続中）だけ出す
+ * ルームのライブ更新が止まったときだけ出す「更新が止まっています」。
+ * 普段は何も出さない。定期取得で追従している間や自動で再接続している間も、投稿は届いているので出さない。
+ * 全体が押せるボタンで、押すと取り直す（取り直している間だけ記号が回る）
  */
 interface Props {
 	connection: RoomConnectionState;
@@ -23,137 +20,51 @@ interface Props {
 }
 let { connection, now, staleAfterMs, reconnecting, onreconnect }: Props = $props();
 
-const phase = $derived(deriveRoomConnectionPhase(connection, now, staleAfterMs));
-const label = $derived(ROOM_CONNECTION_PHASE_LABELS[phase]);
-const tone = $derived(ROOM_CONNECTION_PHASE_TONES[phase]);
-const needsAttention = $derived(shouldOfferManualReconnect(phase));
-const lastUpdateLabel = $derived(formatRelativeTime(connection.lastSuccessAt, now));
+const stopped = $derived(isRoomUpdateStopped(deriveRoomConnectionPhase(connection, now, staleAfterMs)));
 </script>
 
-{#if shouldShowRoomConnectionStatus(phase) || reconnecting}
-	<div class="room-connection room-connection--{tone}">
-		<span class="room-connection-status">
-			<span class="room-connection-dot" aria-hidden="true"></span>
-			<!-- 状態変化のみ読み上げる。毎秒変わる「最終更新」は live region に含めない -->
-			<span class="room-connection-label" role="status" aria-live="polite" aria-atomic="true">{label}</span>
-			{#if shouldShowRoomLastUpdate(phase)}
-				<span class="room-connection-updated">最終更新 {lastUpdateLabel}</span>
-			{/if}
-		</span>
-		<!-- リアルタイムでつながっている間は押す必要が無いので出さない（#432）。定期取得（polling）に
-		     落ちたときはリアルタイムに戻せるよう出す（目立たせるのは要対応のときだけ） -->
-		{#if needsAttention || reconnecting || phase === "polling"}
-			<button
-				type="button"
-				class="room-connection-reconnect"
-				class:room-connection-reconnect--attention={needsAttention}
-				onclick={onreconnect}
-				disabled={reconnecting}
-				aria-label="再接続して最新の投稿を取得"
-				title="再接続して最新の投稿を取得"
-			>
-				<span class="i-lucide-refresh-cw" class:room-connection-spin={reconnecting} aria-hidden="true"></span>
-				<span>{reconnecting ? "再接続中" : "再接続"}</span>
-			</button>
-		{/if}
-	</div>
+{#if stopped || reconnecting}
+	<button
+		type="button"
+		class="room-connection"
+		onclick={onreconnect}
+		disabled={reconnecting}
+		title="押すと最新の投稿を取り直します"
+	>
+		<span class="i-lucide-refresh-cw" class:room-connection-spin={reconnecting} aria-hidden="true"></span>
+		<!-- 出たときに読み上げる -->
+		<span role="status">更新が止まっています</span>
+	</button>
 {/if}
 
 <style>
+/* 見出しの2段目（12px の薄い文字）に並ぶ。気づけるよう本文の色・太字にし、枠は付けない（補助の操作。青は使わない） */
 .room-connection {
-	display: inline-flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px 10px;
-	min-width: 0;
-	font-size: 12px;
-	line-height: 1.2;
-	color: var(--color-text-muted);
-}
-
-.room-connection-status {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-width: 0;
-}
-
-.room-connection-dot {
-	width: 8px;
-	height: 8px;
-	flex-shrink: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: var(--color-text-muted);
-}
-
-.room-connection--ok .room-connection-dot {
-	background: #22c55e;
-}
-
-.room-connection--pending .room-connection-dot {
-	background: #f59e0b;
-	animation: room-connection-pulse 1.2s ease-in-out infinite;
-}
-
-.room-connection--warn .room-connection-dot {
-	background: #f59e0b;
-}
-
-.room-connection--error .room-connection-dot {
-	background: #ef4444;
-}
-
-.room-connection--warn .room-connection-label,
-.room-connection--error .room-connection-label {
-	color: var(--color-text);
-	font-weight: 600;
-}
-
-.room-connection-updated {
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-.room-connection-reconnect {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	min-height: 28px;
-	padding: 4px 8px;
-	border: 1px solid var(--color-border);
-	border-radius: 999px;
-	corner-shape: round;
-	background: var(--color-surface);
-	color: var(--color-text-muted);
+	min-width: 0;
+	padding: 2px 6px;
+	margin: -2px -6px;
+	border: 0;
+	border-radius: var(--radius-xs);
+	background: transparent;
+	color: var(--color-text);
 	font: inherit;
-	font-size: 12px;
 	font-weight: 600;
-	line-height: 1;
 	cursor: pointer;
-	transition:
-		color 0.2s,
-		border-color 0.2s,
-		background-color 0.2s;
 }
 
-.room-connection-reconnect:hover:not(:disabled) {
-	color: var(--color-accent-hover);
-	border-color: var(--color-accent-hover);
+.room-connection:hover:not(:disabled) {
+	background: var(--hover-bg);
 }
 
-.room-connection-reconnect:disabled {
+.room-connection:disabled {
 	cursor: default;
-	opacity: 0.7;
 }
 
-.room-connection-reconnect--attention {
-	color: var(--color-primary);
-	border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
-	background: color-mix(in srgb, var(--color-surface) 92%, var(--color-primary));
-}
-
-.room-connection-reconnect .i-lucide-refresh-cw {
+.room-connection .i-lucide-refresh-cw {
 	width: 14px;
 	height: 14px;
 	flex-shrink: 0;
@@ -163,13 +74,12 @@ const lastUpdateLabel = $derived(formatRelativeTime(connection.lastSuccessAt, no
 	animation: room-connection-rotate 1s linear infinite;
 }
 
-@keyframes room-connection-pulse {
-	0%,
-	100% {
-		opacity: 1;
-	}
-	50% {
-		opacity: 0.35;
+/* 指で押す端末では、見た目の高さは変えずに押せる高さだけ 40px に広げる */
+@media (pointer: coarse) {
+	.room-connection::after {
+		content: "";
+		position: absolute;
+		inset: -10px 0;
 	}
 }
 
@@ -180,7 +90,6 @@ const lastUpdateLabel = $derived(formatRelativeTime(connection.lastSuccessAt, no
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.room-connection--pending .room-connection-dot,
 	.room-connection-spin {
 		animation: none;
 	}
