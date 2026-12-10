@@ -22,7 +22,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { ANIME_COVER_BUCKET, coverThumbObjectName } from "../src/lib/anime-cover.ts";
+import { ANIME_COVER_BUCKET, COVER_IMMUTABLE_CACHE_SECONDS, coverThumbObjectName } from "../src/lib/anime-cover.ts";
 import {
 	importedCoverObjectName,
 	type JikanImageSet,
@@ -43,8 +43,6 @@ const USER_AGENT = "Anipolis cover importer";
 const CACHE_PATH = join(process.cwd(), ".jikan-import-cache", "cover-image-urls.json");
 const CACHE_DIRECTORY = join(process.cwd(), ".jikan-import-cache");
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-// 内容ハッシュ入りの名前で上書きしないので長期キャッシュしてよい
-const IMMUTABLE_CACHE_SECONDS = "31536000";
 const PAGE_SIZE = 1000;
 const DEFAULT_TYPES = ["TV", "Movie"];
 const JIKAN_TYPE_FILTERS: Record<string, string> = {
@@ -339,7 +337,7 @@ async function downloadImage(url: string): Promise<Buffer | null> {
 async function uploadObject(supabase: SupabaseClient, name: string, data: Buffer) {
 	const { error } = await supabase.storage
 		.from(ANIME_COVER_BUCKET)
-		.upload(name, data, { contentType: "image/avif", upsert: true, cacheControl: IMMUTABLE_CACHE_SECONDS });
+		.upload(name, data, { contentType: "image/avif", upsert: true, cacheControl: COVER_IMMUTABLE_CACHE_SECONDS });
 	if (error) throw new Error(`Could not upload ${name}: ${error.message}`);
 }
 
