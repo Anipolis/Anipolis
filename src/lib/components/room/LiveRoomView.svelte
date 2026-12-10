@@ -533,9 +533,15 @@ function formatCompactDate(iso: string) {
 					<span class="room-header-ended">終了</span>
 				{/if}
 				{#if showDate}
-					<time class="room-header-date" datetime={data.room.scheduled_at}
-						>{formatCompactDate(data.room.scheduled_at)}</time
-					>
+					<!-- 話数ルームの日時は初回放送のもの。再放送の枠もあるので、何の日時かを添える -->
+					<span class="room-header-when">
+						{#if isEpisodeRoom}
+							<span>初回放送</span>
+						{/if}
+						<time class="room-header-date" datetime={data.room.scheduled_at}
+							>{formatCompactDate(data.room.scheduled_at)}</time
+						>
+					</span>
 				{/if}
 				{#if broadcastMetaLine}
 					<span class="room-header-station">{broadcastMetaLine}</span>
@@ -1146,6 +1152,18 @@ function formatCompactDate(iso: string) {
 	color: var(--color-text-muted);
 	font-size: 12px;
 	line-height: 1.4;
+}
+/* 日時とひと続きに読めるよう、間を詰める */
+.room-header-when {
+	display: inline-flex;
+	gap: 4px;
+}
+/* 「更新が止まっています」は情報の並びから離し、右端（並び順のボタンの下）に置く。
+   並び順のボタンが2段目の右に来る狭い幅では、情報の並びの続きのままにする */
+@media (min-width: 641px) {
+	.room-header-meta :global(.room-connection) {
+		margin-left: auto;
+	}
 }
 .room-header-date {
 	color: var(--color-text-secondary);

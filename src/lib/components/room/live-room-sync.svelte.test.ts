@@ -300,6 +300,25 @@ describe("表示", () => {
 		expect(target.querySelector("textarea")).toBeNull();
 	});
 
+	it("話数ルームの日時には「初回放送」を添える", async () => {
+		const airing = {
+			id: "a",
+			airing_kind: "first",
+			scheduled_at: "2021-01-01T00:00:00Z",
+			ends_at: "2021-01-01T00:30:00Z",
+		};
+		await render(
+			roomData({
+				kind: "episode_room",
+				posting_closes_at: "2021-01-02T00:00:00Z",
+				airings: [airing] as unknown as NonNullable<LiveRoomData["room"]["airings"]>,
+			}),
+		);
+		expect(target.querySelector(".room-header-when")?.textContent?.replace(/\s+/g, " ").trim()).toMatch(
+			/^初回放送 \d+\/\d+\(.\) \d\d:\d\d$/,
+		);
+	});
+
 	it("終わったルームは、見出しに「終了」と放送の日時を出す", async () => {
 		await render(roomData({ kind: "episode", posting_closes_at: "2021-01-01T00:00:00Z" }));
 		expect(target.querySelector(".room-header-ended")?.textContent).toBe("終了");
