@@ -39,8 +39,9 @@ const room = $derived(getPostRoomContext(first));
 .live-run-bar {
 	display: flex;
 	align-items: center;
-	/* PostRow の本文の左端（余白 12px + アイコン 28px + 間隔 10px）にそろえる */
-	padding: 2px 12px 8px 50px;
+	/* 行の右下に置く（右端は PostRow の「…」とそろえる） */
+	justify-content: flex-end;
+	padding: 0 12px 6px;
 	border-bottom: 1px solid var(--color-border);
 }
 .live-run-more {
@@ -48,8 +49,7 @@ const room = $derived(getPostRoomContext(first));
 	align-items: center;
 	gap: 2px;
 	min-height: 28px;
-	padding: 2px 8px;
-	margin-left: -8px;
+	padding: 2px 4px 2px 8px;
 	border-radius: var(--radius-xs);
 	color: var(--color-text-muted);
 	font-size: 12px;
@@ -66,7 +66,7 @@ a.live-run-more:hover {
 }
 @media (max-width: 640px) {
 	.live-run-bar {
-		padding-left: 46px;
+		padding-left: 10px;
 		padding-right: 10px;
 	}
 }

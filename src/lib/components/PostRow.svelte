@@ -94,11 +94,18 @@ const actionsOpen = $derived(showActions || expanded);
 const barVisible = $derived(!insideRoom || actionsOpen);
 // 書きかけの返信。行を閉じても残るよう、入力欄ではなくここに持つ
 let replyDraft = $state("");
-// 返信ボタンで開いたときだけ、入力欄へ移す（行を押して開いたときは移さない。スマホでキーボードが出るため）
+// 返信の入力欄は、返信ボタンを押したときだけ出す（行を押して開いたときは返信の一覧だけ）
+let replying = $state(false);
 let replyFocusToken = $state(0);
 $effect(() => {
-	if (!actionsOpen) replyFocusToken = 0;
+	if (actionsOpen) return;
+	replyFocusToken = 0;
+	// 書きかけがあれば、次に開いたときも入力欄を出したままにする
+	if (!replyDraft.trim()) replying = false;
 });
+const formVisible = $derived(actionsOpen && replying);
+// 押して開くものがある行か。タイムラインの行は、返信が 0 件なら押しても何も開かない（実況ルームの行は操作の行が開く）
+const canOpen = $derived(insideRoom || actionsOpen || controller.replyCount > 0);
 // 自分が返信を送るたびに増やし、返信の一覧に最新の返信を取り足させる
 let replyRefreshKey = $state(0);
 
@@ -111,6 +118,7 @@ function handleClick(e: MouseEvent) {
 	// 返信の一覧の中の行を押したときは、その行だけが開く
 	if (target.closest(".post-row") !== e.currentTarget) return;
 	if (window.getSelection()?.toString()) return;
+	if (!canOpen) return;
 	if (onExpand) {
 		onExpand();
 		return;
@@ -118,12 +126,19 @@ function handleClick(e: MouseEvent) {
 	toggleActions();
 }
 
-/** 返信ボタン: 閉じていれば開き、入力欄へ移す。開いていても閉じない */
+/** 返信ボタン: 行が閉じていれば開いて入力欄を出し、そこへ移す。入力欄が出ていれば入力欄だけをしまう */
 function openForReply() {
+	if (formVisible) {
+		replying = false;
+		// 返信が 0 件の行は、入力欄のほかに開いているものが無いので行ごと閉じる
+		if (!insideRoom && controller.replyCount === 0) showActions = false;
+		return;
+	}
 	if (!actionsOpen) {
 		if (onExpand) onExpand();
 		else showActions = true;
 	}
+	replying = true;
 	replyFocusToken += 1;
 }
 
@@ -156,13 +171,16 @@ function handleKeydown(event: KeyboardEvent) {
 	class:post-row--join-next={joinNext}
 	class:post-row--quiet-like={quietLike}
 	class:post-row--selected={actionsOpen}
+	class:post-row--static={!canOpen}
 	class:post-row--highlight={highlight}
 	class:post-row--thread={showsThread}
 	class:post-row--deleting={controller.deleting}
 	class:post-row--modal-open={controller.modalOpen}
 	onclick={handleClick}
 >
-	{#if onExpand}
+	{#if !canOpen}
+		<!-- 返信が無いタイムラインの行は、押しても開くものが無いので押せる形にしない -->
+	{:else if onExpand}
 		<button
 			type="button"
 			class="post-row-hitarea"
@@ -171,7 +189,7 @@ function handleKeydown(event: KeyboardEvent) {
 			onclick={onExpand}
 		></button>
 	{:else}
-		<!-- 行を押すと、返信の入力欄と返信の一覧がその場に開く（「…」は置かない） -->
+		<!-- 行を押すと、返信の一覧がその場に開く（入力欄は返信ボタンから） -->
 		<button
 			type="button"
 			class="post-row-hitarea"
@@ -240,7 +258,7 @@ function handleKeydown(event: KeyboardEvent) {
 					{controller}
 					id="post-actions-{post.id}"
 					onReply={openForReply}
-					replyOpen={actionsOpen}
+					replyOpen={formVisible}
 					like={!insideRoom}
 				/>
 				{#if broadcastRelativeTime}
@@ -251,7 +269,7 @@ function handleKeydown(event: KeyboardEvent) {
 			</div>
 		{/if}
 
-		{#if actionsOpen}
+		{#if formVisible}
 			<div class="post-row-indent">
 				<PostReplyForm
 					{post}
@@ -299,6 +317,13 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row:hover,
 .post-row--selected {
 	background: var(--color-surface-hover);
+}
+/* 押しても開くものが無い行（返信の無いタイムラインの行）は、押せる見た目にしない */
+.post-row--static {
+	cursor: auto;
+}
+.post-row--static:hover {
+	background: none;
 }
 /* 開いたまま出す行（投稿 1 件のページ）は、地の色を変えない */
 .post-row--highlight {
@@ -515,20 +540,60 @@ function handleKeydown(event: KeyboardEvent) {
 	width: 13px;
 	height: 13px;
 }
-.post-row-indent :global(.post-footer) {
-	display: flex;
-	gap: 20px;
-	padding-top: 6px;
-}
-/* 操作の行の中のいいねは、返信・リポストと同じく記号の右に件数を出す（本文の右に出すときは件数が左） */
-.post-row-indent :global(.post-footer .post-footer-like .reaction-action-group) {
-	flex-direction: row-reverse;
-}
+/*
+ * 操作の行: 返信・リポスト・いいねを同じ幅の枠に入れ、記号と件数の位置を枠の中でそろえる
+ * （件数の桁や、件数が押せるかどうかで隣の記号が動かない）
+ */
 .post-row-actions {
+	--post-action-hit: 28px;
+	--post-action-slot: 64px;
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	column-gap: 12px;
+}
+.post-row-actions :global(.post-footer) {
+	display: flex;
+	gap: 0;
+	/* 最初の記号（15px）の左端を本文の左端にそろえる */
+	margin-left: calc((15px - var(--post-action-hit)) / 2);
+	padding-top: 6px;
+}
+.post-row-actions :global(.post-footer-item) {
+	flex: 0 0 var(--post-action-slot);
+}
+.post-row-actions :global(.post-footer-item > *) {
+	margin-left: 0;
+}
+.post-row-actions :global(.post-footer .reaction-icon-hitbox) {
+	justify-content: center;
+	width: var(--post-action-hit);
+	min-width: var(--post-action-hit);
+	height: var(--post-action-hit);
+	min-height: var(--post-action-hit);
+	margin: 0;
+	padding: 0;
+}
+.post-row-actions :global(.post-footer .reaction-count-static),
+.post-row-actions :global(.post-footer .reaction-count-button) {
+	justify-content: flex-start;
+	min-width: 0;
+	height: var(--post-action-hit);
+	min-height: var(--post-action-hit);
+	margin: 0 0 0 var(--post-action-count-shift, 0);
+	padding: 0 6px 0 2px;
+}
+/* 操作の行の中のいいねは、返信・リポストと同じく記号の右に件数を出す（本文の右に出すときは件数が左） */
+.post-row-actions :global(.post-footer .post-footer-like .reaction-action-group) {
+	flex-direction: row-reverse;
+}
+@media (max-width: 960px) {
+	.post-row-actions {
+		--post-action-hit: 40px;
+		--post-action-slot: 72px;
+		/* 押せる範囲を広げたぶん記号と件数が離れるので、件数を記号へ寄せる */
+		--post-action-count-shift: -6px;
+	}
 }
 .post-row-elapsed {
 	margin-left: auto;
@@ -576,10 +641,6 @@ function handleKeydown(event: KeyboardEvent) {
 	.post-row {
 		--post-row-pad-x: 10px;
 		--post-row-gap: 8px;
-	}
-	.post-row-indent :global(.post-footer .post-action-btn) {
-		min-width: 40px;
-		min-height: 40px;
 	}
 }
 </style>

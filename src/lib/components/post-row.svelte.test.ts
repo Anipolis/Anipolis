@@ -41,9 +41,15 @@ describe("shared reaction rows", () => {
 		expect(closed).toEqual(["返信", "リポスト", "いいねしたユーザーを表示", "いいね", "その他の操作"]);
 		expect(target.querySelector(".post-reply-form")).toBeNull();
 		expect(target.querySelector(".anime-quote-card .anime-quote-title")?.textContent).toContain("星をめぐる旅");
-		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
+		// 返信が 0 件のタイムラインの行は、押しても開くものが無いので押せる形にしない
+		expect(target.querySelector(".post-row-hitarea")).toBeNull();
+		expect(target.querySelector(".post-row")?.classList.contains("post-row--static")).toBe(true);
+		target.querySelector<HTMLElement>(".post-row-body")?.click();
 		await tick();
-		// 開くと返信の入力欄が出る。操作の行の中身は変わらない
+		expect(target.querySelector(".post-row")?.classList.contains("post-row--selected")).toBe(false);
+		// 返信ボタンを押すと入力欄が出る。操作の行の中身は変わらない
+		target.querySelector<HTMLButtonElement>('.post-footer button[aria-label="返信"]')?.click();
+		await tick();
 		expect(target.querySelector(".post-reply-form")).not.toBeNull();
 		expect(labels()).toEqual(closed);
 		// ブックマーク・共有・削除は「…」のメニューの中
@@ -667,20 +673,34 @@ describe("実況ルームの返信の続き（#325）", () => {
 		expect(target.querySelector("a.post-row-hitarea")).toBeNull();
 		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await vi.waitFor(() => expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(1));
-		// 開くと入力欄が出ている。行を押して開いたときは入力欄へ移さず、返信ボタンで移す
+		// 行を押して開いたときは返信の一覧だけ。入力欄は返信ボタンを押したときに出して、そこへ移す
+		expect(target.querySelector(".post-reply-form")).toBeNull();
+		const replyButton = target.querySelector<HTMLButtonElement>('.post-footer button[aria-label="返信"]');
+		replyButton?.click();
+		await tick();
 		const input = target.querySelector<HTMLTextAreaElement>(".post-reply-input");
 		if (!input) throw new Error("Missing reply input");
-		expect(document.activeElement).not.toBe(input);
-		target.querySelector<HTMLButtonElement>('.post-footer button[aria-label="返信"]')?.click();
-		await tick();
 		expect(document.activeElement).toBe(input);
-		input.value = "送った返信";
+		// もう一度押すと入力欄だけをしまう（返信の一覧は開いたまま）。書きかけは残る
+		input.value = "書きかけ";
 		input.dispatchEvent(new Event("input", { bubbles: true }));
+		await tick();
+		replyButton?.click();
+		await tick();
+		expect(target.querySelector(".post-reply-form")).toBeNull();
+		expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(1);
+		replyButton?.click();
+		await tick();
+		expect(target.querySelector<HTMLTextAreaElement>(".post-reply-input")?.value).toBe("書きかけ");
+		const reopened = target.querySelector<HTMLTextAreaElement>(".post-reply-input");
+		if (!reopened) throw new Error("Missing reply input");
+		reopened.value = "送った返信";
+		reopened.dispatchEvent(new Event("input", { bubbles: true }));
 		await tick();
 		target.querySelector<HTMLFormElement>(".post-reply-form")?.requestSubmit();
 		await vi.waitFor(() => expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(2));
 		expect((sent as FormData | null)?.get("parent_id")).toBe(parent.id);
-		expect(input.value).toBe("");
+		expect(reopened.value).toBe("");
 		expect(target.querySelector(".post-footer .reaction-count-static")?.textContent).toBe("2");
 	});
 });

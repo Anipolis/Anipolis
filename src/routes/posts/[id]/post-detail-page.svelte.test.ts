@@ -83,7 +83,9 @@ describe("投稿 1 件のページ", () => {
 		expect(rows).toHaveLength(1);
 		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(true);
 		expect(rows[0]?.querySelector('.post-footer [aria-label="返信"]')).not.toBeNull();
-		expect(rows[0]?.querySelector(".post-reply-form")).not.toBeNull();
+		// 入力欄は返信ボタンを押すまで出さない
+		expect(rows[0]?.classList.contains("post-row--selected")).toBe(true);
+		expect(rows[0]?.querySelector(".post-reply-form")).toBeNull();
 		expect(target.querySelector(".post-detail")).toBeNull();
 	});
 
@@ -93,9 +95,9 @@ describe("投稿 1 件のページ", () => {
 		const rows = [...target.querySelectorAll(".post-row")];
 		expect(rows).toHaveLength(2);
 		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(false);
-		expect(rows[0]?.querySelector(".post-reply-form")).toBeNull();
+		expect(rows[0]?.classList.contains("post-row--selected")).toBe(false);
 		expect(rows[1]?.classList.contains("post-row--highlight")).toBe(true);
-		expect(rows[1]?.querySelector(".post-reply-form")).not.toBeNull();
+		expect(rows[1]?.classList.contains("post-row--selected")).toBe(true);
 	});
 
 	it("再取得中も、表示をスケルトンに戻さない（#296）", async () => {
