@@ -8,6 +8,7 @@ import { isBetaGateEnabled, isBetaMember } from "#lib/server/discord.ts";
 import { getAssuranceLevel, isAdminMfaRequired, isMfaExemptPath, needsMfaChallenge } from "#lib/server/mfa.ts";
 import { isAdminAccount } from "#lib/server/queries.ts";
 import { isApiRateLimited } from "#lib/server/rate-limit.ts";
+import { isViewerIndependentRoute } from "#lib/server/shared-cache.ts";
 import { supabaseTarget } from "#lib/supabase-target.ts";
 import { dev } from "$app/env";
 import {
@@ -93,10 +94,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return _sessionPromise;
 	};
 
+	// 閲覧者によらない応答を返すルート（作品検索・共有用カード・カタログ、#722）は、ログインの確認をしない。
+	// 未ログインでも読める公開のデータだけを、cookie を持たないクライアントで読んで返す。ここでセッションを
+	// 確かめると、トークンの更新で `Set-Cookie` が付き、共有キャッシュに入れてよいはずの応答に載ってしまう
+	const viewerIndependent = isViewerIndependentRoute(event.route.id);
+
 	// クローズドβ：所属検証済み（app_metadata.beta_member）でないログインユーザーを遮断する。
 	// 未ログインユーザーや公開パス（/auth・規約類）は対象外。検証は /auth/callback で1度だけ行う。
 	// PUBLIC_CLOSED_BETA を無効にするとこのゲートごと外れる（β終了時の締め出し防止）。
-	if (isBetaGateEnabled() && event.route.id && !isPublicPath(event.url.pathname)) {
+	if (isBetaGateEnabled() && event.route.id && !viewerIndependent && !isPublicPath(event.url.pathname)) {
 		const { user } = await event.locals.safeGetSession();
 		if (user && !isBetaMember(user)) {
 			redirect(303, "/auth?error=not_member");
@@ -106,7 +112,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// 二段階認証: 設定済みの人は、コードを入れるまで /auth/mfa に回す。
 	// 管理者は二段階認証を済ませたログインでないと管理画面に入れない（設定がまだなら設定画面へ案内する）。
 	// 管理者への要求は ADMIN_MFA_REQUIRED=true のときだけ
-	if (event.route.id && !isMfaExemptPath(event.url.pathname)) {
+	if (event.route.id && !viewerIndependent && !isMfaExemptPath(event.url.pathname)) {
 		const { user } = await event.locals.safeGetSession();
 		if (user) {
 			const level = await getAssuranceLevel(event.locals.supabase);
