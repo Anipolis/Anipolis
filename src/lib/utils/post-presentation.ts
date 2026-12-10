@@ -68,7 +68,7 @@ function roomHrefAtPost(post: Post, href: string): string {
 }
 
 /**
- * 投稿 1 件へのリンク（時刻・共有）。話数ルーム・特番ルームの投稿は、ルームをその投稿の位置で開く
+ * 投稿 1 件へのリンク（共有）。話数ルーム・特番ルームの投稿は、ルームをその投稿の位置で開く
  * （Discord のメッセージリンクと同じ考え方）。場所を持たない普通の投稿だけ /posts/… を使う
  */
 export function getPostPermalink(post: Post): string {

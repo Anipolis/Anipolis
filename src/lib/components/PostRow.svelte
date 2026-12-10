@@ -75,7 +75,7 @@ const controller = new PostController(
 const displayName = $derived(post.display_name || post.username);
 const content = $derived(getPostDisplayContent(post));
 const roomContext = $derived(getPostRoomContext(post));
-// 時刻と共有のリンク先。ルームの投稿はルームのその位置、普通の投稿は投稿 1 件のページ
+// 共有のリンク先。ルームの投稿はルームのその位置、普通の投稿は投稿 1 件のページ
 const permalink = $derived(getPostPermalink(post));
 // 投稿時刻: タイムラインは「3分前」のような相対時刻を名前の横に。実況画面（insideRoom）は時刻をアイコンの列（左端）に
 // そろえて出し、名前の横には日付（今日・昨日・10/21）を出す
@@ -173,16 +173,8 @@ function handleKeydown(event: KeyboardEvent) {
 				<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="sm" />
 			</a>
 			<a href="/profile/{post.username}" class="post-row-name" title={displayName}>{displayName}</a>
-			{#if insideRoom}
-				<!-- ルームの中では、時刻から別のページへ移らない -->
-				<span class="post-row-time" title={postDateTime}
-					><time datetime={post.created_at}>{headTime}</time></span
-				>
-			{:else}
-				<a href={permalink} class="post-row-time" title={postDateTime}
-					><time datetime={post.created_at}>{headTime}</time></a
-				>
-			{/if}
+			<!-- 時刻は押せない文字。投稿 1 件へのリンクは共有から取る -->
+			<span class="post-row-time" title={postDateTime}><time datetime={post.created_at}>{headTime}</time></span>
 			{#if !insideRoom && roomContext}
 				<!-- どのルームへの投稿かは、名前の行に出す（本文の後ろには置かない） -->
 				<a href={roomContext.href} class="post-row-room" title={roomContext.title}>
@@ -386,16 +378,11 @@ function handleKeydown(event: KeyboardEvent) {
 	font-size: 12px;
 	line-height: 18px;
 	font-variant-numeric: tabular-nums;
-	text-decoration: none;
 	white-space: nowrap;
 }
 .post-row-time::before {
 	content: "·";
 	margin-right: 6px;
-}
-a.post-row-time:hover {
-	color: var(--color-text-secondary);
-	text-decoration: underline;
 }
 .post-row-gutter-time {
 	position: absolute;
