@@ -93,7 +93,7 @@ let {
 	width: 44px;
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-border);
 }
 .anime-row-cover img {

@@ -1242,7 +1242,8 @@ function isActive(path: string): boolean {
 	font-size: 11px;
 	font-weight: 700;
 	padding: 1px 6px;
-	border-radius: 14px;
+	border-radius: 999px;
+	corner-shape: round;
 	min-width: 18px;
 	text-align: center;
 }

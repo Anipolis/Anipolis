@@ -813,7 +813,7 @@ async function handlePasskeyLogin(): Promise<void> {
 	margin-bottom: 16px;
 	padding: 10px 12px;
 	border: 1px solid color-mix(in srgb, var(--status-watching) 45%, transparent);
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	background: color-mix(in srgb, var(--status-watching) 10%, transparent);
 	color: var(--fg);
 	font-size: 0.85rem;

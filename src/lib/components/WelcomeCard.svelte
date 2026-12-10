@@ -134,7 +134,7 @@ function dismiss(): void {
 	width: 32px;
 	height: 32px;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: none;
 	color: var(--color-text-muted);
 	cursor: pointer;

@@ -378,7 +378,7 @@ function notificationLabel(type: string): string {
 	width: 34px;
 	display: block;
 	image-rendering: auto;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	flex-shrink: 0;
 }
 

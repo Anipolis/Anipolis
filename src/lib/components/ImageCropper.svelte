@@ -287,7 +287,7 @@ async function confirmCrop(): Promise<void> {
 	width: 32px;
 	height: 32px;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: none;
 	color: var(--color-text-muted);
 	cursor: pointer;
@@ -307,7 +307,7 @@ async function confirmCrop(): Promise<void> {
 	position: relative;
 	max-width: 100%;
 	overflow: hidden;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg);
 	cursor: grab;
 	touch-action: none;
@@ -334,7 +334,7 @@ async function confirmCrop(): Promise<void> {
 .cropper-guide {
 	position: absolute;
 	inset: 0;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	outline: 2px solid rgb(255 255 255 / 0.8);
 	outline-offset: -2px;
 	pointer-events: none;

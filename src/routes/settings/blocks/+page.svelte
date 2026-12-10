@@ -73,7 +73,7 @@ let { data, form }: PageProps = $props();
 	gap: 12px;
 	padding: 10px 12px;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 }
 
 .block-user {

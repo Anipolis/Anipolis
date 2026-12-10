@@ -148,7 +148,7 @@ $effect(() => () => {
 	align-items: stretch;
 	overflow: hidden;
 	border: 1px solid var(--color-border);
-	border-radius: 14px;
+	border-radius: var(--radius);
 	background: var(--color-bg-card);
 	box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
 	pointer-events: auto;

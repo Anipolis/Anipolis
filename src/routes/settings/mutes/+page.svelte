@@ -473,7 +473,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 	bottom: -1px;
 	left: 12px;
 	height: 2px;
-	border-radius: 2px 2px 0 0;
+	border-radius: 2px 2px 0 0; /* radius-allow: 太さ2pxの下線の端を丸めるだけ */
 	background: var(--color-accent);
 	content: "";
 }
@@ -498,7 +498,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 }
 .mute-item {
 	border: 1px solid var(--color-border);
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	overflow: hidden;
 }
@@ -514,7 +514,7 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 }
 .mute-cover {
 	width: 36px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	flex-shrink: 0;
 }
 .mute-cover:is(img) {

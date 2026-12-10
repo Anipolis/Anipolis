@@ -450,7 +450,7 @@ $effect(() => {
 	flex-shrink: 0;
 	height: 32px;
 	background: color-mix(in srgb, var(--color-text) 8%, transparent);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	padding: 3px;
 	gap: 2px;
 }

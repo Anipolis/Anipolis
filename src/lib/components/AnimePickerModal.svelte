@@ -393,7 +393,7 @@ async function save() {
 	list-style: none;
 }
 .picker-pick {
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg-card);
 }
 .picker-pick.just-added {

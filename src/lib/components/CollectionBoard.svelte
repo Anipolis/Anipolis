@@ -743,7 +743,7 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	align-items: center;
 	justify-content: center;
 	width: 72px;
-	border-radius: 5px 0 0 5px;
+	border-radius: calc(var(--radius-xs) - 1px) 0 0 calc(var(--radius-xs) - 1px);
 	color: #1a1a1a;
 }
 .board-tier-label {
@@ -809,7 +809,7 @@ function onWindowKeyDown(event: KeyboardEvent) {
 .tier-dialog-swatch {
 	width: 14px;
 	height: 14px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 }
 .tier-dialog-heading {
 	flex: 1;
@@ -880,7 +880,7 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	max-height: calc(100vh - var(--nav-height) - 32px);
 	padding: 10px;
 	border: 1px solid var(--color-border);
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg-card);
 }
 .board-pool-head {
@@ -941,7 +941,7 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-xs);
 	background: var(--color-bg-card);
 	cursor: grab;
 	touch-action: manipulation;

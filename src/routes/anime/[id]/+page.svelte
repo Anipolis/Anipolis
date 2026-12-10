@@ -1990,7 +1990,7 @@ $effect(() => {
 	width: 100%;
 	/* カバーの規格（400×566）。縦横比の違う画像でも枠の下に余白が出ないよう、画像は枠いっぱいに合わせる */
 	aspect-ratio: 400 / 566;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	overflow: hidden;
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
@@ -2297,7 +2297,7 @@ $effect(() => {
 .stat--link {
 	margin: -6px -10px;
 	padding: 6px 10px;
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	cursor: pointer;
 	transition: background 0.12s;
 }
@@ -2356,7 +2356,7 @@ $effect(() => {
 	gap: 18px;
 	padding: 24px;
 	border: 1px solid var(--border);
-	border-radius: 22px;
+	border-radius: var(--radius);
 	background: var(--card-bg);
 }
 .admin-edit-toggle {
@@ -2399,7 +2399,7 @@ $effect(() => {
 	min-height: 40px;
 	padding: 8px 12px;
 	border: 1px solid transparent;
-	border-radius: 13px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text-muted);
 	font-size: 0.86rem;
@@ -2432,7 +2432,7 @@ $effect(() => {
 .episode-room-admin-message {
 	margin: 0;
 	padding: 8px 12px;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 	font-size: 0.85rem;
 }
@@ -2541,7 +2541,7 @@ $effect(() => {
 	min-height: 40px;
 	padding: 0 16px;
 	border: 1px solid var(--border);
-	border-radius: 13px;
+	border-radius: var(--radius-sm);
 	background: var(--card-bg);
 	color: var(--text);
 	font-size: 0.86rem;
@@ -2658,7 +2658,7 @@ $effect(() => {
 	min-height: 34px;
 	padding: 0 12px;
 	border: 1px solid var(--border);
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text-muted);
 	font-size: 0.8rem;
@@ -2675,7 +2675,7 @@ $effect(() => {
 	gap: 12px;
 	padding: 12px;
 	border: 1px dashed var(--border);
-	border-radius: 13px;
+	border-radius: var(--radius-sm);
 	background: var(--hover-bg);
 }
 .broadcast-override-form-actions {
@@ -2738,7 +2738,7 @@ $effect(() => {
 @media (max-width: 640px) {
 	.admin-edit-section {
 		padding: 16px;
-		border-radius: 20px;
+		border-radius: var(--radius);
 	}
 
 	.admin-tab-list {
@@ -2869,7 +2869,7 @@ $effect(() => {
 	overflow: hidden;
 	/* 登録済みの青枠と大きさをそろえるため、未登録でも同じ色の枠を付けておく */
 	border: 1.5px solid var(--color-accent);
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 25%, transparent);
 }
 /* 登録済みは青枠・中は塗らない（押した後の状態に見せ、未登録の塗りと見分けやすくする） */
@@ -3160,7 +3160,7 @@ $effect(() => {
 	max-width: 448px;
 	padding: 24px;
 	border: 1px solid var(--color-border);
-	border-radius: 22px;
+	border-radius: var(--radius);
 	background: var(--color-bg);
 	color: var(--color-text);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
@@ -3231,7 +3231,7 @@ $effect(() => {
 	align-items: center;
 	gap: 12px;
 	padding: 8px;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	text-decoration: none;
 	color: inherit;
 	transition: background 0.12s;
@@ -3361,7 +3361,7 @@ $effect(() => {
 	flex-direction: column;
 	gap: 2px;
 	padding: 10px 12px;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	text-decoration: none;
 	color: var(--text);
 	border: 1px solid var(--border);
@@ -3431,7 +3431,7 @@ $effect(() => {
 	gap: 6px;
 	aspect-ratio: 1;
 	padding: 0;
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	text-decoration: none;
 	color: var(--text);
 	border: 1px solid var(--border);

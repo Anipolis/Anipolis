@@ -106,7 +106,7 @@ function selectTab(next: MylistTab) {
 	bottom: 0;
 	left: 8px;
 	height: 2px;
-	border-radius: 2px 2px 0 0;
+	border-radius: 2px 2px 0 0; /* radius-allow: 太さ2pxの下線の端を丸めるだけ */
 	background: var(--color-accent);
 	content: "";
 }

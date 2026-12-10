@@ -125,7 +125,7 @@ const submitDelete: SubmitFunction = ({ cancel }) => {
 <style>
 .danger-notice {
 	border: 1px solid var(--color-danger-border, rgb(220 38 38 / 40%));
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	padding: 12px 14px;
 	margin-bottom: 20px;
 }

@@ -217,7 +217,7 @@ async function saveFavorites(animeIds: number[]) {
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg-card);
 	transition: opacity 0.15s;
 }
@@ -257,7 +257,7 @@ async function saveFavorites(animeIds: number[]) {
 	margin-top: 16px;
 	padding: 12px;
 	border: 1px dashed var(--color-border-hover);
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--color-text-muted);
 	cursor: pointer;

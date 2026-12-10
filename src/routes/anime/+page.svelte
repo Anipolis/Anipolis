@@ -1531,7 +1531,7 @@ $effect(() => {
 	left: 0;
 	background: var(--card-bg);
 	border-top: 1px solid var(--border);
-	border-radius: 22px 22px 0 0;
+	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 	width: 100%;
 	max-height: 85dvh;
 	display: flex;
@@ -1745,7 +1745,7 @@ $effect(() => {
 .filter-sheet-apply {
 	width: 100%;
 	padding: 13px;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	border: none;
 	background: var(--accent);
 	color: #fff;

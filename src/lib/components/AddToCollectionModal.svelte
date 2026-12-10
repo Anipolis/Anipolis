@@ -282,7 +282,7 @@ async function create(event: SubmitEvent) {
 	width: 36px;
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-bg-card);
 	color: var(--color-text-muted);
 }

@@ -142,7 +142,7 @@ $effect(() => () => {
 	width: 100%;
 	padding: 8px 36px 8px 30px;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg);
 	color: var(--color-text);
 	font-size: 13px;
@@ -162,7 +162,7 @@ $effect(() => () => {
 	width: 36px;
 	padding: 0;
 	border: none;
-	border-radius: 0 8px 8px 0;
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 	background: transparent;
 	color: var(--color-text-muted);
 	font-size: 16px;
@@ -184,7 +184,7 @@ $effect(() => () => {
 	padding: 6px;
 	overflow-y: auto;
 	border: 1px solid var(--color-border);
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg-card);
 	list-style: none;
 }

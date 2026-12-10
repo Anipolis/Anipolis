@@ -684,7 +684,7 @@ $effect(() => {
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-bg-card);
 	transition: opacity 0.15s;
 }

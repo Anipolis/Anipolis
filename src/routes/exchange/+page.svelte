@@ -790,7 +790,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 .selected-anime img {
 	display: block;
 	width: 40px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-border);
 	flex: 0 0 auto;
 	image-rendering: auto;

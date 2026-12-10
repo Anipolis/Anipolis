@@ -409,7 +409,7 @@ $effect(() => {
 	max-height: min(760px, calc(100dvh - 32px));
 	overflow: hidden;
 	border: 1px solid var(--color-border);
-	border-radius: 24px;
+	border-radius: var(--radius);
 	background: var(--color-bg);
 	color: var(--color-text);
 	box-shadow: 0 24px 80px rgb(0 0 0 / 48%);

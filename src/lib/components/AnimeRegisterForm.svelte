@@ -737,7 +737,8 @@ async function handleFileChange(e: Event) {
 }
 .tag-btn {
 	padding: 4px 10px;
-	border-radius: 20px;
+	border-radius: 999px;
+	corner-shape: round;
 	border: 1px solid var(--color-border);
 	background: transparent;
 	color: var(--color-text-muted);
@@ -789,7 +790,8 @@ async function handleFileChange(e: Event) {
 	align-items: center;
 	gap: 4px;
 	padding: 3px 10px;
-	border-radius: 20px;
+	border-radius: 999px;
+	corner-shape: round;
 	background: var(--color-accent);
 	color: #fff;
 	font-size: 0.8rem;

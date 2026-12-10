@@ -367,7 +367,7 @@ function handleKeydown(event: KeyboardEvent) {
 	width: 32px;
 	height: var(--post-row-avatar);
 	border: 0;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	background: none;
 	color: var(--color-text-muted);
 	cursor: pointer;

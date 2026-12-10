@@ -1446,7 +1446,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 }
 .day-slots {
 	border: 1px solid var(--color-border);
-	border-radius: 0 0 6px 6px;
+	border-radius: 0 0 var(--radius-xs) var(--radius-xs);
 	padding: 6px 0;
 	display: flex;
 	flex-direction: column;
@@ -1548,7 +1548,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	width: 56px;
 	align-self: stretch;
 	flex-shrink: 0;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	overflow: hidden;
 }
 .slot-cover {
@@ -1622,7 +1622,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	line-height: 1.4;
 	color: #a1a1aa;
 	background: #27272a;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	padding: 2px 6px;
 }
 .slot-title--suspension {
@@ -1649,7 +1649,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	font-weight: 800;
 	color: #fff;
 	background: #e53e3e;
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 	padding: 1px 4px;
 	letter-spacing: 0.04em;
 	line-height: 1.4;
@@ -1729,7 +1729,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
 	color: var(--color-text-muted);
@@ -2005,7 +2005,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 .event-anime-thumb-empty {
 	width: 40px;
 	height: 54px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	object-fit: cover;
 	background: var(--color-border);
 }
@@ -2036,7 +2036,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	color: var(--color-text-muted);
 }
 .event-anime-clear:hover {
@@ -2051,7 +2051,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	gap: 2px;
 	padding: 6px;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 }
 .event-anime-results p {
@@ -2110,7 +2110,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 		height: 40px;
 		padding: 0;
 		border: none;
-		border-radius: var(--radius-sm, 6px);
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--text);
 		box-shadow: none;
