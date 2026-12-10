@@ -62,7 +62,7 @@ function handleKeydown(event: KeyboardEvent) {
 			<time datetime={post.created_at}>{relativeTime}</time>
 		</span>
 		<!-- 共有（#271）。未ログインでも使えるよう、メニュー（ログイン中だけ）の外に置く -->
-		<ShareMenu url="/posts/{post.id}" title="{displayName}の投稿" variant="text" />
+		<ShareMenu url="/posts/{post.id}" title="{displayName}の投稿" variant="quiet" />
 		{#if controller.isLoggedIn}
 			<div class="post-kebab-wrapper">
 				<button

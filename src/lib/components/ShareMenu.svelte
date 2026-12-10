@@ -8,8 +8,8 @@ import { page } from "$app/state";
  *
  * - url: 共有するページ。省略時は今のページ（クエリと # を除く）
  * - title: 共有文の題名（「… - Anipolis」の形にそろえる）
- * - variant: "text" は投稿の行の「削除」「通報」と同じ文字だけのボタン、"button" は枠つきのボタン、
- *   "icon" は "button" と同じ記号だけの丸いボタン（名前は aria-label で伝える）
+ * - variant: "button" は枠つきのボタン、"icon" は "button" と同じ記号だけの丸いボタン、
+ *   "quiet" は投稿の操作（返信・リポストなど）と同じ、枠のない記号だけのボタン（名前は aria-label で伝える）
  */
 let {
 	url = null,
@@ -21,7 +21,7 @@ let {
 	url?: string | null;
 	title: string;
 	label?: string;
-	variant?: "text" | "button" | "icon";
+	variant?: "quiet" | "button" | "icon";
 	placement?: "below" | "above";
 } = $props();
 
@@ -85,21 +85,19 @@ function handleKeydown(event: KeyboardEvent) {
 <span class="share-menu">
 	<button
 		type="button"
-		class={variant === "text"
-			? "post-kebab-item share-menu-trigger--text"
+		class={variant === "quiet"
+			? "share-menu-trigger--quiet"
 			: variant === "icon"
 				? "btn btn-secondary share-menu-trigger share-menu-trigger--icon"
 				: "btn btn-secondary share-menu-trigger"}
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label={variant === "icon" ? label : undefined}
-		title={variant === "icon" ? label : undefined}
+		aria-label={variant === "button" ? undefined : label}
+		title={variant === "button" ? undefined : label}
 		onclick={handleClick}
 	>
-		{#if variant !== "text"}
-			<span class="i-lucide-share-2" aria-hidden="true"></span>
-		{/if}
-		{#if variant !== "icon"}
+		<span class="i-lucide-share-2" aria-hidden="true"></span>
+		{#if variant === "button"}
 			{label}
 		{/if}
 	</button>
@@ -153,10 +151,34 @@ function handleKeydown(event: KeyboardEvent) {
 	height: 18px;
 }
 
-.share-menu-trigger--text {
-	width: auto;
-	min-height: 36px;
-	padding: 4px 8px;
+.share-menu-trigger--quiet {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+
+.share-menu-trigger--quiet:hover {
+	color: var(--color-accent);
+	background: var(--accent-muted);
+}
+
+.share-menu-trigger--quiet [class^="i-lucide"] {
+	width: 15px;
+	height: 15px;
+}
+
+@media (max-width: 960px) {
+	.share-menu-trigger--quiet {
+		width: 40px;
+		height: 40px;
+	}
 }
 
 .share-menu-backdrop {

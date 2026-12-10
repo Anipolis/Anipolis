@@ -207,15 +207,17 @@ function handleKeydown(event: KeyboardEvent) {
 				{#if broadcastRelativeTime}
 					<span class="post-time">放送開始から {broadcastRelativeTime}</span>
 				{/if}
-				<!-- 共有（#271）。アイコンは増やさず、削除・通報と同じ文字のボタンにする -->
-				<ShareMenu url="/posts/{post.id}" title="{displayName}の投稿" variant="text" placement="above" />
+				<!-- 共有（#271）と削除は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
+				<ShareMenu url="/posts/{post.id}" title="{displayName}の投稿" variant="quiet" placement="above" />
 				{#if controller.isOwn}
 					<button
 						type="button"
-						class="post-kebab-item post-kebab-item--danger"
+						class="post-row-delete"
+						aria-label="削除"
+						title="削除"
 						onclick={() => (controller.deleteModalOpen = true)}
 					>
-						削除
+						<span class="i-lucide-trash-2" aria-hidden="true"></span>
 					</button>
 				{:else if controller.isLoggedIn}
 					<button type="button" class="post-kebab-item" onclick={() => (controller.reportModalOpen = true)}>
@@ -485,6 +487,27 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row-details .post-time {
 	font-size: 11px;
 }
+/* 共有（ShareMenu の quiet）と同じ大きさ。消す操作なので、ホバーで赤くする */
+.post-row-delete {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+.post-row-delete:hover {
+	color: var(--color-danger);
+	background: rgba(239, 68, 68, 0.1);
+}
+.post-row-delete [class^="i-lucide"] {
+	width: 15px;
+	height: 15px;
+}
 .post-row-details .post-kebab-item {
 	width: auto;
 	min-height: 36px;
@@ -509,6 +532,10 @@ function handleKeydown(event: KeyboardEvent) {
 
 /* Keep 40px touch targets without pushing the head and text lines apart. */
 @media (max-width: 960px) {
+	.post-row-delete {
+		width: 40px;
+		height: 40px;
+	}
 	.post-row-main :global(.post-like-btn),
 	.post-row-menu {
 		height: 40px;
