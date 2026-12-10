@@ -56,8 +56,9 @@ describe("shared reaction rows", () => {
 				el.getAttribute("aria-label"),
 			);
 		const closed = labels();
-		// 自分の投稿なので、いいねの件数は「いいねした人の一覧」を開くボタン
-		expect(closed).toEqual(["返信", "リポスト", "いいねしたユーザーを表示", "いいね"]);
+		// いいねの件数は、自分の投稿でも押せない数字（他人の投稿と同じ形）
+		expect(closed).toEqual(["返信", "リポスト", "いいね"]);
+		expect(target.querySelector(".post-footer-like button.reaction-count-button")).toBeNull();
 		expect(target.querySelector('.post-row-head [aria-label="その他の操作"]')).not.toBeNull();
 		expect(target.querySelector(".post-reply-form")).toBeNull();
 		expect(target.querySelector(".anime-quote-card .anime-quote-title")?.textContent).toContain("星をめぐる旅");
@@ -78,7 +79,8 @@ describe("shared reaction rows", () => {
 		const items = [...target.querySelectorAll('.post-more-menu [role="menuitem"]')].map((el) =>
 			el.textContent?.trim(),
 		);
-		expect(items).toEqual(["ブックマーク", "リンクをコピー", "X でポスト", "削除"]);
+		// 自分の投稿にいいねが付いていれば、「いいねした人」もメニューから開く
+		expect(items).toEqual(["ブックマーク", "リンクをコピー", "X でポスト", "いいねした人", "削除"]);
 		// メニューが開いているあいだの Esc は、メニューだけを閉じる
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 		await tick();
