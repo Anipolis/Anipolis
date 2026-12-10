@@ -106,10 +106,19 @@ function handleKeydown(event: KeyboardEvent) {
 				>
 					<input type="hidden" name="post_id" value={controller.post.id}>
 					<button type="submit" class="post-kebab-item" role="menuitem">
-						<span
-							class={controller.bookmarkedByMe ? "i-lucide-bookmark-check" : "i-lucide-bookmark"}
+						<!-- 付けているあいだは、同じしおりの中を塗る（別の記号には替えない） -->
+						<svg
+							class="post-more-bookmark"
+							viewBox="0 0 24 24"
+							fill={controller.bookmarkedByMe ? "currentColor" : "none"}
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
 							aria-hidden="true"
-						></span>
+						>
+							<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+						</svg>
 						{bookmarkLabel}
 					</button>
 				</form>
@@ -132,7 +141,7 @@ function handleKeydown(event: KeyboardEvent) {
 					rel="noopener noreferrer"
 					onclick={close}
 				>
-					<span class="i-lucide-send" aria-hidden="true"></span>
+					<span class="i-lucide-share" aria-hidden="true"></span>
 					X でポスト
 				</a>
 			{/if}
@@ -197,6 +206,11 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .post-more-menu {
 	min-width: 180px;
+}
+.post-more-bookmark {
+	flex-shrink: 0;
+	width: 15px;
+	height: 15px;
 }
 /* 操作の行に置くときは、行が一覧の下の端にあることが多いので上へ開く */
 .post-more-menu--up {

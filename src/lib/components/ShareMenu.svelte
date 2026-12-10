@@ -115,7 +115,7 @@ function handleKeydown(event: KeyboardEvent) {
 				rel="noopener noreferrer"
 				onclick={close}
 			>
-				<span class="i-lucide-send" aria-hidden="true"></span>
+				<span class="i-lucide-share" aria-hidden="true"></span>
 				X でポスト
 			</a>
 		</div>

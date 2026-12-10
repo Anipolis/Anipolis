@@ -333,12 +333,9 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row--selected {
 	background: var(--color-surface-hover);
 }
-/* 押しても開くものが無い行（返信の無いタイムラインの行）は、押せる見た目にしない */
+/* 押しても開くものが無い行（返信の無いタイムラインの行）も、重ねたときの地の色は付ける。指の形のカーソルだけ付けない */
 .post-row--static {
 	cursor: auto;
-}
-.post-row--static:hover {
-	background: none;
 }
 /* 開いたまま出す行（投稿 1 件のページ）は、地の色を変えない */
 .post-row--highlight {
