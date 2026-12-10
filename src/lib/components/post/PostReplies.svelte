@@ -128,7 +128,7 @@ $effect(() => {
 	height: calc(8px + var(--post-row-avatar) / 2);
 	border-left: var(--post-thread-line);
 	border-bottom: var(--post-thread-line);
-	border-bottom-left-radius: 10px;
+	border-bottom-left-radius: 10px; /* radius-allow: 樹形図の線（太さ 2px）の曲がり角 */
 	pointer-events: none;
 }
 /* 続きがあるあいだは、幹を下まで通す（最後の返信は枝で終わる） */
