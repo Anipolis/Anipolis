@@ -130,7 +130,7 @@ $effect(() => {
 <div class="page-container">
 	<div class="feed-column">
 		<!-- Desktop: composer / landing hero -->
-		<div class="composer-desktop" id="compose">
+		<div class="composer-desktop" class:composer-desktop--fab={Boolean(data.profile)} id="compose">
 			{#if data.profile}
 				{#if pageExtras.value}
 					{@const extras = pageExtras.value}
@@ -416,9 +416,20 @@ $effect(() => {
 	}
 }
 
-/* The inline composer is available on every viewport. */
 .composer-desktop {
 	display: block;
+}
+/*
+ * スマホ幅のホームでは、投稿の入口を右下の投稿ボタン（+layout.svelte の FAB）だけにする（#508）。
+ * FAB は「ログイン中・ホーム・960px 以下」で出る。ホームでログイン中ならプロフィールがある
+ * （無ければ +layout.server.ts が初期設定へ回す）ので、FAB と同じ境目の幅で隠す。
+ * JS で出し分けるとサーバーの描画で一瞬出てしまうので CSS で隠す。display: none なのでフォーカスも読み上げも外れる。
+ * 書きかけの保存（draftKey）はモーダルの投稿欄だけが持ち、隠れた投稿欄は端末に何も残さない
+ */
+@media (max-width: 960px) {
+	.composer-desktop--fab {
+		display: none;
+	}
 }
 
 .home-guest {
