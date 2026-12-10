@@ -137,7 +137,7 @@ function openForReply() {
 }
 
 function handleReplied() {
-	controller.replyAdded += 1;
+	controller.addReply();
 	replyRefreshKey += 1;
 	onReplied?.();
 }
@@ -287,6 +287,7 @@ function handleKeydown(event: KeyboardEvent) {
 				postId={post.id}
 				{currentUserId}
 				replyCount={controller.replyCount}
+				confirmedCount={post.reply_count}
 				refreshKey={replyRefreshKey}
 			/>
 		</div>

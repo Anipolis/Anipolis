@@ -197,3 +197,23 @@ describe("引用リポスト", () => {
 		}
 	});
 });
+
+describe("返信数", () => {
+	it("自分の返信は、確定した数が届くまでだけ足す（届いたあと二重に数えない）", () => {
+		let post = $state(makePost({ reply_count: 0 }));
+		const controller = new PostController(
+			() => post,
+			() => "me",
+		);
+		controller.addReply();
+		expect(controller.replyCount).toBe(1);
+
+		// 読み直しで、その返信を含む数が届く
+		post = makePost({ reply_count: 1 });
+		expect(controller.replyCount).toBe(1);
+
+		// そのあとにまた返信したら、届いた数に足す
+		controller.addReply();
+		expect(controller.replyCount).toBe(2);
+	});
+});

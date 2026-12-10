@@ -14,18 +14,25 @@ interface Props {
 	currentUserId: string | null;
 	/** いまの返信数。0 なら取りに行かない */
 	replyCount: number;
+	/** サーバーから届いた返信数。開いたまま動いたら、一覧を取り直して合わせる */
+	confirmedCount?: number;
 	/** 自分が返信するたびに増える。増えたら最新の返信を取り足す */
 	refreshKey: number;
 }
-let { postId, currentUserId, replyCount, refreshKey }: Props = $props();
+let { postId, currentUserId, replyCount, confirmedCount, refreshKey }: Props = $props();
 
 const PAGE_SIZE = 20;
+/** 返信の API が 1 回で返す上限 */
+const MAX_LIMIT = 100;
 let replies = $state<Post[]>([]);
 let loading = $state(false);
 let loaded = $state(false);
 let errorMessage = $state("");
 let hasMore = $state(false);
 let cursor: RoomPostCursor | null = null;
+/** 自分が送って取り足した返信。取り直した範囲の外にあっても一覧に残す */
+const sentIds = new Set<string>();
+let reconcileRun = 0;
 
 type ReplyResponse = { replies?: Post[]; nextCursor?: RoomPostCursor | null; hasMore?: boolean; message?: string };
 
@@ -48,6 +55,8 @@ async function request(params: URLSearchParams): Promise<ReplyResponse | null> {
 async function loadPage() {
 	if (loading) return;
 	loading = true;
+	// 途中の取り直しは捨てる（続きを足したあとの一覧を、古い結果で入れ替えない）
+	reconcileRun += 1;
 	errorMessage = "";
 	const params = new URLSearchParams({ mode: "all", limit: String(PAGE_SIZE) });
 	if (cursor) {
@@ -68,14 +77,50 @@ async function loadPage() {
 async function loadNewest() {
 	const body = await request(new URLSearchParams({ mode: "recent", limit: "1" }));
 	if (body) {
+		for (const reply of body.replies ?? []) sentIds.add(reply.id);
 		replies = mergeReplies(replies, body.replies ?? []);
 		loaded = true;
 	}
 }
 
+/**
+ * 開いたまま返信数が動いたとき（返信の削除、ほかの人の返信）: 出している分を先頭から取り直して入れ替える。
+ * 取り直せなかったときは今の一覧のまま（読み直しの失敗を、返信が消えたことにしない）
+ */
+async function reconcile() {
+	const run = ++reconcileRun;
+	const limit = Math.min(MAX_LIMIT, Math.max(PAGE_SIZE, replies.length));
+	let body: ReplyResponse | null = null;
+	try {
+		const response = await fetch(
+			`/api/posts/${encodeURIComponent(postId)}/replies?${new URLSearchParams({ mode: "all", limit: String(limit) })}`,
+		);
+		if (response.ok) body = (await response.json()) as ReplyResponse;
+	} catch {
+		// 今の一覧のまま
+	}
+	// 続きの読み込みや、次の取り直しが先に進んでいたら捨てる
+	if (!body || run !== reconcileRun) return;
+	const fresh = body.replies ?? [];
+	const freshIds = new Set(fresh.map((reply) => reply.id));
+	const moreExists = Boolean(body.hasMore);
+	// 続きがまだあるなら、取り直した範囲の外にある自分の返信は残す（送った直後に消えて見えないように）
+	const kept = moreExists ? replies.filter((reply) => sentIds.has(reply.id) && !freshIds.has(reply.id)) : [];
+	replies = mergeReplies(fresh, kept);
+	cursor = body.nextCursor ?? null;
+	hasMore = moreExists;
+}
+
 // 開いたとき（この部品ができたとき）に、返信があれば最初のページを取る
 $effect(() => {
 	if (replyCount > 0 && !untrack(() => loaded || loading || errorMessage !== "")) void loadPage();
+});
+
+let seenConfirmedCount = untrack(() => confirmedCount);
+$effect(() => {
+	if (confirmedCount === seenConfirmedCount) return;
+	seenConfirmedCount = confirmedCount;
+	if (untrack(() => loaded)) void reconcile();
 });
 
 let seenRefreshKey = untrack(() => refreshKey);

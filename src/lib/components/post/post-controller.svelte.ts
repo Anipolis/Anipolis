@@ -17,8 +17,10 @@ export class PostController {
 	repostedByMeLocal = $state<boolean | null>(null);
 	quotedByMeLocal = $state<boolean | null>(null);
 	bookmarkedByMeLocal = $state<boolean | null>(null);
-	/** この画面で自分が付けた返信の数（一覧を読み直すまで、返信数に足して出す） */
+	/** この画面で自分が付けた返信の数（確定した返信数が届くまで、返信数に足して出す） */
 	replyAdded = $state(0);
+	/** replyAdded を数えはじめたときの、確定した返信数 */
+	replyBase = $state<number | null>(null);
 
 	// いいね・リポスト・ブックマーク失敗時のカード内メッセージ
 	readonly reactionFeedback = createReactionFeedback();
@@ -93,8 +95,22 @@ export class PostController {
 	get quotedByMe() {
 		return this.quotedByMeLocal ?? this.post.quoted_by_me ?? false;
 	}
+	/**
+	 * 返信数。自分が付けた分は、確定した数（post.reply_count）が動くまでだけ足す。
+	 * 読み直しで届いた数にはその返信がもう入っているので、足したままだと二重に数える
+	 */
 	get replyCount() {
-		return this.post.reply_count + this.replyAdded;
+		const confirmed = this.post.reply_count;
+		return this.replyBase === confirmed ? confirmed + this.replyAdded : confirmed;
+	}
+	/** 自分の返信を送れたときに呼ぶ */
+	addReply() {
+		const confirmed = this.post.reply_count;
+		if (this.replyBase !== confirmed) {
+			this.replyBase = confirmed;
+			this.replyAdded = 0;
+		}
+		this.replyAdded += 1;
 	}
 	get bookmarkedByMe() {
 		return this.bookmarkedByMeLocal ?? this.post.bookmarked_by_me;
