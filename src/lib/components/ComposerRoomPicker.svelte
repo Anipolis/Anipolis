@@ -276,7 +276,7 @@ function selectLobby(anime: AnimeResult, sessionId: string) {
 .room-picker-chip {
 	height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	color: var(--color-text);
 	font: inherit;

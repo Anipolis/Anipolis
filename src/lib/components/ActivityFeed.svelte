@@ -300,7 +300,7 @@ function userName(group: ActivityGroup): string {
 	min-width: 0;
 	padding: 4px;
 	margin: -4px;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	color: var(--color-text);
 	text-decoration: none;
 }
@@ -334,7 +334,7 @@ function userName(group: ActivityGroup): string {
 	flex-shrink: 0;
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-bg-card);
 }
 /* コレクションを共有したカードのカバーと同じ大きさ（60px）。たたんだ並びは1行に収めるので少し小さく */
@@ -394,7 +394,7 @@ function userName(group: ActivityGroup): string {
 	padding: 4px;
 	margin: -4px;
 	border: 0;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--color-text-muted);
 	cursor: pointer;

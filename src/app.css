@@ -11,6 +11,8 @@
 	--color-text-secondary: #c7c7c7;
 	--color-accent: #8ab5f9;
 	--color-accent-hover: #a8caff;
+	/* 青（--color-accent）の面の上の文字・アイコンの色。ダークは青が明るいので暗い文字にする（白だと 2.1:1、暗い文字で 9.3:1、#500） */
+	--color-on-accent: #0d0d0d;
 	--color-danger: #ef4444;
 	--color-error-bg: rgba(239, 68, 68, 0.1);
 	--color-error-border: rgba(239, 68, 68, 0.3);
@@ -75,6 +77,7 @@
 
 /*
 円とピルは corner-shape: round で描く。カード・モーダル・入力欄等の面は既定の squircle で描く。通常の円弧は corner-shape を解さないブラウザの表示として扱う。border-radius を高さの半分以上にする要素は corner-shape: round を併記する。半径は --radius-xs、--radius-sm、--radius、--radius-lg のトークンを参照して記述する。入れ子の面の半径は外側から余白を差し引いた値を上限とする。押すと何かが起きるボタンは、主ボタンも補助のボタンも --radius-sm の角丸とする。選ぶもの・状態を表すもの（タグ、チップ、バッジ、スイッチ）はピル、アバターとアイコンだけのボタンは円とする（docs/ux-guidelines.md「ボタンとタグの形」）。
+半径は要素の役割で選ぶ。--radius-xs: カバー画像のサムネイル、画像に重ねる小さなバッジ、高さ 24px 未満の小さなボタン（12px では高さの半分を超えてピルに近づくため）。--radius-sm: ボタン、入力欄、カードの中の面（通知の枠、一覧の行、検索結果のドロップダウン）、一覧の大きさのカバー画像。--radius: カード、モーダル、投稿に付くメニュー、トースト。--radius-lg: 画面の端から出るシート。入れ子の内側の角は calc(var(--radius-xs) - 1px) のようにトークンから枠線や余白を引いて導く。トークンにしない値は、太さ 2px 前後の線の端（タブの下線、スレッドの線）だけで、同じ行に「radius-allow: 理由」のコメントを書く（pnpm check:radius-tokens が直書きを検出する）。
 */
 
 /*
@@ -115,6 +118,7 @@ UnoCSS（presetWind3）の text-xs 等のクラスは値が違う（text-xs 12px
 	--color-text-secondary: #334155;
 	--color-accent: #19448e;
 	--color-accent-hover: #132f62;
+	--color-on-accent: #ffffff;
 	--color-danger: #dc2626;
 	--color-error-bg: rgba(220, 38, 38, 0.08);
 	--color-error-border: rgba(220, 38, 38, 0.25);
@@ -567,7 +571,7 @@ textarea {
 	border-radius: 9999px;
 	corner-shape: round;
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-size: 10px;
 	font-weight: 700;
 	line-height: 16px;
@@ -617,18 +621,15 @@ textarea {
 
 .btn-primary {
 	background: var(--color-accent);
-	color: #fff;
-	box-shadow: 0 2px 8px rgba(25, 68, 142, 0.2);
-	transition:
-		background 0.2s ease,
-		box-shadow 0.2s ease;
+	color: var(--color-on-accent);
+	/* 色付きの影は付けず、ホバーは色を一段変えるだけにする（ux-guidelines、#604） */
+	transition: background 0.2s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
 	background: var(--color-accent-hover);
 	text-decoration: none;
-	color: #fff;
-	box-shadow: 0 4px 14px rgba(25, 68, 142, 0.3);
+	color: var(--color-on-accent);
 }
 
 .btn-outline {
@@ -819,7 +820,7 @@ textarea {
 	max-width: 90vw;
 	max-height: 90vh;
 	object-fit: contain;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
 }
 .lightbox-close {
@@ -968,7 +969,7 @@ textarea {
 	z-index: 201;
 	min-width: 140px;
 	border: 1px solid var(--color-border);
-	border-radius: 14px;
+	border-radius: var(--radius);
 	background: var(--color-bg-card);
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 	overflow: hidden;
@@ -1350,7 +1351,7 @@ textarea {
 	padding: 0 18px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-size: 14px;
 	font-weight: 700;
 	transition: background 0.15s;
@@ -2559,7 +2560,7 @@ textarea {
 	width: 2px;
 	height: 20px;
 	background: var(--color-border);
-	border-radius: 1px;
+	border-radius: 1px; /* radius-allow: 太さ2pxの線の端を丸めるだけ */
 }
 
 .thread-main {
@@ -2713,7 +2714,7 @@ textarea {
 }
 .calendar-cell--today .calendar-day-num {
 	background: var(--color-primary);
-	color: #fff;
+	color: var(--color-on-accent);
 	border-radius: 50%;
 	corner-shape: round;
 	width: 24px;
@@ -2732,8 +2733,8 @@ textarea {
 	align-items: center;
 	gap: 3px;
 	background: var(--color-primary);
-	color: #fff;
-	border-radius: 4px;
+	color: var(--color-on-accent);
+	border-radius: var(--radius-xs);
 	padding: 2px 5px;
 	font-size: 11px;
 	text-decoration: none;
@@ -2798,7 +2799,7 @@ textarea {
 .event-badge {
 	font-size: 11px;
 	padding: 1px 6px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	font-weight: 600;
 }
 .event-badge--cancelled {
@@ -2935,7 +2936,7 @@ textarea {
 	font-weight: 800;
 	letter-spacing: 0.08em;
 	padding: 3px 8px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	animation: pulse-badge 1.5s ease-in-out infinite;
 }
 @keyframes pulse-badge {
@@ -3132,7 +3133,7 @@ textarea {
 	object-fit: cover;
 	display: block;
 	image-rendering: auto;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	flex-shrink: 0;
 	background: var(--color-border);
 }
@@ -3140,7 +3141,7 @@ textarea {
 	width: 60px;
 	height: auto;
 	background: var(--color-border);
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	flex-shrink: 0;
 }
 .anime-quote-body {
@@ -3187,7 +3188,7 @@ textarea {
 	cursor: pointer;
 	padding: 2px 4px;
 	font-size: 13px;
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 	flex-shrink: 0;
 }
 .composer-anime-remove:hover {
@@ -3235,7 +3236,7 @@ textarea {
 	cursor: pointer;
 	font-size: 16px;
 	padding: 2px 6px;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 }
 .anime-search-close:hover {
 	color: var(--color-text);
@@ -3292,7 +3293,7 @@ textarea {
 }
 .btn-quote-post:hover {
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 
 .fieldset-reset {
@@ -3384,7 +3385,7 @@ form + .repost-menu-item {
 	max-width: 520px;
 	background: var(--color-bg-card, #1e1e2e);
 	border: 1px solid var(--color-border, #313244);
-	border-radius: 22px;
+	border-radius: var(--radius);
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 	overflow: hidden;
 }
@@ -3451,7 +3452,7 @@ form + .repost-menu-item {
 
 .quote-preview {
 	border: 1px solid var(--color-border, #313244);
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	padding: 10px 12px;
 }
 

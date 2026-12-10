@@ -468,7 +468,7 @@ $effect(() => {
 	right: 0;
 	background: var(--color-bg);
 	border-bottom: 1px solid var(--color-border);
-	border-radius: 0 0 22px 22px;
+	border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 	max-height: 90dvh;
 	display: flex;
 	flex-direction: column;

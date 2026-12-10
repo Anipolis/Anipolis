@@ -1531,7 +1531,7 @@ function currentEpisodeForSlot(
 	width: 56px;
 	align-self: stretch;
 	flex-shrink: 0;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	overflow: hidden;
 }
 .slot-cover {
@@ -1605,7 +1605,7 @@ function currentEpisodeForSlot(
 	line-height: 1.4;
 	color: #a1a1aa;
 	background: #27272a;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	padding: 2px 6px;
 }
 .slot-title--suspension {
@@ -1632,7 +1632,7 @@ function currentEpisodeForSlot(
 	font-weight: 800;
 	color: #fff;
 	background: #e53e3e;
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 	padding: 1px 4px;
 	letter-spacing: 0.04em;
 	line-height: 1.4;
@@ -1744,7 +1744,7 @@ function currentEpisodeForSlot(
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
 	color: var(--color-text-muted);
@@ -2020,7 +2020,7 @@ function currentEpisodeForSlot(
 .event-anime-thumb-empty {
 	width: 40px;
 	height: 54px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	object-fit: cover;
 	background: var(--color-border);
 }
@@ -2051,7 +2051,7 @@ function currentEpisodeForSlot(
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	color: var(--color-text-muted);
 }
 .event-anime-clear:hover {
@@ -2066,7 +2066,7 @@ function currentEpisodeForSlot(
 	gap: 2px;
 	padding: 6px;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 }
 .event-anime-results p {
@@ -2125,7 +2125,7 @@ function currentEpisodeForSlot(
 		height: 40px;
 		padding: 0;
 		border: none;
-		border-radius: var(--radius-sm, 6px);
+		border-radius: var(--radius-sm);
 		background: transparent;
 		color: var(--text);
 		box-shadow: none;

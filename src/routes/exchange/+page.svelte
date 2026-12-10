@@ -744,7 +744,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 .exchange-tag-chip--selected {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 
 .exchange-tag-chip--locked:not(.exchange-tag-chip--selected) {
@@ -790,7 +790,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 .selected-anime img {
 	display: block;
 	width: 40px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-border);
 	flex: 0 0 auto;
 	image-rendering: auto;
@@ -850,7 +850,7 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	padding: 0 18px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-weight: 700;
 	white-space: nowrap;
 }

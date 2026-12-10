@@ -76,7 +76,7 @@ function closePicker() {
 	flex-shrink: 0;
 	width: 36px;
 	aspect-ratio: 400 / 566;
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 	background: var(--color-border);
 	object-fit: cover;
 }

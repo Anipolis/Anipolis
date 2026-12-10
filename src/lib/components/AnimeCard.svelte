@@ -253,7 +253,7 @@ function isAiringToday(): boolean {
 	font-size: 0.75rem;
 	font-weight: 700;
 	padding: 2px 6px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 }
 
 /* 画像の右下に重ねる見た話数と、下端のバー */
@@ -261,7 +261,7 @@ function isAiringToday(): boolean {
 	position: absolute;
 	right: 5px;
 	bottom: 9px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: rgb(0 0 0 / 0.72);
 	color: #fff;
 	font-size: 0.7rem;
@@ -343,7 +343,7 @@ function isAiringToday(): boolean {
 	font-size: 0.7rem;
 	font-weight: 700;
 	padding: 3px 6px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	color: var(--ribbon-text);
 	letter-spacing: 0.02em;
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);

@@ -206,7 +206,7 @@ function confirmRemove(event: SubmitEvent) {
 .security-qr {
 	display: block;
 	margin: 12px 0;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: #fff;
 	padding: 8px;
 }
@@ -225,7 +225,7 @@ function confirmRemove(event: SubmitEvent) {
 .security-secret code {
 	display: block;
 	padding: 8px 10px;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: var(--bg-hover);
 	font-size: 0.9rem;
 	overflow-wrap: anywhere;

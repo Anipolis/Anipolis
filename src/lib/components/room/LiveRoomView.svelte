@@ -762,7 +762,7 @@ function formatCompactDate(iso: string) {
 	margin: 8px 0;
 	padding: 8px;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--color-text-secondary);
 	font-size: 12px;
@@ -828,7 +828,7 @@ function formatCompactDate(iso: string) {
 	border-radius: 999px;
 	corner-shape: round;
 	background: var(--color-primary);
-	color: white;
+	color: var(--color-on-accent);
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
@@ -1006,7 +1006,7 @@ function formatCompactDate(iso: string) {
 }
 .room-header-ended {
 	padding: 1px 6px;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
 	color: var(--color-text-secondary);
 	font-size: 10px;

@@ -24,7 +24,7 @@ let { children, ...rest }: HTMLSelectAttributes = $props();
 	align-items: center;
 	height: 32px;
 	border: 1.5px solid var(--color-border-hover);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	color: var(--color-text-muted);
 }
 

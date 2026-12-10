@@ -251,7 +251,7 @@ function handleProgressKeydown(event: KeyboardEvent & { currentTarget: HTMLInput
 	place-items: center;
 	padding: 0;
 	border: 1.5px solid var(--color-border-hover);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--color-text);
 	font-size: 0.95rem;
@@ -276,7 +276,7 @@ function handleProgressKeydown(event: KeyboardEvent & { currentTarget: HTMLInput
 	height: 36px;
 	padding: 0 2px;
 	border: 1.5px solid var(--color-border-hover);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	outline: none;
 	background: var(--color-bg);
 	color: var(--color-text);
@@ -344,7 +344,7 @@ function handleProgressKeydown(event: KeyboardEvent & { currentTarget: HTMLInput
 .save-retry-btn {
 	padding: 2px 8px;
 	border: 1px solid currentColor;
-	border-radius: 5px;
+	border-radius: var(--radius-xs);
 	background: transparent;
 	color: inherit;
 	font-size: 0.72rem;

@@ -167,7 +167,7 @@ a.collection-share:hover {
 }
 .collection-share-strip .collection-share-cover {
 	width: auto;
-	border-radius: 4px;
+	border-radius: var(--radius-xs);
 }
 /* 右端の「+残りの数」。カバーの無い作品と同じ灰色の枠に数だけ出す */
 .collection-share-more {

@@ -44,7 +44,7 @@ let { animeTitle, removeAction, submitting, oncancel }: Props = $props();
 	width: min(100%, 360px);
 	padding: 22px;
 	border: 1px solid var(--color-border-hover);
-	border-radius: 16px;
+	border-radius: var(--radius);
 	background: var(--color-surface);
 	text-align: center;
 }

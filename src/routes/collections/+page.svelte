@@ -282,7 +282,7 @@ const editing = $derived(data.collections?.find((collection) => collection.id ==
 	gap: 2px;
 	width: 72px;
 	overflow: hidden;
-	border-radius: 8px;
+	border-radius: var(--radius-xs);
 	background: var(--color-border);
 }
 .collection-item-cover {

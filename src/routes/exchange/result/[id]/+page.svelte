@@ -163,7 +163,7 @@ const relativeTime = $derived(formatRelativeTime(data.createdAt));
 	padding: 0 16px;
 	border-radius: var(--radius-sm);
 	background: var(--color-accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	font-weight: 800;
 	text-decoration: none;
 }

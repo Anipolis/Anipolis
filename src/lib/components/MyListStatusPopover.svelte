@@ -282,7 +282,7 @@ const handleSubmit: SubmitFunction = ({ formData, submitter, cancel }) => {
 	overflow: hidden;
 	border: 1px solid var(--color-border-hover);
 	border-bottom: 0;
-	border-radius: 10px 10px 0 0;
+	border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 	background: var(--color-surface);
 	box-shadow: 0 -8px 24px rgb(0 0 0 / 0.28);
 	visibility: hidden;
@@ -290,7 +290,7 @@ const handleSubmit: SubmitFunction = ({ formData, submitter, cancel }) => {
 .status-popover--below {
 	border-top: 0;
 	border-bottom: 1px solid var(--color-border-hover);
-	border-radius: 0 0 10px 10px;
+	border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 	box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
 }
 .status-popover--placed {

@@ -2009,7 +2009,7 @@ $effect(() => {
 	width: 100%;
 	/* カバーの規格（400×566）。縦横比の違う画像でも枠の下に余白が出ないよう、画像は枠いっぱいに合わせる */
 	aspect-ratio: 400 / 566;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	overflow: hidden;
 	background: var(--color-surface);
 	border: 1px solid var(--color-border);
@@ -2302,7 +2302,7 @@ $effect(() => {
 .stat--link {
 	margin: -6px -10px;
 	padding: 6px 10px;
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	cursor: pointer;
 	transition: background 0.12s;
 }
@@ -2367,7 +2367,7 @@ $effect(() => {
 	gap: 18px;
 	padding: 24px;
 	border: 1px solid var(--border);
-	border-radius: 22px;
+	border-radius: var(--radius);
 	background: var(--card-bg);
 }
 .admin-edit-toggle {
@@ -2410,7 +2410,7 @@ $effect(() => {
 	min-height: 40px;
 	padding: 8px 12px;
 	border: 1px solid transparent;
-	border-radius: 13px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text-muted);
 	font-size: var(--text-base);
@@ -2443,7 +2443,7 @@ $effect(() => {
 .episode-room-admin-message {
 	margin: 0;
 	padding: 8px 12px;
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: color-mix(in srgb, var(--color-primary) 10%, transparent);
 	font-size: var(--text-sm);
 }
@@ -2552,7 +2552,7 @@ $effect(() => {
 	min-height: 40px;
 	padding: 0 16px;
 	border: 1px solid var(--border);
-	border-radius: 13px;
+	border-radius: var(--radius-sm);
 	background: var(--card-bg);
 	color: var(--text);
 	font-size: var(--text-base);
@@ -2669,7 +2669,7 @@ $effect(() => {
 	min-height: 34px;
 	padding: 0 12px;
 	border: 1px solid var(--border);
-	border-radius: 7px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text-muted);
 	font-size: var(--text-sm);
@@ -2686,7 +2686,7 @@ $effect(() => {
 	gap: 12px;
 	padding: 12px;
 	border: 1px dashed var(--border);
-	border-radius: 13px;
+	border-radius: var(--radius-sm);
 	background: var(--hover-bg);
 }
 .broadcast-override-form-actions {
@@ -2708,7 +2708,7 @@ $effect(() => {
 .broadcast-override-submit {
 	border: 1px solid var(--accent);
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 .broadcast-override-submit:hover {
 	opacity: 0.9;
@@ -2749,7 +2749,7 @@ $effect(() => {
 @media (max-width: 640px) {
 	.admin-edit-section {
 		padding: 16px;
-		border-radius: 20px;
+		border-radius: var(--radius);
 	}
 
 	.admin-tab-list {
@@ -2863,7 +2863,7 @@ $effect(() => {
 }
 .action-bar-btn.active {
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 }
 .action-bar-icon {
 	width: 18px;
@@ -2873,20 +2873,16 @@ $effect(() => {
 	display: none;
 }
 /* マイリスト: 左（状態を選ぶ）と右（スコア・進捗の詳細）をくっつけた青いボタン。
-   文字は背景色にする（青の上の白い文字はダークテーマで読みにくい、#500） */
+   文字は --color-on-accent にする（青の上の白い文字はダークテーマで読みにくい、#500） */
 .mylist-split {
 	display: flex;
 	min-width: 0;
 	overflow: hidden;
 	/* 登録済みの青枠と大きさをそろえるため、未登録でも同じ色の枠を付けておく */
 	border: 1.5px solid var(--color-accent);
-	border-radius: 14px;
-	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 25%, transparent);
+	border-radius: var(--radius-sm);
 }
 /* 登録済みは青枠・中は塗らない（押した後の状態に見せ、未登録の塗りと見分けやすくする） */
-.mylist-split.registered {
-	box-shadow: none;
-}
 .mylist-split.registered .mylist-split-main,
 .mylist-split.registered .mylist-split-detail {
 	background: transparent;
@@ -2908,7 +2904,7 @@ $effect(() => {
 	padding: 8px 14px;
 	border: 0;
 	background: var(--color-accent);
-	color: var(--color-bg);
+	color: var(--color-on-accent);
 	cursor: pointer;
 	font: inherit;
 	transition: background 0.12s;
@@ -3001,17 +2997,13 @@ $effect(() => {
 	padding: 11px 24px;
 	border-radius: var(--radius-sm);
 	background: var(--accent);
-	color: #fff;
+	color: var(--color-on-accent);
 	border: none;
 	font-weight: 700;
 	cursor: pointer;
 	font-size: var(--text-md);
 	letter-spacing: 0.01em;
-	transition:
-		background 0.15s,
-		transform 0.1s,
-		box-shadow 0.15s;
-	box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent) 40%, transparent);
+	transition: background 0.15s;
 }
 .btn-primary--add {
 	background: var(--accent);
@@ -3023,11 +3015,6 @@ $effect(() => {
 }
 .btn-primary:hover {
 	opacity: 0.92;
-	transform: translateY(-1px);
-	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 50%, transparent);
-}
-.btn-primary:active {
-	transform: translateY(0);
 }
 .form-error {
 	color: var(--danger, #ef4444);
@@ -3162,7 +3149,6 @@ $effect(() => {
 .recommend-submit:disabled {
 	opacity: 0.55;
 	cursor: not-allowed;
-	transform: none;
 }
 
 /* Listed users modal（背景と重なり順は Modal が受け持つ） */
@@ -3171,7 +3157,7 @@ $effect(() => {
 	max-width: 448px;
 	padding: 24px;
 	border: 1px solid var(--color-border);
-	border-radius: 22px;
+	border-radius: var(--radius);
 	background: var(--color-bg);
 	color: var(--color-text);
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
@@ -3242,7 +3228,7 @@ $effect(() => {
 	align-items: center;
 	gap: 12px;
 	padding: 8px;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	text-decoration: none;
 	color: inherit;
 	transition: background 0.12s;
@@ -3372,7 +3358,7 @@ $effect(() => {
 	flex-direction: column;
 	gap: 2px;
 	padding: 10px 12px;
-	border-radius: 14px;
+	border-radius: var(--radius-sm);
 	text-decoration: none;
 	color: var(--text);
 	border: 1px solid var(--border);
@@ -3443,21 +3429,19 @@ $effect(() => {
 	gap: 6px;
 	aspect-ratio: 1;
 	padding: 0;
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	text-decoration: none;
 	color: var(--text);
 	border: 1px solid var(--border);
 	background: var(--card-bg);
 	font-size: var(--text-base);
 	transition:
-		transform 0.12s,
 		background 0.12s,
 		border-color 0.12s;
 }
 .room-log-item:hover {
 	background: var(--hover-bg);
 	border-color: var(--text-muted);
-	transform: translateY(-2px);
 }
 /* 未放送は色の薄さだけでなく形でも分ける。放送済みは背景と実線の枠、未放送は背景なしの点線の枠と薄い数字 */
 .room-log-item.room-log-item--unaired {

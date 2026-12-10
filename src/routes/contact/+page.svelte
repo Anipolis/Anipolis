@@ -98,7 +98,7 @@ async function copyEmail(contact: Contact) {
 	margin: 4px 0 12px;
 	padding: 12px 14px;
 	border: 1px solid var(--color-border);
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 }
 
 .contact-email {
@@ -116,7 +116,7 @@ async function copyEmail(contact: Contact) {
 	height: 32px;
 	padding: 0;
 	border: 1px solid var(--color-border);
-	border-radius: 8px;
+	border-radius: var(--radius-sm);
 	background: none;
 	color: var(--color-text-muted);
 	font-size: 1rem;

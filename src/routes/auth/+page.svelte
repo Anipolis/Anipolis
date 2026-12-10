@@ -713,7 +713,7 @@ async function handlePasskeyLogin(): Promise<void> {
 	border-radius: 999px;
 	corner-shape: round;
 	background: var(--accent);
-	color: var(--color-bg);
+	color: var(--color-on-accent);
 	font-size: 0.68rem;
 	font-weight: 700;
 	line-height: 1.5;
@@ -813,7 +813,7 @@ async function handlePasskeyLogin(): Promise<void> {
 	margin-bottom: 16px;
 	padding: 10px 12px;
 	border: 1px solid color-mix(in srgb, var(--status-watching) 45%, transparent);
-	border-radius: 10px;
+	border-radius: var(--radius-sm);
 	background: color-mix(in srgb, var(--status-watching) 10%, transparent);
 	color: var(--fg);
 	font-size: 0.85rem;
