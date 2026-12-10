@@ -81,8 +81,6 @@ let postOrder = $state<PostOrder>("oldest");
 let knownPostIds = new Set<string>();
 let isFollowingLatest = $state(true);
 let unreadNewPostCount = $state(0);
-/** 放送中の枠の最初の投稿が一覧の外にあるか（「ライブ開始地点へ」を出すか） */
-let liveStartOffscreen = $state(false);
 // 滞在の計測（入った・投稿した・出た）。送り方は room-visit-analytics.ts に任せる
 let roomVisit: RoomVisit | undefined;
 let removeKeyboardTracking: (() => void) | undefined;
@@ -338,7 +336,6 @@ const OLDER_EDGE_THRESHOLD = 300;
 
 function handlePostListScroll() {
 	if (!mounted) return;
-	updateLiveStartOffscreen();
 	if (postOrder === "newest" && postListEl && feed.hasOlderPosts && !feed.loadingOlder) {
 		const distanceToBottom = postListEl.scrollHeight - (postListEl.scrollTop + postListEl.clientHeight);
 		if (distanceToBottom <= OLDER_EDGE_THRESHOLD) void loadOlderPosts();
@@ -348,35 +345,6 @@ function handlePostListScroll() {
 	isFollowingLatest = nearLatest;
 	if (nearLatest) unreadNewPostCount = 0;
 }
-
-/**
- * 放送中の枠の開始の線が見えていないか。読み込んだ分より前にあるときも「見えていない」。
- * 放送がまだ始まっていない（開場前の待ち時間）なら線が無いので出さない
- */
-function updateLiveStartOffscreen() {
-	const airing = liveAiring;
-	if (!postListEl || !airing || !onAir) {
-		liveStartOffscreen = false;
-		return;
-	}
-	const target = postListEl.querySelector<HTMLElement>(`[data-airing-id="${airing.id}"]`);
-	if (!target) {
-		liveStartOffscreen = feed.hasOlderPosts;
-		return;
-	}
-	const list = postListEl.getBoundingClientRect();
-	const rect = target.getBoundingClientRect();
-	liveStartOffscreen = rect.bottom <= list.top || rect.top >= list.bottom;
-}
-
-// 投稿が増えた・並び順を変えた・放送枠が変わったときにも、開始地点が見えているか確かめ直す
-$effect(() => {
-	void rows;
-	void onAir;
-	void liveAiring?.id;
-	if (!mounted) return;
-	void tick().then(() => updateLiveStartOffscreen());
-});
 
 async function focusLatestPost(order: PostOrder = postOrder) {
 	await tick();
@@ -444,9 +412,18 @@ async function loadOlderPosts(): Promise<boolean> {
 	return loaded;
 }
 
-/** 「ライブ開始地点へ」: 放送中の枠の開始の線へ。読み込んだ分に無ければ、放送の開始より前まで読み足す */
-async function jumpToLiveStart() {
-	const airing = liveAiring;
+/** 見出しの日時の放送枠（初回放送）。押すと、その開始の線へ飛ぶ */
+const headerAiring = $derived(
+	isEpisodeRoom ? (airings.find((airing) => airing.scheduled_at === data.room.scheduled_at) ?? null) : null,
+);
+/** 開始の線があるか（放送が始まっていて、投稿が1件以上ある）。無い間は、日時を押せない文字のままにする */
+const canJumpToStart = $derived(
+	headerAiring != null && now >= Date.parse(headerAiring.scheduled_at) && feed.allPosts.length > 0,
+);
+
+/** 見出しの日時から、放送の開始の線へ。読み込んだ分に無ければ、放送の開始より前まで読み足す */
+async function jumpToAiringStart() {
+	const airing = headerAiring;
 	if (!airing) return;
 	if (postOrder !== "oldest") setPostOrder("oldest");
 	isFollowingLatest = false;
@@ -558,15 +535,28 @@ function formatCompactDate(iso: string) {
 					<span class="room-header-ended">終了</span>
 				{/if}
 				{#if showDate}
-					<!-- 話数ルームの日時は初回放送のもの。再放送の枠もあるので、何の日時かを添える -->
-					<span class="room-header-when">
+					<!-- 話数ルームの日時は初回放送のもの。再放送の枠もあるので、何の日時かを添える。
+					     放送が始まったあとは押せるようにし、一覧の開始の線へ飛ぶ（下線で押せると分かるようにする） -->
+					{#snippet when()}
 						{#if isEpisodeRoom}
 							<span>初回放送</span>
 						{/if}
 						<time class="room-header-date" datetime={data.room.scheduled_at}
 							>{formatCompactDate(data.room.scheduled_at)}</time
 						>
-					</span>
+					{/snippet}
+					{#if canJumpToStart}
+						<button
+							type="button"
+							class="room-header-when room-header-when--jump"
+							onclick={() => void jumpToAiringStart()}
+							title="放送開始の位置へ移動"
+						>
+							{@render when()}
+						</button>
+					{:else}
+						<span class="room-header-when">{@render when()}</span>
+					{/if}
 				{/if}
 				{#if broadcastMetaLine}
 					<span class="room-header-station">{broadcastMetaLine}</span>
@@ -686,17 +676,6 @@ function formatCompactDate(iso: string) {
 				</div>
 			</section>
 
-			<!-- 開始地点が見えている（投稿が少ないときなど）と押しても動かないので、一覧の外にあるときだけ出す（#432） -->
-			{#if liveAiring && liveStartOffscreen}
-				<button
-					type="button"
-					class="btn btn-secondary room-live-start-button"
-					onclick={() => void jumpToLiveStart()}
-				>
-					<span class="i-lucide-radio" aria-hidden="true"></span>
-					<span>ライブ開始地点へ</span>
-				</button>
-			{/if}
 			{#if showLatestJumpButton}
 				<button
 					type="button"
@@ -921,20 +900,6 @@ function formatCompactDate(iso: string) {
 	font-size: var(--text-xs);
 	font-weight: 700;
 	white-space: nowrap;
-}
-
-.room-live-start-button {
-	position: absolute;
-	top: 8px;
-	right: 12px;
-	z-index: 4;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 5px 10px;
-	background: var(--color-surface);
-	box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
-	font-size: 12px;
 }
 
 .new-posts-badge {
@@ -1194,6 +1159,32 @@ function formatCompactDate(iso: string) {
 .room-header-when {
 	display: inline-flex;
 	gap: 4px;
+}
+/* 押すと放送の開始の線へ飛ぶ。青は主要な操作だけなので色は変えず、下線で押せると分かるようにする */
+.room-header-when--jump {
+	position: relative;
+	/* 下線が「初回放送」と日時の間で切れないよう、ひと続きの文字として並べる */
+	display: inline;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--color-border-hover);
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+.room-header-when--jump:hover {
+	text-decoration-color: currentColor;
+}
+/* 指で押せるよう、見た目はそのままで押せる範囲だけ縦 40px 以上に広げる（上の矢印に重ならないよう下へ） */
+@media (pointer: coarse) {
+	.room-header-when--jump::after {
+		position: absolute;
+		inset: -6px -4px -18px;
+		content: "";
+	}
 }
 /* 「更新が止まっています」は情報の並びから離し、右端（並び順のボタンの下）に置く。
    並び順のボタンが2段目の右に来る狭い幅では、情報の並びの続きのままにする */

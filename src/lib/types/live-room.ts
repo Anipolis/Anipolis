@@ -31,7 +31,7 @@ export type LiveRoomData = {
 		episode_number?: number;
 		/** 開く時刻が決まっているか（未定の話は「まだ投稿できない」とだけ出す） */
 		opens_at_known?: boolean;
-		/** ルームの中の放送枠（見出しと「ライブ開始地点へ」に使う） */
+		/** ルームの中の放送枠（見出しと開始の線へ飛ぶ操作に使う） */
 		airings?: RoomAiring[];
 		/** 前後の話（右のカードのリンク）。話数ルーム（/ep/[n]）だけ */
 		episode_neighbors?: EpisodeRoomNeighbors | null;

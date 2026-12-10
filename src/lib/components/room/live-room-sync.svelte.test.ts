@@ -368,6 +368,14 @@ describe("表示", () => {
 		await render(withAirings(airingAround(-180 * 60_000, -120 * 60_000), posts));
 		expect(target.querySelector(".room-on-air")).toBeNull();
 		expect(lines()).toEqual(["post", "start", "post", "end", "post"]);
+		// 「ライブ開始地点へ」のボタンは無く、見出しの日時を押して開始の線へ飛ぶ
+		expect(target.querySelector("button.room-header-when--jump")?.textContent).toContain("初回放送");
+	});
+
+	it("放送が始まる前は、見出しの日時を押せない文字のままにする", async () => {
+		await render(withAirings(airingAround(3 * 60_000, 33 * 60_000), makeTimelinePosts(1)));
+		expect(target.querySelector("button.room-header-when--jump")).toBeNull();
+		expect(target.querySelector("span.room-header-when")).not.toBeNull();
 	});
 
 	it("終わったルームは、見出しに「終了」と放送の日時を出す", async () => {

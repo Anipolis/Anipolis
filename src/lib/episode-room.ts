@@ -45,7 +45,7 @@ export function airingAt(airings: readonly RoomAiring[], at: string | number): R
 
 /**
  * いま放送中（開場から放送の終わりまで）の放送枠。放送後の感想受付の時間は含めない。
- * 「放送中」の表示・「ライブ開始地点へ」・ポーリングの間隔に使う（投稿の分類は airingAt）
+ * 「放送中」の表示・開始の線へ飛ぶ操作・ポーリングの間隔に使う（投稿の分類は airingAt）
  */
 export function airingOnAirAt(airings: readonly RoomAiring[], at: number): RoomAiring | null {
 	let found: RoomAiring | null = null;
