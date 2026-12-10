@@ -16,6 +16,8 @@ export class PostController {
 	repostCountLocal = $state<number | null>(null);
 	repostedByMeLocal = $state<boolean | null>(null);
 	bookmarkedByMeLocal = $state<boolean | null>(null);
+	/** この画面で自分が付けた返信の数（一覧を読み直すまで、返信数に足して出す） */
+	replyAdded = $state(0);
 
 	// いいね・リポスト・ブックマーク失敗時のカード内メッセージ
 	readonly reactionFeedback = createReactionFeedback();
@@ -79,6 +81,9 @@ export class PostController {
 	}
 	get repostedByMe() {
 		return this.repostedByMeLocal ?? this.post.reposted_by_me;
+	}
+	get replyCount() {
+		return this.post.reply_count + this.replyAdded;
 	}
 	get bookmarkedByMe() {
 		return this.bookmarkedByMeLocal ?? this.post.bookmarked_by_me;

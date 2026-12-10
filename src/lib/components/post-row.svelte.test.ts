@@ -632,4 +632,49 @@ describe("実況ルームの返信の続き（#325）", () => {
 		expect(target.querySelector(".live-reply:last-of-type")?.textContent).toContain("返信2");
 		expect(target.querySelector(".live-replies")?.textContent).not.toContain("返信0");
 	});
+	it("opens replies and the reply input in place on a timeline row", async () => {
+		const parent = { ...fixturePost(0), reply_count: 1 };
+		const reply = (id: string, content: string) => ({
+			...fixturePost(1),
+			id,
+			parent_id: parent.id,
+			content,
+			reply_count: 0,
+		});
+		let sent: FormData | null = null;
+		const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+			if (init?.method === "POST") {
+				sent = init.body as FormData;
+				return Response.json({ success: true, postId: "new-reply" });
+			}
+			const url = new URL(String(input), "http://localhost");
+			return url.searchParams.get("mode") === "recent"
+				? Response.json({ replies: [reply("new-reply", "送った返信")] })
+				: Response.json({ replies: [reply("old-reply", "前からある返信")], nextCursor: null, hasMore: false });
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		cleanup.push(async () => vi.unstubAllGlobals());
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, { target, props: { post: parent, currentUserId: "preview-user-0" } });
+		cleanup.push(() => unmount(component));
+		await tick();
+		// 「…」も投稿のページへのリンクも無く、行を押すとその場に開く
+		expect(target.querySelector(".post-row-menu")).toBeNull();
+		expect(target.querySelector("a.post-row-hitarea")).toBeNull();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の操作"]')?.click();
+		await vi.waitFor(() => expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(1));
+		expect(target.querySelector(".post-reply-form")).toBeNull();
+		target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')?.click();
+		await tick();
+		const input = target.querySelector<HTMLTextAreaElement>(".post-reply-input");
+		if (!input) throw new Error("Missing reply input");
+		input.value = "送った返信";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		await tick();
+		target.querySelector<HTMLFormElement>(".post-reply-form")?.requestSubmit();
+		await vi.waitFor(() => expect(target.querySelectorAll(".post-replies .post-row")).toHaveLength(2));
+		expect((sent as FormData | null)?.get("parent_id")).toBe(parent.id);
+		expect(target.querySelector(".post-reply-form")).toBeNull();
+		expect(target.querySelector(".post-footer .reaction-count-static")?.textContent).toBe("2");
+	});
 });

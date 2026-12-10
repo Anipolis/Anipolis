@@ -138,6 +138,20 @@ $effect(() => {
 	return () => report(postId, []);
 });
 
+/** この行から自分が返信を送った直後に、その返信を一覧へ取り足す（返信数の更新を待たない） */
+async function loadLatestReply() {
+	try {
+		const params = new URLSearchParams({ mode: "recent", limit: "1" });
+		const response = await fetch(`/api/posts/${encodeURIComponent(post.id)}/replies?${params}`);
+		if (!response.ok) return;
+		const body = (await response.json().catch(() => ({}))) as { replies?: Post[] };
+		replies = mergeReplies(replies, body.replies ?? []);
+		repliesLoaded = true;
+	} catch {
+		// ルームの再確認で返信数が増えたときに取り直せる
+	}
+}
+
 /** 返信を古い順に1ページ取る。失敗したら null（メッセージは repliesError に入れる） */
 async function fetchReplyPage(cursor: RoomPostCursor | null): Promise<RoomPostPage | null> {
 	const params = new URLSearchParams({ mode: "all", limit: "100" });
@@ -196,6 +210,7 @@ async function loadMoreReplies(event: MouseEvent) {
 	broadcastStartAt={timelineTimeMode ? null : broadcastStartAt}
 	{expanded}
 	onExpand={toggleExpanded}
+	onReplied={loadLatestReply}
 >
 	<div class="live-replies">
 		{#if repliesLoading}

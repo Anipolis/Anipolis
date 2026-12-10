@@ -32,7 +32,8 @@ let posts = $state(
 					username: runner.username,
 					display_name: runner.display_name,
 				}
-			: { ...post, created_at };
+			: // 3 件に 1 件は返信付きにして、行を開いたときの返信の一覧を確かめる
+				{ ...post, created_at, reply_count: index % 3 === 1 ? 2 : post.reply_count };
 	}),
 );
 let room = $state(false);
@@ -95,8 +96,20 @@ onMount(() => {
 	const originalFetch = window.fetch;
 	window.fetch = (input, init) => {
 		const url = String(input);
-		if (url.startsWith("/api/rooms/posts") || url.startsWith("/api/posts/preview-"))
-			return Promise.resolve(Response.json({ posts: [], replies: [] }));
+		// 返信の一覧の見た目を確かめられるよう、返信数のある投稿には別の投稿を返信として返す
+		const replyParent = /^\/api\/posts\/([^/]+)\/replies/.exec(url)?.[1];
+		if (replyParent) {
+			const count = posts.find((post) => post.id === replyParent)?.reply_count ?? 0;
+			const replies = basePosts.slice(0, Math.min(count, 2)).map((post, index) => ({
+				...post,
+				id: `${replyParent}-reply-${index}`,
+				parent_id: replyParent,
+				reply_count: 0,
+				anime_quote: null,
+			}));
+			return Promise.resolve(Response.json({ replies, nextCursor: null, hasMore: false }));
+		}
+		if (url.startsWith("/api/rooms/posts")) return Promise.resolve(Response.json({ posts: [], replies: [] }));
 		return originalFetch(input, init);
 	};
 	function interceptSubmit(event: SubmitEvent) {

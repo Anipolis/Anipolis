@@ -9,12 +9,13 @@ import {
 	formatRelativeTime,
 } from "#lib/utils/format.ts";
 import { getPostDisplayContent, getPostRoomContext } from "#lib/utils/post-presentation.ts";
-import { goto } from "$app/navigation";
 import LikeButton from "./post/LikeButton.svelte";
 import PostActionBar from "./post/PostActionBar.svelte";
 import PostCwGuard from "./post/PostCwGuard.svelte";
 import PostEmbeds from "./post/PostEmbeds.svelte";
 import PostOverlays from "./post/PostOverlays.svelte";
+import PostReplies from "./post/PostReplies.svelte";
+import PostReplyForm from "./post/PostReplyForm.svelte";
 import PostText from "./post/PostText.svelte";
 import { PostController } from "./post/post-controller.svelte";
 import ReactionErrorNotice from "./ReactionErrorNotice.svelte";
@@ -35,10 +36,15 @@ interface Props {
 	/** Inside a live room, which already shows the room and anime context. */
 	insideRoom?: boolean;
 	broadcastStartAt?: string | null;
-	/** When set, clicking the row toggles `children` (e.g. replies) instead of opening the post. */
+	/**
+	 * 行を押すと、操作（返信・リポスト・ブックマーク・共有・削除／通報）と返信の一覧がその場に開く。
+	 * onExpand を渡すと、返信の一覧は親が `children` で出す（実況ルームの軽い一覧）
+	 */
 	onExpand?: () => void;
 	expanded?: boolean;
 	children?: Snippet;
+	/** この行から返信を送れたときに呼ぶ（親が返信の一覧を出しているとき、取り足すため） */
+	onReplied?: () => void;
 }
 
 let {
@@ -52,6 +58,7 @@ let {
 	onExpand,
 	expanded = false,
 	children,
+	onReplied,
 }: Props = $props();
 
 const controller = new PostController(
@@ -76,19 +83,29 @@ const broadcastRelativeTime = $derived(
 
 let showActions = $state(false);
 const actionsOpen = $derived(showActions || expanded);
+// 返信の入力欄。返信ボタンで開け閉めする。行を閉じても書きかけは残る
+let replying = $state(false);
+// 自分が返信を送るたびに増やし、返信の一覧に最新の返信を取り足させる
+let replyRefreshKey = $state(0);
 
 function handleClick(e: MouseEvent) {
-	if ((e.target as HTMLElement).closest("a, button, input, textarea, select, form")) return;
+	const target = e.target as HTMLElement;
+	if (target.closest("a, button, input, textarea, select, form")) return;
+	// 返信の一覧の中の行を押したときは、その行だけが開く
+	if (target.closest(".post-row") !== e.currentTarget) return;
 	if (window.getSelection()?.toString()) return;
 	if (onExpand) {
 		onExpand();
 		return;
 	}
-	if (joinPrevious) {
-		toggleActions();
-		return;
-	}
-	goto(`/posts/${post.id}`);
+	toggleActions();
+}
+
+function handleReplied() {
+	replying = false;
+	controller.replyAdded += 1;
+	replyRefreshKey += 1;
+	onReplied?.();
 }
 
 function toggleActions() {
@@ -125,8 +142,8 @@ function handleKeydown(event: KeyboardEvent) {
 			aria-expanded={expanded}
 			onclick={onExpand}
 		></button>
-	{:else if joinPrevious}
-		<!-- まとまりの続きの行には「…」を出さないので、行を押すと操作を開く -->
+	{:else}
+		<!-- 行を押すと、操作と返信がその場に開く（「…」は置かない） -->
 		<button
 			type="button"
 			class="post-row-hitarea"
@@ -135,10 +152,6 @@ function handleKeydown(event: KeyboardEvent) {
 			aria-controls="post-actions-{post.id}"
 			onclick={toggleActions}
 		></button>
-	{:else}
-		<a href="/posts/{post.id}" class="post-row-hitarea" aria-label="投稿詳細を開く"
-			><span class="sr-only">投稿詳細を開く</span></a
-		>
 	{/if}
 
 	{#if !joinPrevious}
@@ -163,16 +176,6 @@ function handleKeydown(event: KeyboardEvent) {
 					<span>{post.repost_context.display_name || post.repost_context.username}がリポスト</span>
 				</a>
 			{/if}
-			<button
-				type="button"
-				class="post-row-menu"
-				aria-label="投稿の操作"
-				aria-expanded={actionsOpen}
-				aria-controls="post-actions-{post.id}"
-				onclick={toggleActions}
-			>
-				<span class="i-lucide-ellipsis" aria-hidden="true"></span>
-			</button>
 		</div>
 	{/if}
 
@@ -202,7 +205,12 @@ function handleKeydown(event: KeyboardEvent) {
 	{#if actionsOpen}
 		<!-- 操作（返信・リポスト・ブックマーク）と、放送開始からの時間・削除／通報を 1 行にまとめる。日時は名前の横に出している -->
 		<div class="post-row-indent post-row-actions">
-			<PostActionBar {controller} id="post-actions-{post.id}" />
+			<PostActionBar
+				{controller}
+				id="post-actions-{post.id}"
+				onReply={() => (replying = !replying)}
+				replyOpen={replying}
+			/>
 			<div class="post-row-details">
 				{#if broadcastRelativeTime}
 					<span class="post-time">放送開始から {broadcastRelativeTime}</span>
@@ -234,8 +242,23 @@ function handleKeydown(event: KeyboardEvent) {
 		</div>
 	{/if}
 
+	{#if actionsOpen && replying}
+		<div class="post-row-indent">
+			<PostReplyForm {post} loggedIn={controller.isLoggedIn} onReplied={handleReplied} />
+		</div>
+	{/if}
+
 	{#if expanded && children}
 		<div class="post-row-indent">{@render children()}</div>
+	{:else if actionsOpen && !onExpand}
+		<div class="post-row-indent">
+			<PostReplies
+				postId={post.id}
+				{currentUserId}
+				replyCount={controller.replyCount}
+				refreshKey={replyRefreshKey}
+			/>
+		</div>
 	{/if}
 
 	<PostOverlays {controller} {content} />
@@ -365,23 +388,6 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row:not(:hover):not(:focus-within):not(.post-row--selected) .post-row-gutter-time {
 	visibility: hidden;
 }
-.post-row-menu {
-	flex-shrink: 0;
-	margin-left: auto;
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: var(--post-row-avatar);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-.post-row-menu:hover {
-	color: var(--color-accent);
-	background: var(--accent-muted);
-}
 
 /* Text and like share the second line; the like stays pinned to the right edge. */
 .post-row-main {
@@ -422,7 +428,7 @@ function handleKeydown(event: KeyboardEvent) {
 	font-size: 11px;
 	font-variant-numeric: tabular-nums;
 }
-/* Square, but centered under the 32px menu button above. */
+/* 右端に 32px の列を取り、その中央に置く */
 .post-row-main :global(.post-like-btn) {
 	width: 26px;
 	height: 26px;
@@ -542,10 +548,8 @@ function handleKeydown(event: KeyboardEvent) {
 		width: 40px;
 		height: 40px;
 	}
-	.post-row-main :global(.post-like-btn),
-	.post-row-menu {
+	.post-row-main :global(.post-like-btn) {
 		height: 40px;
-		/* 上下だけ詰める（左右を 0 にすると、メニューの右寄せ margin-left: auto が消える） */
 		margin-block: -6px;
 	}
 	.post-row-main :global(.post-like-btn) {
