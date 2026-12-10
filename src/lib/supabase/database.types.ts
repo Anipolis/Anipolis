@@ -4449,6 +4449,7 @@ export type Database = {
 					like_count: number;
 					liked_by_me: boolean;
 					post_id: string;
+					quoted_by_me: boolean;
 					reply_count: number;
 					repost_count: number;
 					reposted_by_me: boolean;
