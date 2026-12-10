@@ -23,6 +23,39 @@ afterEach(async () => {
 });
 
 describe("shared reaction rows", () => {
+	it("opens the list of quotes and reposters from the repost menu", async () => {
+		const quote = { ...fixturePost(1), id: "quote-1", quoted_post: fixturePost(0).quoted_post };
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+			String(input).includes("/quotes")
+				? Response.json({ quotes: [quote] })
+				: Response.json({
+						users: [
+							{ user_id: "u1", username: "reposter", display_name: "リポストした人", avatar_url: null },
+						],
+					}),
+		);
+		vi.stubGlobal("fetch", fetchMock);
+		cleanup.push(async () => {
+			vi.unstubAllGlobals();
+		});
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, { target, props: { post: fixturePost(0), currentUserId: "preview-user-1" } });
+		cleanup.push(() => unmount(component));
+		await tick();
+		// リポストの件数は押せない数字。一覧はリポストのメニューから開く
+		expect(target.querySelector(".post-footer .post-repost-count")).toBeNull();
+		target.querySelector<HTMLButtonElement>('.post-footer button[aria-label="リポスト"]')?.click();
+		await tick();
+		[...target.querySelectorAll<HTMLButtonElement>(".repost-menu-item")]
+			.find((item) => item.textContent?.trim() === "リポストした人")
+			?.click();
+		// 引用があれば引用のタブから開き、引用した投稿を行で出す
+		await vi.waitFor(() => expect(target.querySelectorAll(".post-reposts-panel .post-row")).toHaveLength(1));
+		expect(target.querySelector('.post-reposts-tabs [aria-selected="true"]')?.textContent?.trim()).toBe("引用");
+		target.querySelector<HTMLButtonElement>("#post-reposts-tab-reposts")?.click();
+		await tick();
+		expect(target.querySelector(".post-reposts-panel .reaction-user")?.textContent).toContain("@reposter");
+	});
 	it("moves the like from the right edge into the action row while a room row is open", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, { target, props: { post: fixturePost(0), insideRoom: true } });

@@ -114,6 +114,26 @@ onMount(() => {
 			}));
 			return Promise.resolve(Response.json({ replies, nextCursor: null, hasMore: false }));
 		}
+		// 「リポストした人」の画面の見た目を確かめられるよう、引用とリポストした人の見本を返す
+		const quoteParent = /^\/api\/posts\/([^/]+)\/quotes/.exec(url)?.[1];
+		if (quoteParent) {
+			const quotes = basePosts.slice(0, 2).map((post, index) => ({
+				...post,
+				id: `${quoteParent}-quote-${index}`,
+				reply_count: 0,
+				anime_quote: null,
+			}));
+			return Promise.resolve(Response.json({ quotes }));
+		}
+		if (/^\/api\/posts\/[^/]+\/reactions\?type=repost/.test(url)) {
+			const users = basePosts.slice(0, 3).map((post, index) => ({
+				user_id: `preview-reposter-${index}`,
+				username: post.username,
+				display_name: post.display_name,
+				avatar_url: post.avatar_url,
+			}));
+			return Promise.resolve(Response.json({ users }));
+		}
 		if (url.startsWith("/api/rooms/posts")) return Promise.resolve(Response.json({ posts: [], replies: [] }));
 		return originalFetch(input, init);
 	};

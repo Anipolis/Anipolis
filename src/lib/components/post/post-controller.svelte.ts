@@ -35,6 +35,8 @@ export class PostController {
 	repostMenuOpen = $state(false);
 	repostForm = $state<HTMLFormElement | null>(null);
 	quoteModalOpen = $state(false);
+	/** 「リポストした人」の画面（引用とリポストの一覧） */
+	repostsModalOpen = $state(false);
 	exchangeModalOpen = $state(false);
 	reportModalOpen = $state(false);
 	deleteModalOpen = $state(false);
@@ -62,6 +64,10 @@ export class PostController {
 
 	get post() {
 		return this.#post();
+	}
+
+	get currentUserId() {
+		return this.#currentUserId();
 	}
 	get isLoggedIn() {
 		return !!this.#currentUserId();
@@ -94,6 +100,7 @@ export class PostController {
 			this.deleteModalOpen ||
 			this.exchangeModalOpen ||
 			this.quoteModalOpen ||
+			this.repostsModalOpen ||
 			this.reportModalOpen ||
 			!!this.lightboxUrl
 		);

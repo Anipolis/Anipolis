@@ -1,5 +1,4 @@
 <script lang="ts">
-import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
 import { enhance } from "$app/forms";
 import LikeButton from "./LikeButton.svelte";
 import type { PostController } from "./post-controller.svelte";
@@ -79,17 +78,8 @@ const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー
 					<path d="M21 13v2a4 4 0 0 1-4 4H3" />
 				</svg>
 			</button>
-			{#if controller.repostCount > 0}
-				<button
-					type="button"
-					class="reaction-count-button post-repost-count reaction-count-hitbox"
-					aria-label="リポストしたユーザーを表示"
-					aria-expanded={controller.openReactionType === "repost"}
-					onclick={(event) => controller.openReactionPopover(event, "repost")}
-				>
-					{controller.repostCount}
-				</button>
-			{/if}
+			<!-- 件数は押せない数字（いいねと同じ形）。リポストした人の一覧は、下のメニューの「リポストした人」から -->
+			<span class="reaction-count-static">{controller.repostCount > 0 ? controller.repostCount : ""}</span>
 
 			{#if controller.repostMenuOpen}
 				<button
@@ -154,16 +144,18 @@ const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー
 						</svg>
 						引用リポスト
 					</button>
+					<button
+						type="button"
+						class="repost-menu-item"
+						onclick={() => {
+							controller.repostMenuOpen = false;
+							controller.repostsModalOpen = true;
+						}}
+					>
+						<span class="i-lucide-users repost-menu-icon" aria-hidden="true"></span>
+						リポストした人
+					</button>
 				</div>
-			{/if}
-			{#if controller.openReactionType === "repost"}
-				<ReactionUsersPopover
-					title="リポストしたユーザー"
-					users={controller.reactionUsers}
-					loading={controller.reactionUsersLoading}
-					errorMessage={controller.reactionUsersError}
-					onClose={() => controller.closeReactionPopover()}
-				/>
 			{/if}
 		</div>
 	</div>
@@ -172,3 +164,11 @@ const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー
 		<LikeButton {controller} />
 	{/if}
 </div>
+
+<style>
+.repost-menu-icon {
+	flex-shrink: 0;
+	width: 14px;
+	height: 14px;
+}
+</style>

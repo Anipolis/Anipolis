@@ -1800,6 +1800,23 @@ export async function getPostReplies(
 	return options.mode === "recent" ? [...rows].reverse() : rows;
 }
 
+/** 投稿を引用した投稿（引用リポスト）を新しい順に返す。見えない投稿は RLS が落とす */
+export async function getPostQuotes(
+	supabase: SupabaseClient<Database>,
+	quotedPostId: string,
+	limit: number,
+): Promise<RawPost[]> {
+	const { data, error } = await supabase
+		.from("posts")
+		.select(POST_LIST_SELECT)
+		.eq("quoted_post_id", quotedPostId)
+		.order("created_at", { ascending: false })
+		.order("id", { ascending: false })
+		.limit(limit);
+	if (error) throw error;
+	return (data ?? []) as unknown as RawPost[];
+}
+
 // ── ヘルパー ──────────────────────────────────────────────────────
 
 function toEvent(raw: EventRow): Event {
