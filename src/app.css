@@ -1107,11 +1107,11 @@ textarea {
 	overflow: hidden;
 }
 
+/* 「トレンド」とすぐ下の小見出し（ハッシュタグ・アニメ）は同じまとまりなので、間に線を引かない */
 .trending-header {
-	padding: 16px;
+	padding: 16px 16px 2px;
 	font-size: 16px;
 	font-weight: 700;
-	border-bottom: 1px solid var(--color-border);
 }
 
 .trending-subheader {

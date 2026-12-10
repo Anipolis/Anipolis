@@ -20,8 +20,10 @@ interface Props {
 	roomNameLabel: string;
 	/** 投稿が成功したとき。終わるまで「投稿中」のままにし、そのあと送信待ちを送る */
 	onposted: () => Promise<void>;
+	/** 投稿でマイリストの話数が進んだ（元に戻した）とき。今の話数を知らせる */
+	onprogress?: (progress: number) => void;
 }
-let { form, isEpisodeRoom, roomNameLabel, onposted }: Props = $props();
+let { form, isEpisodeRoom, roomNameLabel, onposted, onprogress }: Props = $props();
 
 const maxLen = 280;
 let postContent = $state("");
@@ -148,7 +150,10 @@ const handleCreatePost: SubmitFunction = ({ cancel, formData }) => {
 			// update()（applyAction）は成功時にフォーカスをリセットして入力欄から外すので呼ばない。
 			// 連投中にフォーカスが外れ、その間に打った文字が入力欄に入らなくなるため
 			const advanced = result.data?.["progressAdvance"] as RoomProgressAdvance | undefined;
-			if (advanced) progressAdvance = advanced;
+			if (advanced) {
+				progressAdvance = advanced;
+				onprogress?.(advanced.to);
+			}
 			await onposted();
 			isPosting = false;
 			const [next, ...rest] = queuedContents;
@@ -193,6 +198,7 @@ const handleUndoProgress: SubmitFunction = () => {
 	return async ({ result }) => {
 		isUndoingProgress = false;
 		if (result.type === "success") {
+			if (progressAdvance) onprogress?.(progressAdvance.from);
 			progressAdvance = null;
 		} else {
 			keepProgress = false;

@@ -2,6 +2,7 @@
 import { comparePostsAsc } from "#lib/room-live-sync.ts";
 import type { Post } from "#lib/types.ts";
 import type { PostRoomContext } from "#lib/utils/post-presentation.ts";
+import { getPostRoomContext } from "#lib/utils/post-presentation.ts";
 import PostRow from "./PostRow.svelte";
 
 /**
@@ -21,6 +22,8 @@ let opened = $state(false);
 // タイムラインの並び（新しい順）に関係なく、投稿時刻の古い順に並べる
 const chronological = $derived([...posts].sort(comparePostsAsc));
 const first = $derived(chronological[0] as Post);
+// 「ルームで見る」は、ここに見せている最初の実況の位置で開く（room は並びの先頭＝いちばん新しい投稿のリンク）
+const roomLink = $derived(getPostRoomContext(first) ?? room);
 const rest = $derived(chronological.slice(1));
 // 左端の時刻（21:03、ホバー・フォーカス時だけ出る）は当日の実況を追うためのもの。いちばん新しい投稿から 1 日過ぎたまとまりでは出さない
 const recent = $derived(Date.now() - Date.parse((chronological.at(-1) ?? first).created_at) < 24 * 60 * 60 * 1000);
@@ -51,8 +54,8 @@ const recent = $derived(Date.now() - Date.parse((chronological.at(-1) ?? first).
 			<span class={expanded ? "i-lucide-chevron-up" : "i-lucide-chevron-down"} aria-hidden="true"></span>
 			<span>{expanded ? "たたむ" : `続きの実況 ${rest.length} 件`}</span>
 		</button>
-		{#if room}
-			<a href={room.href} class="live-run-room" title={room.title}>
+		{#if roomLink}
+			<a href={roomLink.href} class="live-run-room" title={roomLink.title}>
 				<span class="i-lucide-messages-square" aria-hidden="true"></span>
 				<span class="live-run-room-label">ルームで見る</span>
 			</a>

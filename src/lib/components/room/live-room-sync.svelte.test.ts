@@ -201,9 +201,15 @@ describe("古い投稿の読み足し", () => {
 		);
 	});
 
-	it("古い順では、ロビーでも「前の投稿を読み込む」を出す", async () => {
-		await render(roomData({ has_older_posts: true, older_cursor: null }));
-		expect(target.querySelector(".room-load-older")).not.toBeNull();
+	it("古い順では、一番上まで来たら前の投稿を自動で読み足す（ボタンは出さない）", async () => {
+		await render(
+			roomData({ has_older_posts: true, older_cursor: { createdAt: "2026-09-08T00:00:00Z", id: "p1" } }),
+		);
+		expect(target.querySelector(".room-load-older")).toBeNull();
+		target.querySelector(".room-post-list")?.dispatchEvent(new Event("scroll"));
+		await vi.waitFor(() =>
+			expect(fetchMock.mock.calls.some(([url]) => String(url).includes("before_created_at="))).toBe(true),
+		);
 	});
 });
 
@@ -258,6 +264,39 @@ describe("表示", () => {
 		expect(target.querySelector(".sidebar-column .room-summary-card")).toBeNull();
 	});
 
+	const watching = { status: "watching", score: null, progress: 9 };
+	const listed = { id: "7", title: "作品", cover_url: "https://example.test/c.avif", user_entry: watching };
+
+	it("右の列のカバーの横に、マイリストとコレクションのボタンを出す", async () => {
+		await render(roomData({ kind: "episode_room" }, listed as unknown as LiveRoomData["anime"]));
+		const actions = [...target.querySelectorAll(".room-side-work .room-side-action")];
+		expect(actions.map((button) => button.getAttribute("aria-label"))).toEqual([
+			"マイリスト: 視聴中",
+			"コレクションに追加",
+		]);
+	});
+
+	it("ログインしていなければ、カバーだけを出す", async () => {
+		await render({ ...roomData({ kind: "episode_room" }, listed as unknown as LiveRoomData["anime"]), user: null });
+		expect(target.querySelector(".room-side-cover")).not.toBeNull();
+		expect(target.querySelector(".room-side-action")).toBeNull();
+	});
+
+	it("投稿で進んだ話数を、マイリストのモーダルに引き継ぐ", async () => {
+		await render(
+			roomData({ kind: "episode_room", episode_number: 10 }, listed as unknown as LiveRoomData["anime"]),
+		);
+		const submit = submitters.get("?/createPost") as SubmitFunction;
+		const done = await submit({ formData: new FormData() } as unknown as Parameters<SubmitFunction>[0]);
+		await (done as (input: unknown) => Promise<void>)({
+			result: { type: "success", data: { progressAdvance: { from: 9, to: 10, total: 12 } } },
+			update: async () => {},
+		});
+		target.querySelector<HTMLButtonElement>(".room-side-action")?.click();
+		await tick();
+		expect(document.querySelector<HTMLInputElement>('input[name="progress"]')?.value).toBe("10");
+	});
+
 	it("放送前の話数ルームでは「いつでも投稿できます」と言わない", async () => {
 		const opens = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 		await render(roomData({ kind: "episode_room", posting_opens_at: opens, scheduled_at: opens }));
@@ -265,6 +304,84 @@ describe("表示", () => {
 		expect(empty).toContain("まだ投稿はありません");
 		expect(empty).not.toContain("いつでも投稿できます");
 		expect(target.querySelector("textarea")).toBeNull();
+	});
+
+	it("話数ルームの日時には「初回放送」を添える", async () => {
+		const airing = {
+			id: "a",
+			airing_kind: "first",
+			scheduled_at: "2021-01-01T00:00:00Z",
+			ends_at: "2021-01-01T00:30:00Z",
+		};
+		await render(
+			roomData({
+				kind: "episode_room",
+				posting_closes_at: "2021-01-02T00:00:00Z",
+				airings: [airing] as unknown as NonNullable<LiveRoomData["room"]["airings"]>,
+			}),
+		);
+		expect(target.querySelector(".room-header-when")?.textContent?.replace(/\s+/g, " ").trim()).toMatch(
+			/^初回放送 \d+\/\d+\(.\) \d\d:\d\d$/,
+		);
+	});
+
+	function airingAround(startOffsetMs: number, endOffsetMs: number) {
+		const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
+		return {
+			id: "a",
+			airing_kind: "first",
+			channel_name: "TOKYO MX",
+			scheduled_at: iso(startOffsetMs),
+			ends_at: iso(endOffsetMs),
+			posting_opens_at: iso(startOffsetMs - 5 * 60_000),
+			posting_closes_at: iso(endOffsetMs + 60 * 60_000),
+		};
+	}
+	const withAirings = (airing: ReturnType<typeof airingAround>, posts: LiveRoomData["posts"]) => ({
+		...roomData({
+			kind: "episode_room",
+			scheduled_at: airing.scheduled_at,
+			airings: [airing] as unknown as NonNullable<LiveRoomData["room"]["airings"]>,
+		}),
+		posts,
+	});
+	const lines = () =>
+		[...target.querySelectorAll(".room-post-list-content > *")].map((row) =>
+			row.classList.contains("room-airing-line")
+				? `${row.getAttribute("data-airing-edge")}${row.classList.contains("room-airing-line--live") ? ":live" : ""}`
+				: "post",
+		);
+
+	it("放送中は、並び順の左に「放送中」を足し、日時は出したまま、開始の線を赤くする", async () => {
+		const posts = makeTimelinePosts(2).map((post, index) => ({
+			...post,
+			created_at: new Date(Date.now() - (index === 0 ? 20 : 2) * 60_000).toISOString(),
+		}));
+		posts.sort((a, b) => a.created_at.localeCompare(b.created_at));
+		await render(withAirings(airingAround(-10 * 60_000, 20 * 60_000), posts));
+		expect(target.querySelector(".room-header .room-on-air")?.textContent?.trim()).toBe("放送中");
+		expect(target.querySelector(".room-header-date")).not.toBeNull();
+		expect(target.querySelector(".room-mobile-timer")).toBeNull();
+		expect(lines()).toEqual(["post", "start:live", "post"]);
+	});
+
+	it("終わった放送は、開始と終了の線を灰色で入れ、「放送中」は出さない", async () => {
+		const minutesAgo = [200, 150, 10];
+		const posts = makeTimelinePosts(3).map((post, index) => ({
+			...post,
+			created_at: new Date(Date.now() - (minutesAgo[index] ?? 0) * 60_000).toISOString(),
+		}));
+		await render(withAirings(airingAround(-180 * 60_000, -120 * 60_000), posts));
+		expect(target.querySelector(".room-on-air")).toBeNull();
+		expect(lines()).toEqual(["post", "start", "post", "end", "post"]);
+		// 「ライブ開始地点へ」のボタンは無く、見出しの日時を押して開始の線へ飛ぶ
+		expect(target.querySelector("button.room-header-when--jump")?.textContent).toContain("初回放送");
+	});
+
+	it("放送が始まる前は、見出しの日時を押せない文字のままにする", async () => {
+		await render(withAirings(airingAround(3 * 60_000, 33 * 60_000), makeTimelinePosts(1)));
+		expect(target.querySelector("button.room-header-when--jump")).toBeNull();
+		expect(target.querySelector("span.room-header-when")).not.toBeNull();
 	});
 
 	it("終わったルームは、見出しに「終了」と放送の日時を出す", async () => {

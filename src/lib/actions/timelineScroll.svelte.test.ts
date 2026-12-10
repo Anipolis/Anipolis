@@ -33,8 +33,12 @@ it("preserves a paused reader's visible post when earlier content grows", async 
 		resize();
 		expect(list.scrollTop).toBe(180);
 		expect(post.getBoundingClientRect().top).toBe(20);
+		// Resuming follow by scrolling near the latest edge must not snap to it.
 		action.update({ following: true, newestFirst: false });
 		await Promise.resolve();
+		expect(list.scrollTop).toBe(180);
+		// The next content change brings a following list to the latest post.
+		resize();
 		expect(list.scrollTop).toBe(1000);
 		// An unchanged render must not pull a user back during the first frames of scrolling away.
 		list.scrollTop = 970;

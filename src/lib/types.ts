@@ -766,7 +766,7 @@ export interface EpisodeRoom {
 	merged_into: string | null;
 }
 
-/** 話数ルームの中の放送枠（broadcast_room_sessions の行）。ルームの見出しと「ライブ開始地点へ」に使う */
+/** 話数ルームの中の放送枠（broadcast_room_sessions の行）。ルームの見出しと開始の線へ飛ぶ操作に使う */
 export interface RoomAiring {
 	id: string;
 	scheduled_at: string;

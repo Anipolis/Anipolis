@@ -30,9 +30,12 @@ export function timelineScroll(node: HTMLElement, options: Options) {
 	remember();
 	return {
 		update(next: Options) {
-			const resume = (!options.following && next.following) || options.newestFirst !== next.newestFirst;
+			// 追従に戻っただけでは動かさない。スクロールで最新の近くまで戻ったときに、残りの分だけ
+			// 最新へ吸い付くように動いてしまうため（「最新へ」や自分の投稿では、呼ぶ側が最新へ動かす）。
+			// 次に中身が増えたとき・高さが変わったときには、restore が最新へ合わせる
+			const reorder = options.newestFirst !== next.newestFirst;
 			options = next;
-			if (resume) queueMicrotask(restore);
+			if (reorder) queueMicrotask(restore);
 		},
 		destroy() {
 			observer.disconnect();
