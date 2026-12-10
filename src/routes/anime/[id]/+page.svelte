@@ -3481,7 +3481,6 @@ $effect(() => {
 	left: 50%;
 	width: 14px;
 	height: 2px;
-	border-radius: 1px;
 	background: currentColor;
 	transform: translateX(-50%);
 }
