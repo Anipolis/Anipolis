@@ -11,9 +11,16 @@ import RoomConnectionStatus from "#lib/components/room/RoomConnectionStatus.svel
 import { RoomLiveFeed } from "#lib/components/room/room-live-feed.svelte.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
-import { airingAt, airingHeading, airingOnAirAt, episodeRoomPath, formatAiringTime } from "#lib/episode-room.ts";
+import {
+	type AiringMarker,
+	airingAt,
+	airingMarkerLabel,
+	airingMarkerSlots,
+	airingOnAirAt,
+	episodeRoomPath,
+	formatAiringTime,
+} from "#lib/episode-room.ts";
 import { installRoomKeyboardTracking } from "#lib/room-keyboard.ts";
-import { comparePostsAsc } from "#lib/room-live-sync.ts";
 import { roomStatus, roomTimerLabel } from "#lib/room-timer.ts";
 import { type RoomVisit, startRoomVisit } from "#lib/room-visit-analytics.ts";
 import type { LiveRoomActionData, LiveRoomData } from "#lib/types/live-room.ts";
@@ -93,8 +100,6 @@ const isEpisodeRoom = $derived(data.room.kind === "episode_room");
 const airings = $derived<RoomAiring[]>(data.room.airings ?? []);
 /** いま放送中（開場から放送の終わりまで）の放送枠（話数ルームだけ）。放送後の感想受付の時間は含めない */
 const liveAiring = $derived(isEpisodeRoom ? airingOnAirAt(airings, now) : null);
-/** 放送枠の見出しは、枠が2つ以上あるときだけ区切りとして出す（1つなら見出しで足りる） */
-const showAiringHeadings = $derived(isEpisodeRoom && airings.length > 1);
 // 話数ルームは放送時間外も開いたままなので、放送枠の外ではポーリングの間隔を延ばす（Realtime は続ける）
 const EPISODE_ROOM_IDLE_POLL_MS = 60_000;
 const livePollIntervalMs = $derived(
@@ -127,19 +132,63 @@ const ogDescription = $derived(
 		: `${data.room.title}。Anipolis で、みんなで実況しよう。`,
 );
 const ogImage = $derived(data.anime && canRenderAnimeOg(data.anime) ? `/og/anime/${data.anime.id}` : null);
-const displayedPosts = $derived(
-	postOrder === "oldest" ? feed.allPosts : [...feed.allPosts].sort((a, b) => comparePostsAsc(b, a)),
+/** 放送の線の出方が変わる時点（始まった・終わった）でだけ変わる値。毎秒の now で一覧を作り直さないため */
+const airingPhase = $derived(
+	airings
+		.map((airing) => (now >= Date.parse(airing.scheduled_at) ? 1 : 0) + (now > Date.parse(airing.ends_at) ? 1 : 0))
+		.join(","),
 );
+type RoomRow =
+	| { kind: "marker"; key: string; marker: AiringMarker }
+	| { kind: "post"; key: string; post: Post; joinPrevious: boolean; joinNext: boolean };
+/**
+ * 一覧の行。投稿の間に、放送の開始・終了の線を時刻で差し込む（話数ルームだけ。新しい順では上下が逆になる）。
+ * 古い順で見ているときは、どのルームでも同じ人の連投（isPostContinuation）を Discord のように 1 つにまとめる。
+ * 新しい順ではまとめない。線をまたぐ投稿もまとめない
+ */
+const rows = $derived.by<RoomRow[]>(() => {
+	const posts = feed.allPosts;
+	void airingPhase;
+	const slots = isEpisodeRoom
+		? airingMarkerSlots({
+				airings,
+				postTimes: posts.map((post) => Date.parse(post.created_at)),
+				now: untrack(() => now),
+				hasOlderPosts: feed.hasOlderPosts,
+			})
+		: null;
+	const list: RoomRow[] = [];
+	const pushMarkers = (index: number) => {
+		for (const marker of slots?.[index] ?? []) {
+			list.push({ kind: "marker", key: `airing:${marker.airing.id}:${marker.edge}`, marker });
+		}
+	};
+	posts.forEach((post, index) => {
+		pushMarkers(index);
+		list.push({ kind: "post", key: post.id, post, joinPrevious: false, joinNext: false });
+	});
+	pushMarkers(posts.length);
+	if (postOrder !== "oldest") return list.reverse();
+	for (let index = 1; index < list.length; index += 1) {
+		const row = list[index];
+		const previous = list[index - 1];
+		if (row?.kind !== "post" || previous?.kind !== "post") continue;
+		if (!isPostContinuation(row.post, previous.post)) continue;
+		row.joinPrevious = true;
+		previous.joinNext = true;
+	}
+	return list;
+});
 const postCountLabel = $derived(feed.postCount.toLocaleString("ja-JP"));
 const showLatestJumpButton = $derived(status === "open" && (!isFollowingLatest || unreadNewPostCount > 0));
 const episodeNeighbors = $derived(isEpisodeRoom && data.anime ? (data.room.episode_neighbors ?? null) : null);
 const hasEpisodeNav = $derived(
 	episodeNeighbors != null && (episodeNeighbors.prev != null || episodeNeighbors.next != null),
 );
-/** 見出しに放送の日時を出すか。放送中は「いま」なので出さない（状態の文言が代わりになる） */
-const showDate = $derived(!isGlobalLobby && (!isEpisodeRoom || airings.length > 0) && !onAir);
-/** 見出しに出す状態の文言があるか（放送していない話数ルームは空） */
-const showTimer = $derived(!isGlobalLobby && status !== "ended" && timerLabel !== "");
+/** 見出しに放送の日時を出すか。放送中も出したままにする（状態で見出しの中身を入れ替えない） */
+const showDate = $derived(!isGlobalLobby && (!isEpisodeRoom || airings.length > 0));
+/** 見出しに出す、放送前の残り時間などの文言があるか（放送中は並び順の左の「放送中」で示す） */
+const showTimer = $derived(!isGlobalLobby && status !== "ended" && !onAir && timerLabel !== "");
 
 /** 投稿が成功したとき（投稿欄が「投稿中」のまま待つ） */
 async function handleComposerPosted() {
@@ -301,27 +350,18 @@ function handlePostListScroll() {
 }
 
 /**
- * 放送中の枠の最初の投稿が見えていないか。読み込んだ分より前から始まっているときも「見えていない」。
- * 枠にまだ投稿が無ければ飛び先が無いので出さない
+ * 放送中の枠の開始の線が見えていないか。読み込んだ分より前にあるときも「見えていない」。
+ * 放送がまだ始まっていない（開場前の待ち時間）なら線が無いので出さない
  */
 function updateLiveStartOffscreen() {
 	const airing = liveAiring;
-	if (!postListEl || !airing) {
+	if (!postListEl || !airing || !onAir) {
 		liveStartOffscreen = false;
 		return;
 	}
-	const first = feed.allPosts.find((post) => airingOfPost(post)?.id === airing.id);
-	if (!first) {
-		liveStartOffscreen = false;
-		return;
-	}
-	if (first === feed.allPosts[0] && feed.hasOlderPosts) {
-		liveStartOffscreen = true;
-		return;
-	}
-	const target = postListEl.querySelector<HTMLElement>(`[data-post-id="${first.id}"]`);
+	const target = postListEl.querySelector<HTMLElement>(`[data-airing-id="${airing.id}"]`);
 	if (!target) {
-		liveStartOffscreen = false;
+		liveStartOffscreen = feed.hasOlderPosts;
 		return;
 	}
 	const list = postListEl.getBoundingClientRect();
@@ -331,8 +371,8 @@ function updateLiveStartOffscreen() {
 
 // 投稿が増えた・並び順を変えた・放送枠が変わったときにも、開始地点が見えているか確かめ直す
 $effect(() => {
-	void feed.allPosts;
-	void postOrder;
+	void rows;
+	void onAir;
 	void liveAiring?.id;
 	if (!mounted) return;
 	void tick().then(() => updateLiveStartOffscreen());
@@ -369,29 +409,15 @@ function airingOfPost(post: Post): RoomAiring | null {
 	return own ?? airingAt(airings, post.created_at);
 }
 
-/** 時系列順の一覧で、その放送枠の最初の投稿の前に見出しを出す */
-function airingHeadingBefore(post: Post, previous: Post | undefined): RoomAiring | null {
-	if (!showAiringHeadings || postOrder !== "oldest") return null;
-	const airing = airingOfPost(post);
-	if (!airing) return null;
-	return previous && airingOfPost(previous)?.id === airing.id ? null : airing;
-}
-
-/**
- * 時系列順で見ているときは、どのルーム（話数ルーム・ロビー・イベント）でも同じ人の連投（isPostContinuation）を
- * Discord のように 1 つにまとめる。新しい順ではまとめない。放送枠の見出しをまたぐ投稿もまとめない
- */
-function joinsPrevious(post: Post | undefined, previous: Post | undefined): boolean {
-	if (postOrder !== "oldest" || !post || !previous) return false;
-	return !airingHeadingBefore(post, previous) && isPostContinuation(post, previous);
-}
-
-/** 放送枠の最初の投稿までスクロールする。null や投稿の無い放送枠なら先頭（放送中の枠なら最新）へ */
+/** 放送枠の開始の線（無ければ最初の投稿）までスクロールする。null やどちらも無い放送枠なら先頭（放送中の枠なら最新）へ */
 async function scrollToAiring(airing: RoomAiring | null) {
 	await tick();
 	if (!postListEl) return;
-	const first = airing ? feed.allPosts.find((post) => airingOfPost(post)?.id === airing.id) : null;
-	const target = first ? postListEl.querySelector<HTMLElement>(`[data-post-id="${first.id}"]`) : null;
+	const line = airing
+		? postListEl.querySelector<HTMLElement>(`[data-airing-id="${airing.id}"]:not([data-airing-edge="end"])`)
+		: null;
+	const first = airing && !line ? feed.allPosts.find((post) => airingOfPost(post)?.id === airing.id) : null;
+	const target = line ?? (first ? postListEl.querySelector<HTMLElement>(`[data-post-id="${first.id}"]`) : null);
 	if (target) {
 		postListEl.scrollTo({ top: Math.max(0, target.offsetTop - postListEl.offsetTop - 48), behavior: "instant" });
 		return;
@@ -418,16 +444,16 @@ async function loadOlderPosts(): Promise<boolean> {
 	return loaded;
 }
 
-/** 「ライブ開始地点へ」: 放送中の枠の最初の投稿へ。読み込んだ分に無ければ、枠の開場より前まで読み足す */
+/** 「ライブ開始地点へ」: 放送中の枠の開始の線へ。読み込んだ分に無ければ、放送の開始より前まで読み足す */
 async function jumpToLiveStart() {
 	const airing = liveAiring;
 	if (!airing) return;
 	if (postOrder !== "oldest") setPostOrder("oldest");
 	isFollowingLatest = false;
-	const opensMs = Date.parse(airing.posting_opens_at);
+	const startMs = Date.parse(airing.scheduled_at);
 	for (let page = 0; page < 20 && feed.hasOlderPosts; page += 1) {
 		const first = feed.allPosts[0];
-		if (first && Date.parse(first.created_at) < opensMs) break;
+		if (first && Date.parse(first.created_at) < startMs) break;
 		if (!(await loadOlderPosts())) break;
 	}
 	await scrollToAiring(airing);
@@ -501,6 +527,10 @@ function formatCompactDate(iso: string) {
 					<div class="room-header-actions">{@render headerActions()}</div>
 				{/if}
 			</div>
+			<!-- 放送中だけ、並び順の左に足す（見出しのほかの中身は入れ替えない）。赤は「いま放送中」にだけ使う -->
+			{#if onAir}
+				<span class="room-on-air"><span class="i-lucide-radio" aria-hidden="true"></span>放送中</span>
+			{/if}
 			<!-- 2択なので、開かずに押せるよう並べる -->
 			<div class="post-order" role="group" aria-label="投稿の表示順">
 				<button
@@ -522,12 +552,7 @@ function formatCompactDate(iso: string) {
 			</div>
 			<div class="room-header-meta">
 				{#if showTimer}
-					<!-- 記号と文言の間に空白を入れない（文言だけを読み上げ・テストで扱う） -->
-					<span class="room-mobile-timer" class:room-mobile-timer--on-air={onAir}
-						>{#if onAir}
-							<span class="i-lucide-radio room-on-air-icon" aria-hidden="true"></span>
-						{/if}<span class="room-mobile-timer-text">{timerLabel}</span></span
-					>
+					<span class="room-mobile-timer"><span class="room-mobile-timer-text">{timerLabel}</span></span>
 				{/if}
 				{#if !isGlobalLobby && status === "ended"}
 					<span class="room-header-ended">終了</span>
@@ -624,31 +649,38 @@ function formatCompactDate(iso: string) {
 							{/if}
 						</div>
 					{:else}
-						{#each displayedPosts as post, index (post.id)}
-							{@const heading = airingHeadingBefore(post, displayedPosts[index - 1])}
-							{@const postAiring = isEpisodeRoom ? airingOfPost(post) : null}
-							{#if heading}
-								<div class="room-airing-heading" data-airing-id={heading.id}>
-									<span class="room-airing-heading-label">{airingHeading(heading)}</span>
-									{#if heading.id === liveAiring?.id}
-										<span class="room-airing-heading-live"
-											><span class="i-lucide-radio" aria-hidden="true"></span>放送中</span
-										>
-									{/if}
+						{#each rows as row (row.key)}
+							{#if row.kind === "marker"}
+								{@const live = row.marker.edge === "start" && row.marker.airing.id === liveAiring?.id}
+								<div
+									class="room-airing-line"
+									class:room-airing-line--live={live}
+									data-airing-id={row.marker.airing.id}
+									data-airing-edge={row.marker.edge}
+								>
+									<span class="room-airing-line-label">
+										{#if live}
+											<span class="i-lucide-radio" aria-hidden="true"></span>
+										{/if}
+										{airingMarkerLabel(row.marker)}
+									</span>
+								</div>
+							{:else}
+								{@const post = row.post}
+								{@const postAiring = isEpisodeRoom ? airingOfPost(post) : null}
+								<div class="anime-room-post" data-post-id={post.id}>
+									<LiveRoomPostCard
+										{post}
+										joinPrevious={row.joinPrevious}
+										joinNext={row.joinNext}
+										currentUserId={data.user?.id ?? null}
+										broadcastStartAt={postAiring?.scheduled_at ?? data.room.scheduled_at}
+										timelineTimeMode={isGlobalLobby || (isEpisodeRoom && !postAiring)}
+										hiddenPostIds={feed.hiddenPostIds}
+										onOpenRepliesChange={feed.handleOpenRepliesChange}
+									/>
 								</div>
 							{/if}
-							<div class="anime-room-post" data-post-id={post.id}>
-								<LiveRoomPostCard
-									{post}
-									joinPrevious={joinsPrevious(post, displayedPosts[index - 1])}
-									joinNext={joinsPrevious(displayedPosts[index + 1], post)}
-									currentUserId={data.user?.id ?? null}
-									broadcastStartAt={postAiring?.scheduled_at ?? data.room.scheduled_at}
-									timelineTimeMode={isGlobalLobby || (isEpisodeRoom && !postAiring)}
-									hiddenPostIds={feed.hiddenPostIds}
-									onOpenRepliesChange={feed.handleOpenRepliesChange}
-								/>
-							</div>
 						{/each}
 					{/if}
 				</div>
@@ -842,50 +874,55 @@ function formatCompactDate(iso: string) {
 }
 
 /* 話数ルームの放送枠の見出し（その放送枠の最初の投稿の前） */
-.room-airing-heading {
+/* 放送の開始・終了の線。左右に線を引き、真ん中に日時と局を置く */
+.room-airing-line {
 	display: flex;
 	align-items: center;
-	gap: 8px;
-	margin: 12px 0 4px;
-	padding: 4px 0;
-	border-bottom: 1px solid var(--color-border);
-	color: var(--color-text-secondary);
-	font-size: 12px;
+	gap: 10px;
+	margin: 10px 0;
+	padding: 0 12px;
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
 	font-weight: 700;
 }
-
-/* 状態の表示なのでピル。青は操作の色なので使わず、電波の記号で放送中を示す（ux-guidelines） */
-.room-airing-heading-live {
+.room-airing-line::before,
+.room-airing-line::after {
+	flex: 1;
+	height: 1px;
+	background: var(--color-border-hover);
+	content: "";
+}
+.room-airing-line-label {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	padding: 1px 8px;
-	border: 1px solid var(--color-border-hover);
+	min-width: 0;
+	font-variant-numeric: tabular-nums;
+}
+/* いま放送中の枠の開始の線だけ赤くする（終わった放送の線まで赤いと、いまの線と見分けがつかない） */
+.room-airing-line--live {
+	color: var(--color-danger);
+}
+.room-airing-line--live::before,
+.room-airing-line--live::after {
+	background: var(--color-danger);
+}
+/* 見出しの「放送中」。状態の表示なのでピル */
+.room-on-air {
+	grid-area: live;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 10px;
+	border: 1px solid var(--color-danger);
 	border-radius: 999px;
 	corner-shape: round;
-	color: var(--color-text);
-	font-size: 11px;
+	color: var(--color-danger);
+	font-size: var(--text-xs);
+	font-weight: 700;
+	white-space: nowrap;
 }
 
-.room-load-older {
-	display: block;
-	width: 100%;
-	margin: 8px 0;
-	padding: 8px;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--color-text-secondary);
-	font-size: 12px;
-	cursor: pointer;
-}
-
-.room-load-older:disabled {
-	cursor: default;
-	opacity: 0.6;
-}
-
-/* 放送中の枠の最初の投稿へ戻るボタン（一覧の右上）。補助の操作なので灰色の枠、投稿に重なるので背景は塗る */
 .room-live-start-button {
 	position: absolute;
 	top: 8px;
@@ -1002,12 +1039,12 @@ function formatCompactDate(iso: string) {
 /* 1段目: 作品名 ‹ 話数 ›・並び順。2段目: 状態・日時・局・件数 */
 .room-header {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) auto auto;
 	grid-template-areas:
-		"title order"
-		"meta meta";
+		"title live order"
+		"meta meta meta";
 	align-items: center;
-	row-gap: 4px;
+	gap: 4px 10px;
 	order: 0;
 	/* 縦に並べた列の中で縮ませない（並び順を変えて一覧の中身の高さが変わると、高さが変わっていた） */
 	flex: 0 0 auto;
@@ -1189,9 +1226,10 @@ function formatCompactDate(iso: string) {
 /* 幅が狭いときは、1段目を作品名と話数に使い、並び順は2段目の右へ下ろす */
 @media (max-width: 640px) {
 	.room-header {
+		/* 並び順が2段目に来る幅では、「放送中」は1段目の右端に置く（2段目に並べると情報の行が狭くなる） */
 		grid-template-areas:
-			"title title"
-			"meta order";
+			"title title live"
+			"meta order order";
 	}
 }
 .room-mobile-timer {
@@ -1212,16 +1250,6 @@ function formatCompactDate(iso: string) {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-/* 放送中は電波の記号と本文の色で示す。青は操作の色なので使わない（ux-guidelines） */
-.room-mobile-timer--on-air {
-	color: var(--color-text);
-	font-weight: 600;
-}
-.room-on-air-icon {
-	width: 14px;
-	height: 14px;
-	flex-shrink: 0;
 }
 
 /* ── ログイン/空状態 ── */

@@ -319,6 +319,57 @@ describe("表示", () => {
 		);
 	});
 
+	function airingAround(startOffsetMs: number, endOffsetMs: number) {
+		const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
+		return {
+			id: "a",
+			airing_kind: "first",
+			channel_name: "TOKYO MX",
+			scheduled_at: iso(startOffsetMs),
+			ends_at: iso(endOffsetMs),
+			posting_opens_at: iso(startOffsetMs - 5 * 60_000),
+			posting_closes_at: iso(endOffsetMs + 60 * 60_000),
+		};
+	}
+	const withAirings = (airing: ReturnType<typeof airingAround>, posts: LiveRoomData["posts"]) => ({
+		...roomData({
+			kind: "episode_room",
+			scheduled_at: airing.scheduled_at,
+			airings: [airing] as unknown as NonNullable<LiveRoomData["room"]["airings"]>,
+		}),
+		posts,
+	});
+	const lines = () =>
+		[...target.querySelectorAll(".room-post-list-content > *")].map((row) =>
+			row.classList.contains("room-airing-line")
+				? `${row.getAttribute("data-airing-edge")}${row.classList.contains("room-airing-line--live") ? ":live" : ""}`
+				: "post",
+		);
+
+	it("放送中は、並び順の左に「放送中」を足し、日時は出したまま、開始の線を赤くする", async () => {
+		const posts = makeTimelinePosts(2).map((post, index) => ({
+			...post,
+			created_at: new Date(Date.now() - (index === 0 ? 20 : 2) * 60_000).toISOString(),
+		}));
+		posts.sort((a, b) => a.created_at.localeCompare(b.created_at));
+		await render(withAirings(airingAround(-10 * 60_000, 20 * 60_000), posts));
+		expect(target.querySelector(".room-header .room-on-air")?.textContent?.trim()).toBe("放送中");
+		expect(target.querySelector(".room-header-date")).not.toBeNull();
+		expect(target.querySelector(".room-mobile-timer")).toBeNull();
+		expect(lines()).toEqual(["post", "start:live", "post"]);
+	});
+
+	it("終わった放送は、開始と終了の線を灰色で入れ、「放送中」は出さない", async () => {
+		const minutesAgo = [200, 150, 10];
+		const posts = makeTimelinePosts(3).map((post, index) => ({
+			...post,
+			created_at: new Date(Date.now() - (minutesAgo[index] ?? 0) * 60_000).toISOString(),
+		}));
+		await render(withAirings(airingAround(-180 * 60_000, -120 * 60_000), posts));
+		expect(target.querySelector(".room-on-air")).toBeNull();
+		expect(lines()).toEqual(["post", "start", "post", "end", "post"]);
+	});
+
 	it("終わったルームは、見出しに「終了」と放送の日時を出す", async () => {
 		await render(roomData({ kind: "episode", posting_closes_at: "2021-01-01T00:00:00Z" }));
 		expect(target.querySelector(".room-header-ended")?.textContent).toBe("終了");
