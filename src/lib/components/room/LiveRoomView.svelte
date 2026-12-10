@@ -81,6 +81,10 @@ let postOrder = $state<PostOrder>("oldest");
 let knownPostIds = new Set<string>();
 let isFollowingLatest = $state(true);
 let unreadNewPostCount = $state(0);
+/** ?post= で開いた投稿。どの投稿か分かるよう、少しの間だけ色を付ける */
+let targetPostId = $state<string | null>(null);
+let targetPostTimer: ReturnType<typeof setTimeout> | undefined;
+const TARGET_POST_HIGHLIGHT_MS = 4000;
 // 滞在の計測（入った・投稿した・出た）。送り方は room-visit-analytics.ts に任せる
 let roomVisit: RoomVisit | undefined;
 let removeKeyboardTracking: (() => void) | undefined;
@@ -196,6 +200,7 @@ async function handleComposerPosted() {
 	// 自分の投稿は最新の位置で見せる（上の方を読んでいても最新へ戻す）
 	isFollowingLatest = true;
 	unreadNewPostCount = 0;
+	void focusLatestPost();
 	// 自分の投稿は、ライブ更新と同じ差分APIで反映する（invalidateAll は load 全体の再実行で重い）
 	void feed.fetchNewPosts();
 }
@@ -223,16 +228,32 @@ onMount(() => {
 		now = Date.now();
 	}, 1000);
 	const initialAiring = airings.find((airing) => airing.id === data.room.initial_airing_id) ?? null;
-	if (isEpisodeRoom && (initialAiring || !liveAiring)) {
+	const initialPostId = data.room.initial_post_id ?? null;
+	if (isEpisodeRoom && initialPostId) {
+		// タイムラインのルームへのリンクから来たときは、その投稿の位置で開く（放送中でも最新へは寄せない）
+		isFollowingLatest = false;
+		targetPostId = initialPostId;
+		targetPostTimer = setTimeout(() => {
+			targetPostId = null;
+		}, TARGET_POST_HIGHLIGHT_MS);
+		void scrollToPost(initialPostId).then(() => {
+			isFollowingLatest = isNearLatestEdge();
+			loadOlderWithoutScroll();
+		});
+	} else if (isEpisodeRoom && (initialAiring || !liveAiring)) {
 		// 話数ルームは、放送中でなければ最初から（?airing= があればその放送枠から）読ませる
 		isFollowingLatest = false;
 		void scrollToAiring(initialAiring).then(() => {
 			// 最初から読んでいても、投稿が少なく最新まで見えていれば「最新へ」は出さない
 			isFollowingLatest = isNearLatestEdge();
+			loadOlderWithoutScroll();
 			return composer?.focus({ preventScroll: true });
 		});
 	} else if (status === "open" && data.posts.length > 0) {
-		void focusLatestPost().then(() => composer?.focus({ preventScroll: true }));
+		void focusLatestPost().then(() => {
+			loadOlderWithoutScroll();
+			return composer?.focus({ preventScroll: true });
+		});
 	} else {
 		void composer?.focus();
 	}
@@ -252,6 +273,7 @@ onMount(() => {
 onDestroy(() => {
 	removeKeyboardTracking?.();
 	clearInterval(intervalId);
+	clearTimeout(targetPostTimer);
 	roomVisit?.end();
 	if (typeof window !== "undefined") {
 		window.removeEventListener("online", handleOnline);
@@ -331,15 +353,32 @@ function isNearLatestEdge(order: PostOrder = postOrder) {
 	return distanceToBottom <= latestEdgeThreshold;
 }
 
-/** 新しい順で一番下（古い側の端）に近づいたら、前の投稿を読み足す */
+/** 古い側の端（古い順は一番上、新しい順は一番下）に近づいたら、前の投稿を読み足す */
 const OLDER_EDGE_THRESHOLD = 300;
+
+function isNearOlderEdge(): boolean {
+	if (!postListEl) return false;
+	if (postOrder === "oldest") return postListEl.scrollTop <= OLDER_EDGE_THRESHOLD;
+	return postListEl.scrollHeight - (postListEl.scrollTop + postListEl.clientHeight) <= OLDER_EDGE_THRESHOLD;
+}
+
+function loadOlderIfNearEdge() {
+	if (feed.hasOlderPosts && !feed.loadingOlder && isNearOlderEdge()) void loadOlderPosts();
+}
+
+/**
+ * スクロールを待たずに確かめる。開いた位置が古い側の端にあるときや、投稿が少なくスクロールできないときは、
+ * スクロールのきっかけが無いので、こちらから読み足す（読み足しても端に近いままなら、続けて読む）
+ */
+function loadOlderWithoutScroll() {
+	// 一覧が描かれていない（高さが無い）間は、端にいるかどうか分からない
+	if (!mounted || !postListEl || postListEl.clientHeight === 0) return;
+	loadOlderIfNearEdge();
+}
 
 function handlePostListScroll() {
 	if (!mounted) return;
-	if (postOrder === "newest" && postListEl && feed.hasOlderPosts && !feed.loadingOlder) {
-		const distanceToBottom = postListEl.scrollHeight - (postListEl.scrollTop + postListEl.clientHeight);
-		if (distanceToBottom <= OLDER_EDGE_THRESHOLD) void loadOlderPosts();
-	}
+	loadOlderIfNearEdge();
 	if (status !== "open") return;
 	const nearLatest = isNearLatestEdge();
 	isFollowingLatest = nearLatest;
@@ -377,6 +416,15 @@ function airingOfPost(post: Post): RoomAiring | null {
 	return own ?? airingAt(airings, post.created_at);
 }
 
+/** 指定の投稿までスクロールする（読み込んだ分に無ければ何もしない） */
+async function scrollToPost(postId: string) {
+	await tick();
+	const target = postListEl?.querySelector<HTMLElement>(`[data-post-id="${CSS.escape(postId)}"]`);
+	if (!postListEl || !target) return;
+	// 前の流れが少し見える位置に置く
+	postListEl.scrollTo({ top: Math.max(0, target.offsetTop - postListEl.offsetTop - 96), behavior: "instant" });
+}
+
 /** 放送枠の開始の線（無ければ最初の投稿）までスクロールする。null やどちらも無い放送枠なら先頭（放送中の枠なら最新）へ */
 async function scrollToAiring(airing: RoomAiring | null) {
 	await tick();
@@ -409,6 +457,7 @@ async function loadOlderPosts(): Promise<boolean> {
 		await tick();
 		postListEl.scrollTop += postListEl.scrollHeight - heightBefore;
 	}
+	if (loaded) void tick().then(loadOlderWithoutScroll);
 	return loaded;
 }
 
@@ -618,16 +667,6 @@ function formatCompactDate(iso: string) {
 				use:timelineScroll={{ following: isFollowingLatest, newestFirst: postOrder === "newest" }}
 			>
 				<div class="room-post-list-content">
-					{#if feed.hasOlderPosts && postOrder === "oldest"}
-						<button
-							type="button"
-							class="room-load-older"
-							onclick={() => void loadOlderPosts()}
-							disabled={feed.loadingOlder}
-						>
-							{feed.loadingOlder ? "読み込み中..." : "前の投稿を読み込む"}
-						</button>
-					{/if}
 					{#if feed.allPosts.length === 0}
 						<!-- 「いつでも投稿できます」は、期限の無い話数ルームが開いているときだけ。放送前（開場前）や、
 						     受付に期限のあるルームでは言わない（投稿できる時刻は下の案内に出ている） -->
@@ -658,7 +697,11 @@ function formatCompactDate(iso: string) {
 							{:else}
 								{@const post = row.post}
 								{@const postAiring = isEpisodeRoom ? airingOfPost(post) : null}
-								<div class="anime-room-post" data-post-id={post.id}>
+								<div
+									class="anime-room-post"
+									class:anime-room-post--target={post.id === targetPostId}
+									data-post-id={post.id}
+								>
 									<LiveRoomPostCard
 										{post}
 										joinPrevious={row.joinPrevious}
@@ -675,6 +718,13 @@ function formatCompactDate(iso: string) {
 					{/if}
 				</div>
 			</section>
+
+			<!-- 前の投稿は、古い側の端に近づくと自動で読み足す。読み込み中だけ、その端に小さく出す（一覧の高さは変えない） -->
+			{#if feed.loadingOlder}
+				<div class="room-older-loading" class:room-older-loading--bottom={postOrder === "newest"} role="status">
+					読み込み中...
+				</div>
+			{/if}
 
 			{#if showLatestJumpButton}
 				<button
@@ -853,6 +903,13 @@ function formatCompactDate(iso: string) {
 }
 
 /* 話数ルームの放送枠の見出し（その放送枠の最初の投稿の前） */
+/* ?post= で開いた投稿。少しの間だけ地の色を変え、ゆっくり戻す */
+.anime-room-post {
+	transition: background 0.6s;
+}
+.anime-room-post--target {
+	background: var(--color-surface-hover);
+}
 /* 放送の開始・終了の線。左右に線を引き、真ん中に日時と局を置く */
 .room-airing-line {
 	display: flex;
@@ -902,6 +959,26 @@ function formatCompactDate(iso: string) {
 	white-space: nowrap;
 }
 
+/* 前の投稿の読み込み中。一覧の上（新しい順は下）の端に重ねて出し、一覧の高さは変えない */
+.room-older-loading {
+	position: absolute;
+	top: 8px;
+	left: 50%;
+	z-index: 4;
+	padding: 3px 12px;
+	border: 1px solid var(--color-border);
+	border-radius: 999px;
+	corner-shape: round;
+	background: var(--color-surface);
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+.room-older-loading--bottom {
+	top: auto;
+	bottom: 60px;
+}
 .new-posts-badge {
 	position: absolute;
 	left: 50%;

@@ -24,6 +24,10 @@ import type { Anime, EpisodeRoom } from "#lib/types.ts";
 /** 投稿の受付に終わりは無いので、LiveRoomView の締切には十分先の時刻を渡す（総合ロビーと同じ） */
 export const NEVER_CLOSES = "9999-12-31T23:59:59.000Z";
 
+/** ?post= で開くとき、指定の投稿の前に読んでおく件数 */
+const INITIAL_POST_CONTEXT = 20;
+const POST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 type Supabase = App.Locals["supabase"];
 type User = Awaited<ReturnType<App.Locals["safeGetSession"]>>["user"];
 
@@ -48,9 +52,38 @@ export async function buildEpisodeRoomPageData(input: {
 	const firstAiring = airings.find((airing) => airing.airing_kind === "first") ?? airings[0] ?? null;
 
 	const initialAiring = airings.find((airing) => airing.id === initialAiringId) ?? null;
-	// 読み始める位置: ?airing= はその放送枠の開場から、放送中は最新から、それ以外はルームの最初から
-	const from = initialAiring ? "start" : liveAiring ? "latest" : "start";
-	const since = initialAiring?.posting_opens_at;
+	// ?post= はタイムラインのルームへのリンクから来たとき。このルームの一覧に出る投稿（返信ではない）だけ受け付ける
+	const requestedPostId = url.searchParams.get("post");
+	const initialPost =
+		room && requestedPostId && POST_ID_PATTERN.test(requestedPostId)
+			? ((
+					await supabase
+						.from("posts")
+						.select("id, created_at")
+						.eq("id", requestedPostId)
+						.eq("episode_room_id", room.id)
+						.is("parent_id", null)
+						.maybeSingle()
+				).data ?? null)
+			: null;
+	// 読み始める位置: ?post= はその投稿の少し前から、?airing= はその放送枠の開場から、放送中は最新から、それ以外はルームの最初から
+	const from = initialPost || initialAiring ? "start" : liveAiring ? "latest" : "start";
+	// ?post= は、前の流れも読めるよう、その投稿の少し前から読み始める（さらに前はスクロールで読み足す）
+	const contextStart =
+		room && initialPost
+			? ((
+					await supabase
+						.from("posts")
+						.select("created_at")
+						.eq("episode_room_id", room.id)
+						.is("parent_id", null)
+						.lt("created_at", initialPost.created_at)
+						.order("created_at", { ascending: false })
+						.order("id", { ascending: false })
+						.limit(INITIAL_POST_CONTEXT)
+				).data?.at(-1)?.created_at ?? initialPost.created_at)
+			: null;
+	const since = contextStart ?? initialAiring?.posting_opens_at;
 	const [postPage, postCount, trending, animeTrending, olderExists] = await Promise.all([
 		room
 			? getEpisodeRoomPosts(supabase, room.id, user?.id ?? null, { limit: 100, from, since })
@@ -97,7 +130,8 @@ export async function buildEpisodeRoomPageData(input: {
 			...(episodeNumber != null ? { episode_number: episodeNumber } : {}),
 			opens_at_known: room?.opens_at != null || openable,
 			airings,
-			initial_airing_id: initialAiringId,
+			initial_airing_id: initialPost ? null : initialAiringId,
+			initial_post_id: initialPost?.id ?? null,
 			has_older_posts: hasOlderPosts,
 			// 前へ読み足す境界（ミュート・ブロックで除外する前の最古の行）
 			older_cursor: postPage.oldestCursor,

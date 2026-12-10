@@ -88,9 +88,11 @@ describe("話数ルームの投稿（153）", () => {
 		const post = toPost(raw);
 		expect(post.anime_quote?.room_href).toBe("/rooms/anime/1129/ep/15");
 		expect(getPostRoomContext(post)).toEqual({
-			href: "/rooms/anime/1129/ep/15",
+			href: "/rooms/anime/1129/ep/15?post=p1",
 			title: "天は赤い河のほとり 第15話",
 		});
+		// 返信は一覧に出ないので、返信先の位置で開く
+		expect(getPostRoomContext({ ...post, parent_id: "p0" })?.href).toBe("/rooms/anime/1129/ep/15?post=p0");
 		expect(getPostDisplayContent(post)).toBe("よかった");
 	});
 
@@ -109,7 +111,7 @@ describe("話数ルームの投稿（153）", () => {
 			post_hashtags: [],
 		};
 		expect(getPostRoomContext(toPost(raw))).toEqual({
-			href: "/rooms/anime/1129/sp/recap%201",
+			href: "/rooms/anime/1129/sp/recap%201?post=p3",
 			title: "天は赤い河のほとり 総集編",
 		});
 	});
