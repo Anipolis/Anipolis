@@ -328,16 +328,14 @@ function handleFabClick() {
 	cursor: pointer;
 	align-items: center;
 	justify-content: center;
-	box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+	/* 画面の上に浮くので、色のない影だけを付ける。ホバーは色を一段変えるだけで、動かさない（ux-guidelines、#604） */
+	box-shadow: 0 2px 8px rgb(0 0 0 / 0.24);
 	z-index: 140;
-	transition:
-		transform 0.15s,
-		box-shadow 0.15s;
+	transition: background 0.15s;
 }
 
 .mobile-fab:hover {
-	transform: scale(1.05);
-	box-shadow: 0 6px 20px rgba(99, 102, 241, 0.55);
+	background: var(--color-accent-hover);
 }
 
 @media (max-width: 960px) {

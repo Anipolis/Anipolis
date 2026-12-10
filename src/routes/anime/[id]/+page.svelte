@@ -2870,12 +2870,8 @@ $effect(() => {
 	/* 登録済みの青枠と大きさをそろえるため、未登録でも同じ色の枠を付けておく */
 	border: 1.5px solid var(--color-accent);
 	border-radius: 14px;
-	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 25%, transparent);
 }
 /* 登録済みは青枠・中は塗らない（押した後の状態に見せ、未登録の塗りと見分けやすくする） */
-.mylist-split.registered {
-	box-shadow: none;
-}
 .mylist-split.registered .mylist-split-main,
 .mylist-split.registered .mylist-split-detail {
 	background: transparent;
@@ -2996,11 +2992,7 @@ $effect(() => {
 	cursor: pointer;
 	font-size: 1rem;
 	letter-spacing: 0.01em;
-	transition:
-		background 0.15s,
-		transform 0.1s,
-		box-shadow 0.15s;
-	box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent) 40%, transparent);
+	transition: background 0.15s;
 }
 .btn-primary--add {
 	background: var(--accent);
@@ -3012,11 +3004,6 @@ $effect(() => {
 }
 .btn-primary:hover {
 	opacity: 0.92;
-	transform: translateY(-1px);
-	box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent) 50%, transparent);
-}
-.btn-primary:active {
-	transform: translateY(0);
 }
 .form-error {
 	color: var(--danger, #ef4444);
@@ -3151,7 +3138,6 @@ $effect(() => {
 .recommend-submit:disabled {
 	opacity: 0.55;
 	cursor: not-allowed;
-	transform: none;
 }
 
 /* Listed users modal（背景と重なり順は Modal が受け持つ） */
@@ -3438,14 +3424,12 @@ $effect(() => {
 	background: var(--card-bg);
 	font-size: 0.85rem;
 	transition:
-		transform 0.12s,
 		background 0.12s,
 		border-color 0.12s;
 }
 .room-log-item:hover {
 	background: var(--hover-bg);
 	border-color: var(--text-muted);
-	transform: translateY(-2px);
 }
 /* 未放送は色の薄さだけでなく形でも分ける。放送済みは背景と実線の枠、未放送は背景なしの点線の枠と薄い数字 */
 .room-log-item.room-log-item--unaired {

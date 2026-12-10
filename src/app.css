@@ -596,17 +596,14 @@ textarea {
 .btn-primary {
 	background: var(--color-accent);
 	color: var(--color-on-accent);
-	box-shadow: 0 2px 8px rgba(25, 68, 142, 0.2);
-	transition:
-		background 0.2s ease,
-		box-shadow 0.2s ease;
+	/* 色付きの影は付けず、ホバーは色を一段変えるだけにする（ux-guidelines、#604） */
+	transition: background 0.2s ease;
 }
 
 .btn-primary:hover:not(:disabled) {
 	background: var(--color-accent-hover);
 	text-decoration: none;
 	color: var(--color-on-accent);
-	box-shadow: 0 4px 14px rgba(25, 68, 142, 0.3);
 }
 
 .btn-outline {
