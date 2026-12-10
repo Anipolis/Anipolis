@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
+import { scrollEdgeFade } from "#lib/actions/scrollableTabs.ts";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import Modal from "#lib/components/Modal.svelte";
@@ -10,8 +11,8 @@ import { roomReminders } from "#lib/stores/notifications.ts";
 import type { Anime, BroadcastRoomOverride } from "#lib/types.ts";
 import {
 	type BroadcastEpisodeSlot,
-	formatMarathonBadge,
-	isMarathonEpisodeSlot,
+	formatEpisodeSlotDisplay,
+	normalizedBroadcastEpisodeLabel,
 	resolveBroadcastEpisodeSlot,
 } from "#lib/utils/broadcast-episodes.ts";
 import {
@@ -442,7 +443,10 @@ function currentEpisodeForSlot(
 	const sessionKey = `${anime.id}:${dateStr}`;
 	const sessionEpisode = data.sessionEpisodeNumbers[sessionKey];
 	if (sessionEpisode != null) {
-		return { date: dateStr, start: sessionEpisode, end: sessionEpisode, label: null };
+		// ラベル（総集編など）はオーバーライドから添える（ルームのログと同じ、#102）
+		const override = overrides.find((item) => item.room_date.slice(0, 10) === dateStr);
+		const label = override ? normalizedBroadcastEpisodeLabel(override) : null;
+		return { date: dateStr, start: sessionEpisode, end: sessionEpisode, label };
 	}
 	// 話数異常で番号を外した枠は補完もしない（誤った回を機械カウントで復活させない、#246）
 	if (suppressedEpisodeKeys.has(sessionKey)) return null;
@@ -456,16 +460,6 @@ function currentEpisodeForSlot(
 		episodeCount: anime.episode_count,
 		overrides,
 	});
-}
-
-function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): string {
-	if (ep.start == null || ep.end == null) return ep.label ?? "";
-	const value = ep.start === ep.end ? String(ep.start) : `${ep.start}-${ep.end}`;
-	// 総話数を超える番号（通し番号の TID や古い総話数）に「/総話数」を付けると 22/13 のような
-	// 矛盾した表示になる。番号は活かし、分母だけ出さない（#246）
-	const totalCount = total ? Number.parseInt(total, 10) : Number.NaN;
-	if (Number.isInteger(totalCount) && totalCount > 0 && ep.end > totalCount) return value;
-	return total ? `${value}/${total}` : value;
 }
 </script>
 
@@ -554,7 +548,8 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 		<p class="form-error schedule-flash">{form.message}</p>
 	{/if}
 
-	<nav class="day-tab-bar" aria-label="日付選択" bind:this={dayTabBar}>
+	<!-- 選んだ曜日は下の $effect で真ん中へ送るので、ぼかし（続きがある側だけ）に入らない -->
+	<nav class="day-tab-bar" aria-label="日付選択" bind:this={dayTabBar} {@attach scrollEdgeFade}>
 		{#each getDisplayDayItems() as item}
 			<button
 				type="button"
@@ -857,17 +852,12 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 											displayDate,
 											data.broadcastOverrides[anime.id],
 										)}
-										{@const isMarathon = ep !== null && isMarathonEpisodeSlot(ep)}
-										{@const epBadge =
-											ep !== null ? formatEpisodeBadge(ep, anime.episode_count) : null}
-										{@const specialEpisodeLabel =
-											ep !== null && ep.start == null && ep.end == null ? ep.label : null}
-										{@const episodeLabel =
-											epBadge !== null && specialEpisodeLabel === null
-												? anime.episode_count
-													? epBadge
-													: `#${epBadge}`
-												: null}
+										{@const epDisplay =
+											ep !== null ? formatEpisodeSlotDisplay(ep, anime.episode_count) : null}
+										{@const episodeBadge = [epDisplay?.marathon, epDisplay?.label]
+											.filter(Boolean)
+											.join(" ")}
+										{@const episodeText = epDisplay?.episode ?? null}
 										{@const stationLabel = anime.broadcast_station?.length
 											? anime.broadcast_station.join(" / ")
 											: null}
@@ -901,22 +891,24 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 														{/if}
 													</div>
 													<span class="slot-title">{anime.title}</span>
-													{#if isMarathon && ep}
-														<span class="slot-marathon-badge"
-															>{formatMarathonBadge(ep)}</span
-														>
+													{#if episodeBadge}
+														<span class="slot-episode-badge">{episodeBadge}</span>
 													{/if}
-													{#if specialEpisodeLabel}
-														<span class="slot-special-label-badge"
-															>{specialEpisodeLabel}</span
-														>
-													{/if}
-													{#if episodeLabel || stationLabel}
-														<span class="slot-bottom"
-															>{[episodeLabel, stationLabel]
-																.filter(Boolean)
-																.join(" · ")}</span
-														>
+													{#if episodeText || stationLabel}
+														<!-- 話数を先に残し、入らない分は局名から省く。総話数は列の狭い週の表示では出さない -->
+														<span class="slot-bottom slot-bottom--episode">
+															{#if episodeText}
+																<span class="slot-episode">{episodeText}</span>
+																{#if epDisplay?.total}
+																	<span class="slot-episode-total"
+																		>（{epDisplay.total}）</span
+																	>
+																{/if}
+															{/if}
+															{#if stationLabel}
+																<span class="slot-station">{stationLabel}</span>
+															{/if}
+														</span>
 													{/if}
 												</div>
 											</a>
@@ -1413,6 +1405,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	gap: 8px;
 	overflow-x: auto;
 }
+/* 見出しは帯にせず文字だけにする（帯はダークで明るく浮いていた、#711） */
 .day-heading {
 	display: flex;
 	align-items: center;
@@ -1420,25 +1413,15 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	gap: 4px;
 	font-size: 0.82rem;
 	font-weight: 700;
-	padding: 6px 8px;
-	border-radius: var(--radius-xs) var(--radius-xs) 0 0;
-	border: 1px solid var(--color-border);
-	border-bottom: none;
+	padding: 0 4px 6px;
 	color: var(--text);
-	background: var(--hover-bg);
 }
-/* 日曜・土曜は文字に色を付け、見出しの帯にも同じ色を薄く敷く */
+/* 日曜・土曜は文字に色を付ける */
 .day-tone--sun {
 	color: var(--day-sunday);
 }
 .day-tone--sat {
 	color: var(--day-saturday);
-}
-.day-heading.day-tone--sun {
-	background: color-mix(in srgb, var(--day-sunday) 10%, var(--card-bg));
-}
-.day-heading.day-tone--sat {
-	background: color-mix(in srgb, var(--day-saturday) 10%, var(--card-bg));
 }
 .day-heading time {
 	font-size: 0.7rem;
@@ -1446,7 +1429,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 }
 .day-slots {
 	border: 1px solid var(--color-border);
-	border-radius: 0 0 6px 6px;
+	border-radius: var(--radius-xs);
 	padding: 6px 0;
 	display: flex;
 	flex-direction: column;
@@ -1664,6 +1647,34 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+/* 話数と局名の段。入らないときは局名から縮め、局名が無くなってから話数を「…」で省く */
+.slot-bottom--episode {
+	display: flex;
+	min-width: 0;
+}
+.slot-episode,
+.slot-episode-total,
+.slot-station {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.slot-episode {
+	flex: 0 1 auto;
+}
+.slot-episode-total {
+	flex: 0 0 auto;
+	/* 週の表示は列が狭い（文字の幅 60px ほど）ので「第10話」だけにする */
+	display: none;
+}
+.slot-station {
+	flex: 0 100 auto;
+}
+/* 区切りは局名の側に付け、局名と一緒に縮める */
+.slot-episode ~ .slot-station::before {
+	content: "·";
+	margin: 0 0.35em;
+}
 .slot-kind {
 	font-size: 0.62rem;
 	font-weight: 800;
@@ -1704,8 +1715,7 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	text-overflow: ellipsis;
 	word-break: break-word;
 }
-.slot-marathon-badge,
-.slot-special-label-badge {
+.slot-episode-badge {
 	display: inline-block;
 	font-size: 0.62rem;
 	font-weight: 700;
@@ -1714,6 +1724,11 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	margin-top: 3px;
 	padding: 0;
 	width: fit-content;
+	/* 「一挙放送 総集編」のように並ぶと週の表示の列に入らないので、1行で省く */
+	max-width: 100%;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 /* Notification and spoiler mute menu */
 .room-alert-control {
@@ -2127,6 +2142,21 @@ function formatEpisodeBadge(ep: BroadcastEpisodeSlot, total: string | null): str
 	}
 	.day-col--selected {
 		display: block;
+	}
+	/* 1日ずつの表示では、真上の選んだタブと同じ内容なので見せない。読み上げには残す（#711） */
+	.day-heading {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
+	}
+	.slot-episode-total {
+		display: inline;
 	}
 	.day-tab-bar {
 		display: flex;
