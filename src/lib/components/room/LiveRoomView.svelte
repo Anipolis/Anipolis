@@ -688,16 +688,17 @@ function formatCompactDate(iso: string) {
 			<div class="room-side-work">
 				{#if data.anime.cover_url}
 					<a href="/anime/{data.anime.id}" class="room-side-cover">
-						<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="120" height="170">
+						<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="160" height="226">
 					</a>
 				{/if}
-				<!-- カバーの横の空きに、作品への操作を縦に積む。青は「投稿する」だけなので灰色の枠にする。
+				<!-- カバーの横の空きに、作品への操作を小さな記号のボタンで縦に積む。青は「投稿する」だけなので灰色の枠にする。
 				     引用は横の投稿欄と紛らわしく、推薦は実況中に使わないので置かない -->
 				{#if data.user}
 					<div class="room-side-actions" class:room-side-actions--row={!data.anime.cover_url}>
 						<button
 							type="button"
 							class="room-side-action"
+							class:room-side-action--on={!!userEntry}
 							onclick={() => (myListModalOpen = true)}
 							aria-haspopup="dialog"
 							aria-label={myListLabel}
@@ -708,18 +709,16 @@ function formatCompactDate(iso: string) {
 								class={userEntry ? "i-lucide-list-check" : "i-lucide-list-plus"}
 								aria-hidden="true"
 							></span>
-							<span aria-hidden="true"
-								>{userEntry ? myListStatusLabels[userEntry.status as AnimeStatus] : "マイリスト"}</span
-							>
 						</button>
 						<button
 							type="button"
 							class="room-side-action"
 							onclick={() => (collectionModalOpen = true)}
 							aria-haspopup="dialog"
+							aria-label="コレクションに追加"
+							title="コレクションに追加"
 						>
 							<span class="i-lucide-folder-plus" aria-hidden="true"></span>
-							<span>コレクション</span>
 						</button>
 					</div>
 				{/if}
@@ -1010,18 +1009,20 @@ function formatCompactDate(iso: string) {
 	padding: 10px 12px;
 	border-bottom: 1px solid var(--color-border);
 }
-/* 右の列のカバーと、その横の作品への操作 */
+/* 右の列のカバーと、その横の作品への操作。下の線でトレンドと区切る */
 .room-side-work {
 	display: flex;
-	align-items: stretch;
+	align-items: flex-start;
 	gap: 8px;
-	margin: 0 0 16px 16px;
+	margin-bottom: 8px;
+	padding: 0 0 16px 16px;
+	border-bottom: 1px solid var(--color-border);
 }
-/* カバーは列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、120px に抑える */
+/* カバーは列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、160px に抑える */
 .room-side-cover {
 	display: block;
-	flex: 0 0 120px;
-	width: 120px;
+	flex: 0 0 160px;
+	width: 160px;
 	overflow: hidden;
 	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
@@ -1033,13 +1034,11 @@ function formatCompactDate(iso: string) {
 	aspect-ratio: 400 / 566;
 	object-fit: cover;
 }
-/* カバーの高さを2つで分け合う。幅が狭いので記号を上・文字を下に置く */
+/* カバーを主役にするので、操作は記号だけの小さなボタンにして右上に積む */
 .room-side-actions {
 	display: flex;
-	flex: 1;
 	flex-direction: column;
 	gap: 8px;
-	min-width: 0;
 }
 /* カバーの無い作品では横に並べる */
 .room-side-actions--row {
@@ -1047,19 +1046,16 @@ function formatCompactDate(iso: string) {
 }
 .room-side-action {
 	display: flex;
-	flex: 1;
-	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
-	min-width: 0;
-	min-height: 40px;
-	padding: 8px 4px;
+	width: 40px;
+	height: 40px;
+	padding: 0;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--color-text-secondary);
-	font-size: var(--text-xs);
+	font-size: 18px;
 	cursor: pointer;
 	transition:
 		background 0.12s,
@@ -1069,11 +1065,10 @@ function formatCompactDate(iso: string) {
 	background: var(--color-surface-hover);
 	color: var(--color-text);
 }
-.room-side-action [class^="i-lucide-"] {
-	font-size: 18px;
-}
-.room-side-actions--row .room-side-action {
-	flex-direction: row;
+/* マイリストに登録済み。記号（list-check）に加えて、濃い色でも示す */
+.room-side-action--on {
+	color: var(--color-text);
+	background: var(--color-surface-hover);
 }
 .room-header-title {
 	grid-area: title;

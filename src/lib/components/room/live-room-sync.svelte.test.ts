@@ -264,8 +264,10 @@ describe("表示", () => {
 	it("右の列のカバーの横に、マイリストとコレクションのボタンを出す", async () => {
 		await render(roomData({ kind: "episode_room" }, listed as unknown as LiveRoomData["anime"]));
 		const actions = [...target.querySelectorAll(".room-side-work .room-side-action")];
-		expect(actions.map((button) => button.textContent?.trim())).toEqual(["視聴中", "コレクション"]);
-		expect(actions[0]?.getAttribute("aria-label")).toBe("マイリスト: 視聴中");
+		expect(actions.map((button) => button.getAttribute("aria-label"))).toEqual([
+			"マイリスト: 視聴中",
+			"コレクションに追加",
+		]);
 	});
 
 	it("ログインしていなければ、カバーだけを出す", async () => {
