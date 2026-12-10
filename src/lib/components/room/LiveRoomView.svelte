@@ -220,6 +220,58 @@ function handleVisibilityChange() {
 	if (document.visibilityState === "visible" && status === "open") feed.catchUp();
 }
 
+// 放送通知（カレンダーのベルと同じ登録）。ルームの入口が5つあるので、読み込みも切り替えも API で行う。
+// 読めるまではボタンを出さない（オフの形で出すと、登録済みの人には一瞬まちがった状態が見える）
+let notify = $state<{ animeId: string; subscribed: boolean } | null>(null);
+let notifyBusy = $state(false);
+const notifyAnimeId = $derived(data.user && data.anime ? String(data.anime.id) : null);
+const notifySubscribed = $derived(notify && notify.animeId === notifyAnimeId ? notify.subscribed : null);
+// 登録できるのは放送中・放送前の作品だけ（カレンダーと同じ）。登録済みなら、放送が終わっていても外せるように出す
+const notifyVisible = $derived.by(() => {
+	if (notifySubscribed === null || !data.anime) return false;
+	const status = data.anime.computed_broadcast_status ?? data.anime.status;
+	return notifySubscribed || status === "airing" || status === "upcoming";
+});
+const notifyLabel = $derived(notifySubscribed ? "放送の通知をオフにする" : "放送の通知をオンにする");
+
+$effect(() => {
+	const animeId = notifyAnimeId;
+	if (!animeId) return;
+	const controller = new AbortController();
+	void (async () => {
+		try {
+			const response = await fetch(`/api/anime/${animeId}/broadcast-notification`, { signal: controller.signal });
+			if (!response?.ok) return;
+			const body: { subscribed?: unknown } = await response.json();
+			if (typeof body.subscribed === "boolean") notify = { animeId, subscribed: body.subscribed };
+		} catch {
+			// 読めなければボタンを出さないだけ
+		}
+	})();
+	return () => controller.abort();
+});
+
+async function toggleNotify() {
+	const animeId = notifyAnimeId;
+	if (!animeId || notifySubscribed === null || notifyBusy) return;
+	const before = notifySubscribed;
+	notifyBusy = true;
+	notify = { animeId, subscribed: !before };
+	let after = before;
+	try {
+		const response = await fetch(`/api/anime/${animeId}/broadcast-notification`, { method: "POST" });
+		if (response?.ok) {
+			const body: { subscribed?: unknown } = await response.json();
+			if (typeof body.subscribed === "boolean") after = body.subscribed;
+		}
+	} catch {
+		// 下で元に戻す
+	}
+	// 別の作品のルームへ移ったあとに返ってきた結果は捨てる
+	if (notifyAnimeId === animeId) notify = { animeId, subscribed: after };
+	notifyBusy = false;
+}
+
 onMount(() => {
 	removeKeyboardTracking = installRoomKeyboardTracking();
 	mounted = true;
@@ -789,6 +841,23 @@ function formatCompactDate(iso: string) {
 						>
 							<span class="i-lucide-folder-plus" aria-hidden="true"></span>
 						</button>
+						{#if notifyVisible}
+							<!-- オンは bell-ring と濃い色（マイリストの登録済みと同じ示し方）。押すたびに切り替わる -->
+							<button
+								type="button"
+								class="room-side-action"
+								class:room-side-action--on={!!notifySubscribed}
+								onclick={toggleNotify}
+								aria-pressed={!!notifySubscribed}
+								aria-label="放送の通知"
+								title={notifyLabel}
+							>
+								<span
+									class={notifySubscribed ? "i-lucide-bell-ring" : "i-lucide-bell"}
+									aria-hidden="true"
+								></span>
+							</button>
+						{/if}
 					</div>
 				{/if}
 			</div>

@@ -4849,6 +4849,22 @@ export async function getBroadcastSubscriptions(supabase: SupabaseClient<Databas
 	return (data ?? []).map((row) => String(row.anime_id));
 }
 
+/** 作品の放送通知を登録しているか。読めなかったときは null（未登録と区別する） */
+export async function isSubscribedToBroadcast(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	animeId: string,
+): Promise<boolean | null> {
+	const { data, error } = await supabase
+		.from("broadcast_notification_subscriptions")
+		.select("anime_id")
+		.eq("user_id", userId)
+		.eq("anime_id", Number(animeId))
+		.maybeSingle();
+	if (error) return null;
+	return data !== null;
+}
+
 export async function getBroadcastNotificationSettings(
 	supabase: SupabaseClient<Database>,
 	userId: string,

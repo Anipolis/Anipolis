@@ -41,6 +41,9 @@ let room = $state(false);
 let episodeRoom = $state(true);
 let dark = $state(false);
 let submitted = $state(0);
+const previewCover = `data:image/svg+xml,${encodeURIComponent(
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 566"><rect width="400" height="566" fill="#4b6584"/><circle cx="280" cy="150" r="60" fill="#f7d794"/></svg>',
+)}`;
 const channel = {
 	on() {
 		return this;
@@ -58,7 +61,16 @@ const roomData = $derived({
 		// ルームは購読の前にトークンを取り直す（migration 212）。プレビューでは何もしない
 		realtime: { setAuth: async () => {} },
 	} as unknown as LiveRoomData["supabase"],
-	anime: null,
+	// 右の列のカバーと、その横のボタン（マイリスト・コレクション・通知）を見るための見本の作品
+	anime: {
+		id: "1",
+		title: "星をめぐる旅",
+		cover_url: previewCover,
+		episode_count: 12,
+		status: "airing",
+		computed_broadcast_status: "airing",
+		user_entry: null,
+	} as unknown as LiveRoomData["anime"],
 	room: {
 		session_id: "preview-room",
 		date: "2026-09-08",
@@ -81,6 +93,8 @@ const roomData = $derived({
 		created_at: "2026-09-08T00:00:00Z",
 	},
 } satisfies LiveRoomData);
+
+let previewNotify = false;
 
 function addPost() {
 	const post = makeTimelinePosts(1)[0];
@@ -152,6 +166,10 @@ onMount(() => {
 				avatar_url: post.avatar_url,
 			}));
 			return Promise.resolve(Response.json({ users }));
+		}
+		if (url.startsWith("/api/anime/1/broadcast-notification")) {
+			if (init?.method === "POST") previewNotify = !previewNotify;
+			return Promise.resolve(Response.json({ subscribed: previewNotify }));
 		}
 		if (url.startsWith("/api/rooms/posts")) return Promise.resolve(Response.json({ posts: [], replies: [] }));
 		return originalFetch(input, init);
