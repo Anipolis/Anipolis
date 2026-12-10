@@ -3,7 +3,9 @@ import type { Snippet } from "svelte";
 import { onDestroy, onMount, tick, untrack } from "svelte";
 import { timelineScroll } from "#lib/actions/timelineScroll.ts";
 import { canRenderAnimeOg } from "#lib/anime-og.ts";
+import AddToCollectionModal from "#lib/components/AddToCollectionModal.svelte";
 import LiveRoomPostCard from "#lib/components/LiveRoomPostCard.svelte";
+import MyListModal from "#lib/components/MyListModal.svelte";
 import RoomComposer from "#lib/components/room/RoomComposer.svelte";
 import RoomConnectionStatus from "#lib/components/room/RoomConnectionStatus.svelte";
 import { RoomLiveFeed } from "#lib/components/room/room-live-feed.svelte.ts";
@@ -15,7 +17,7 @@ import { comparePostsAsc } from "#lib/room-live-sync.ts";
 import { roomStatus, roomTimerLabel } from "#lib/room-timer.ts";
 import { type RoomVisit, startRoomVisit } from "#lib/room-visit-analytics.ts";
 import type { LiveRoomActionData, LiveRoomData } from "#lib/types/live-room.ts";
-import type { Post, RoomAiring } from "#lib/types.ts";
+import type { AnimeStatus, Post, RoomAiring, UserAnimeEntry } from "#lib/types.ts";
 import { isPostContinuation } from "#lib/utils/post-presentation.ts";
 import { ROOM_LIVE_POLL_INTERVAL_MS } from "#lib/utils/room-connection.ts";
 import { invalidateAll } from "$app/navigation";
@@ -26,6 +28,40 @@ import { invalidateAll } from "$app/navigation";
  * ここは画面の組み立てと、最新への追従・放送枠への移動などのスクロールを受け持つ
  */
 let { data, form, headerActions }: { data: LiveRoomData; form: LiveRoomActionData; headerActions?: Snippet } = $props();
+
+// 右の列のカバーの横に置く、作品への操作（マイリスト・コレクション）
+const myListStatusLabels: Record<AnimeStatus, string> = {
+	plan_to_watch: "視聴予定",
+	watching: "視聴中",
+	completed: "完了",
+	on_hold: "中断",
+	dropped: "断念",
+};
+let myListModalOpen = $state(false);
+let collectionModalOpen = $state(false);
+// 保存した内容と、投稿で進んだ話数をここで持つ（ルームでは重いのでページを読み直さない）
+let savedMyList = $state.raw<{ animeId: string; entry: UserAnimeEntry | null } | null>(null);
+const userEntry = $derived(
+	data.anime && savedMyList?.animeId === String(data.anime.id) ? savedMyList.entry : (data.anime?.user_entry ?? null),
+);
+$effect(() => {
+	// ページのデータが読み直されたら、そちらが新しい
+	void data.anime?.user_entry;
+	savedMyList = null;
+});
+function handleMyListSaved(entry: UserAnimeEntry | null, savedAnimeId: string) {
+	// 保存中に別の作品のルームへ移っていたら、その作品の表示には使わない
+	if (!data.anime || savedAnimeId !== String(data.anime.id)) return;
+	savedMyList = { animeId: savedAnimeId, entry };
+}
+// 投稿で話数が進んだ（元に戻した）ら、開いたモーダルが古い話数で上書きしないよう合わせる
+function handleRoomProgress(progress: number) {
+	if (!data.anime || !userEntry) return;
+	savedMyList = { animeId: String(data.anime.id), entry: { ...userEntry, progress } };
+}
+const myListLabel = $derived(
+	userEntry ? `マイリスト: ${myListStatusLabels[userEntry.status as AnimeStatus]}` : "マイリストに追加",
+);
 
 type PostOrder = "oldest" | "newest";
 
@@ -497,9 +533,15 @@ function formatCompactDate(iso: string) {
 					<span class="room-header-ended">終了</span>
 				{/if}
 				{#if showDate}
-					<time class="room-header-date" datetime={data.room.scheduled_at}
-						>{formatCompactDate(data.room.scheduled_at)}</time
-					>
+					<!-- 話数ルームの日時は初回放送のもの。再放送の枠もあるので、何の日時かを添える -->
+					<span class="room-header-when">
+						{#if isEpisodeRoom}
+							<span>初回放送</span>
+						{/if}
+						<time class="room-header-date" datetime={data.room.scheduled_at}
+							>{formatCompactDate(data.room.scheduled_at)}</time
+						>
+					</span>
 				{/if}
 				{#if broadcastMetaLine}
 					<span class="room-header-station">{broadcastMetaLine}</span>
@@ -519,7 +561,14 @@ function formatCompactDate(iso: string) {
 		</header>
 
 		{#if data.user && status === "open"}
-			<RoomComposer bind:this={composer} {form} {isEpisodeRoom} {roomNameLabel} onposted={handleComposerPosted} />
+			<RoomComposer
+				bind:this={composer}
+				{form}
+				{isEpisodeRoom}
+				{roomNameLabel}
+				onposted={handleComposerPosted}
+				onprogress={handleRoomProgress}
+			/>
 		{:else if !data.user && status === "open"}
 			<div class="card anime-room-login">
 				<a href="/auth" class="btn btn-primary">ログインして参加</a>
@@ -641,14 +690,76 @@ function formatCompactDate(iso: string) {
 	<aside class="sidebar-column scrollbar-thin-muted">
 		<!-- ルームの情報は見出しにまとめたので、右の列はカバー（雰囲気づけの絵）とトレンドだけ。
 		     カバーの無い作品（© 未確認など）は何も出さず、トレンドを上に詰める -->
-		{#if data.anime?.cover_url}
-			<a href="/anime/{data.anime.id}" class="room-side-cover">
-				<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="120" height="170">
-			</a>
+		{#if data.anime && (data.anime.cover_url || data.user)}
+			<div class="room-side-work">
+				{#if data.anime.cover_url}
+					<a href="/anime/{data.anime.id}" class="room-side-cover">
+						<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="160" height="226">
+					</a>
+				{/if}
+				<!-- カバーの横の空きに、作品への操作を小さな記号のボタンで縦に積む。青は「投稿する」だけなので灰色の枠にする。
+				     引用は横の投稿欄と紛らわしく、推薦は実況中に使わないので置かない -->
+				{#if data.user}
+					<div class="room-side-actions" class:room-side-actions--row={!data.anime.cover_url}>
+						<button
+							type="button"
+							class="room-side-action"
+							class:room-side-action--on={!!userEntry}
+							onclick={() => (myListModalOpen = true)}
+							aria-haspopup="dialog"
+							aria-label={myListLabel}
+							title={myListLabel}
+						>
+							<!-- 未登録は list-plus、登録済みは list-check（アニメ一覧のカードと同じ） -->
+							<span
+								class={userEntry ? "i-lucide-list-check" : "i-lucide-list-plus"}
+								aria-hidden="true"
+							></span>
+						</button>
+						<button
+							type="button"
+							class="room-side-action"
+							onclick={() => (collectionModalOpen = true)}
+							aria-haspopup="dialog"
+							aria-label="コレクションに追加"
+							title="コレクションに追加"
+						>
+							<span class="i-lucide-folder-plus" aria-hidden="true"></span>
+						</button>
+					</div>
+				{/if}
+			</div>
 		{/if}
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
 	</aside>
 </div>
+
+{#if data.anime && data.user}
+	{#key data.anime.id}
+		<MyListModal
+			open={myListModalOpen}
+			animeId={data.anime.id}
+			animeTitle={data.anime.title}
+			episodeCount={data.anime.episode_count}
+			entry={userEntry}
+			action="/anime?/upsertWatchlist"
+			removeAction="/anime?/removeWatchlist"
+			onsaved={handleMyListSaved}
+			onclose={() => {
+				myListModalOpen = false;
+			}}
+		/>
+		{#if collectionModalOpen}
+			<AddToCollectionModal
+				animeId={Number(data.anime.id)}
+				animeTitle={data.anime.title}
+				onclose={() => {
+					collectionModalOpen = false;
+				}}
+			/>
+		{/if}
+	{/key}
+{/if}
 
 <style>
 .room-name-label {
@@ -904,11 +1015,20 @@ function formatCompactDate(iso: string) {
 	padding: 10px 12px;
 	border-bottom: 1px solid var(--color-border);
 }
-/* 右の列のカバー。列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、120px に抑える */
+/* 右の列のカバーと、その横の作品への操作。下の線でトレンドと区切る */
+.room-side-work {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin-bottom: 8px;
+	padding: 0 0 16px 16px;
+	border-bottom: 1px solid var(--color-border);
+}
+/* カバーは列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、160px に抑える */
 .room-side-cover {
 	display: block;
-	width: 120px;
-	margin: 0 0 16px 16px;
+	flex: 0 0 160px;
+	width: 160px;
 	overflow: hidden;
 	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
@@ -919,6 +1039,42 @@ function formatCompactDate(iso: string) {
 	height: auto;
 	aspect-ratio: 400 / 566;
 	object-fit: cover;
+}
+/* カバーを主役にするので、操作は記号だけの小さなボタンにして右上に積む */
+.room-side-actions {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+/* カバーの無い作品では横に並べる */
+.room-side-actions--row {
+	flex-direction: row;
+}
+.room-side-action {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--color-text-secondary);
+	font-size: 18px;
+	cursor: pointer;
+	transition:
+		background 0.12s,
+		color 0.12s;
+}
+.room-side-action:hover {
+	background: var(--color-surface-hover);
+	color: var(--color-text);
+}
+/* マイリストに登録済み。記号（list-check）に加えて、濃い色でも示す */
+.room-side-action--on {
+	color: var(--color-text);
+	background: var(--color-surface-hover);
 }
 .room-header-title {
 	grid-area: title;
@@ -996,6 +1152,18 @@ function formatCompactDate(iso: string) {
 	color: var(--color-text-muted);
 	font-size: 12px;
 	line-height: 1.4;
+}
+/* 日時とひと続きに読めるよう、間を詰める */
+.room-header-when {
+	display: inline-flex;
+	gap: 4px;
+}
+/* 「更新が止まっています」は情報の並びから離し、右端（並び順のボタンの下）に置く。
+   並び順のボタンが2段目の右に来る狭い幅では、情報の並びの続きのままにする */
+@media (min-width: 641px) {
+	.room-header-meta :global(.room-connection) {
+		margin-left: auto;
+	}
 }
 .room-header-date {
 	color: var(--color-text-secondary);
