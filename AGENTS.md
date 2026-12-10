@@ -20,7 +20,7 @@ Stack: SvelteKit 3 + Svelte 5 (runes) + Vite 8 (`vite.config.js`, no `svelte.con
 - **TS / Svelte 5**: Keep `@tsconfig/strictest`, avoid `any`, use `import type`, runes (`$props`/`$state`/`$derived`), form actions returning `fail(status, { message })`, reversible optimistic UI, and Japanese user-facing copy matching surrounding UI.
 - **Styling & a11y**: Follow `docs/ux-guidelines.md` (update it first before diverging). Use `src/app.css` CSS variables; preserve dark (primary) + `[data-theme="light"]`; mobile-first. No `autofocus`; icon-only buttons need `aria-label`; modals need `role="dialog"`, `aria-modal="true"`, labelled heading, `trapFocus`, Escape close.
 - **Analytics (PostHog)**: Route usage analytics, surveys, and A/B experiments through PostHog via `track()` / `featureVariant()` in `#lib/analytics.ts` (typed in `AnalyticsEvents`); never write tracking, heartbeat, or survey logic in screens (`docs/analytics.md`). When sending new data to PostHog, update section 2.6 of `docs/Privacy_Policy.md`.
-- **Reference docs**: `docs/ux-guidelines.md`, `docs/analytics.md`, `docs/branching.md`, `docs/staging.md`, `docs/mfa.md` (read before adding Realtime subscriptions or service-role code under MFA-exempt paths).
+- **Reference docs**: `docs/ux-guidelines.md`, `docs/analytics.md`, `docs/branching.md`, `docs/staging.md`, `docs/mfa.md` (read before adding Realtime subscriptions or service-role code under MFA-exempt paths), `docs/test-coverage.md` (coverage floors and the high-risk branch map; update when adding or lowering a floor).
 
 ## Supabase & Migrations
 
