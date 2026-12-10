@@ -33,10 +33,11 @@ describe("shared reaction rows", () => {
 		expect(target.querySelector(".post-row-actions")).toBeNull();
 		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
-		// 開くと、いいねは操作の行へ移り、右端は閉じるボタンになる
+		// 開くと、いいねは操作の行へ移る
 		expect(target.querySelector(".post-row-main .post-like-btn")).toBeNull();
 		expect(target.querySelector(".post-row-actions .post-like-btn")).not.toBeNull();
-		target.querySelector<HTMLButtonElement>('.post-row-main [aria-label="閉じる"]')?.click();
+		// もう一度行を押すと閉じて、いいねは右へ戻る
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
 		expect(target.querySelector(".post-row-main .post-like-btn")).not.toBeNull();
 		expect(target.querySelector(".post-row-actions")).toBeNull();
