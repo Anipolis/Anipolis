@@ -97,7 +97,7 @@ let replying = $state(false);
 let replyRefreshKey = $state(0);
 
 // 返信の一覧をこの行が出しているか（樹形図の幹の線を引く）
-const showsThread = $derived(actionsOpen && !onExpand && controller.replyCount > 0);
+const showsThread = $derived(actionsOpen && controller.replyCount > 0);
 
 function handleClick(e: MouseEvent) {
 	const target = e.target as HTMLElement;
@@ -173,9 +173,16 @@ function handleKeydown(event: KeyboardEvent) {
 				<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="sm" />
 			</a>
 			<a href="/profile/{post.username}" class="post-row-name" title={displayName}>{displayName}</a>
-			<a href={permalink} class="post-row-time" title={postDateTime}
-				><time datetime={post.created_at}>{headTime}</time></a
-			>
+			{#if insideRoom}
+				<!-- ルームの中では、時刻から別のページへ移らない -->
+				<span class="post-row-time" title={postDateTime}
+					><time datetime={post.created_at}>{headTime}</time></span
+				>
+			{:else}
+				<a href={permalink} class="post-row-time" title={postDateTime}
+					><time datetime={post.created_at}>{headTime}</time></a
+				>
+			{/if}
 			{#if !insideRoom && roomContext}
 				<!-- どのルームへの投稿かは、名前の行に出す（本文の後ろには置かない） -->
 				<a href={roomContext.href} class="post-row-room" title={roomContext.title}>
@@ -197,8 +204,8 @@ function handleKeydown(event: KeyboardEvent) {
 		<div class="post-row-main">
 			{#if showGutterTime}
 				<!-- 実況画面と、まとまりの続きの行は、アイコンの列に時刻を出す -->
-				<a href={permalink} class="post-row-gutter-time" title={postDateTime}
-					><time datetime={post.created_at}>{formatPostClock(post.created_at)}</time></a
+				<span class="post-row-gutter-time" title={postDateTime}
+					><time datetime={post.created_at}>{formatPostClock(post.created_at)}</time></span
 				>
 			{/if}
 			<div class="post-row-body">
@@ -386,7 +393,7 @@ function handleKeydown(event: KeyboardEvent) {
 	content: "·";
 	margin-right: 6px;
 }
-.post-row-time:hover {
+a.post-row-time:hover {
 	color: var(--color-text-secondary);
 	text-decoration: underline;
 }
@@ -402,10 +409,6 @@ function handleKeydown(event: KeyboardEvent) {
 	text-align: center;
 	text-decoration: none;
 	white-space: nowrap;
-}
-.post-row-gutter-time:hover {
-	color: var(--color-text-secondary);
-	text-decoration: underline;
 }
 /* 連投の時刻はほとんど同じなので、知りたいときだけ（ホバー・フォーカス・操作中）出す。タッチでは行をタップすると出る */
 .post-row:not(:hover):not(:focus-within):not(.post-row--selected) .post-row-gutter-time {
@@ -428,6 +431,11 @@ function handleKeydown(event: KeyboardEvent) {
 	bottom: -6px;
 	left: var(--post-thread-x);
 	border-left: var(--post-thread-line);
+}
+/* アイコンの列に時刻が出る行（実況ルーム、まとまりの続き）は、時刻（高さ 24px）の下から引く */
+.post-row--room.post-row--thread > .post-row-upper::before,
+.post-row--join-previous.post-row--thread > .post-row-upper::before {
+	top: 24px;
 }
 
 /* Text and like share the second line; the like stays pinned to the right edge. */

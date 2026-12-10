@@ -52,7 +52,12 @@ const channel = {
 	},
 };
 const roomData = $derived({
-	supabase: { channel: () => channel, removeChannel: async () => "ok" } as unknown as LiveRoomData["supabase"],
+	supabase: {
+		channel: () => channel,
+		removeChannel: async () => "ok",
+		// ルームは購読の前にトークンを取り直す（migration 212）。プレビューでは何もしない
+		realtime: { setAuth: async () => {} },
+	} as unknown as LiveRoomData["supabase"],
 	anime: null,
 	room: {
 		session_id: "preview-room",
