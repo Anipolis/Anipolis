@@ -2221,7 +2221,7 @@ $effect(() => {
 }
 /* 左の情報欄のチップ（.genre-chip）と同じ形にそろえる */
 .meta-chip {
-	font-size: var(--text-xs);
+	font-size: 0.75rem;
 	padding: 2px 9px;
 	border-radius: 999px;
 	corner-shape: round;
