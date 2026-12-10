@@ -178,6 +178,7 @@ function handleKeydown(event: KeyboardEvent) {
 	class:post-row--quiet-like={quietLike}
 	class:post-row--selected={actionsOpen}
 	class:post-row--static={!canOpen}
+	class:post-row--room-link={!insideRoom && !joinPrevious && !!roomContext}
 	class:post-row--highlight={highlight}
 	class:post-row--thread={showsThread}
 	class:post-row--deleting={controller.deleting}
@@ -573,8 +574,18 @@ function handleKeydown(event: KeyboardEvent) {
 	margin-left: calc((15px - var(--post-action-hit)) / 2);
 	padding-top: 6px;
 }
+/* 幅が足りないとき（スマホで右端に「続きの実況」が入る行）は、3 つの枠を同じだけ縮めて 1 行に収める */
+.post-row:not(.post-row--room) > .post-row-upper > .post-row-actions {
+	flex-wrap: nowrap;
+}
+.post-row-actions :global(.post-footer) {
+	flex: 0 1 auto;
+	min-width: 0;
+}
 .post-row-actions :global(.post-footer-item) {
-	flex: 0 0 var(--post-action-slot);
+	flex: 0 1 auto;
+	width: var(--post-action-slot);
+	min-width: var(--post-action-hit);
 }
 .post-row-actions :global(.post-footer-item > *) {
 	margin-left: 0;
@@ -604,7 +615,7 @@ function handleKeydown(event: KeyboardEvent) {
 @media (max-width: 960px) {
 	.post-row-actions {
 		--post-action-hit: 40px;
-		--post-action-slot: 72px;
+		--post-action-slot: 66px;
 		/* 押せる範囲を広げたぶん記号と件数が離れるので、件数を記号へ寄せる */
 		--post-action-count-shift: -6px;
 	}
@@ -623,6 +634,7 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .post-row-actions-end {
 	display: flex;
+	flex-shrink: 0;
 	margin-left: auto;
 	padding-top: 6px;
 }
@@ -665,6 +677,26 @@ function handleKeydown(event: KeyboardEvent) {
 	.post-row {
 		--post-row-pad-x: 10px;
 		--post-row-gap: 8px;
+		--post-row-room-line: 20px;
+	}
+	/* 幅が狭いので、ルーム名は名前の行に詰めず、名前の下の 2 行目に出す（本文の左端にそろえる） */
+	.post-row-head {
+		flex-wrap: wrap;
+		row-gap: 0;
+		height: auto;
+		min-height: var(--post-row-avatar);
+	}
+	.post-row-room {
+		order: 1;
+		flex: 0 0 100%;
+		box-sizing: border-box;
+		min-width: 0;
+		height: var(--post-row-room-line);
+		padding-left: var(--post-row-indent);
+	}
+	/* 幹の線は、2 行目を飛び越えてアイコンのすぐ下から引く */
+	.post-row--room-link.post-row--thread > .post-row-upper::before {
+		top: calc(4px - var(--post-row-room-line));
 	}
 }
 </style>
