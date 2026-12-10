@@ -258,6 +258,37 @@ describe("表示", () => {
 		expect(target.querySelector(".sidebar-column .room-summary-card")).toBeNull();
 	});
 
+	const watching = { status: "watching", score: null, progress: 9 };
+	const listed = { id: "7", title: "作品", cover_url: "https://example.test/c.avif", user_entry: watching };
+
+	it("右の列のカバーの横に、マイリストとコレクションのボタンを出す", async () => {
+		await render(roomData({ kind: "episode_room" }, listed as unknown as LiveRoomData["anime"]));
+		const actions = [...target.querySelectorAll(".room-side-work .room-side-action")];
+		expect(actions.map((button) => button.textContent?.trim())).toEqual(["視聴中", "コレクション"]);
+		expect(actions[0]?.getAttribute("aria-label")).toBe("マイリスト: 視聴中");
+	});
+
+	it("ログインしていなければ、カバーだけを出す", async () => {
+		await render({ ...roomData({ kind: "episode_room" }, listed as unknown as LiveRoomData["anime"]), user: null });
+		expect(target.querySelector(".room-side-cover")).not.toBeNull();
+		expect(target.querySelector(".room-side-action")).toBeNull();
+	});
+
+	it("投稿で進んだ話数を、マイリストのモーダルに引き継ぐ", async () => {
+		await render(
+			roomData({ kind: "episode_room", episode_number: 10 }, listed as unknown as LiveRoomData["anime"]),
+		);
+		const submit = submitters.get("?/createPost") as SubmitFunction;
+		const done = await submit({ formData: new FormData() } as unknown as Parameters<SubmitFunction>[0]);
+		await (done as (input: unknown) => Promise<void>)({
+			result: { type: "success", data: { progressAdvance: { from: 9, to: 10, total: 12 } } },
+			update: async () => {},
+		});
+		target.querySelector<HTMLButtonElement>(".room-side-action")?.click();
+		await tick();
+		expect(document.querySelector<HTMLInputElement>('input[name="progress"]')?.value).toBe("10");
+	});
+
 	it("放送前の話数ルームでは「いつでも投稿できます」と言わない", async () => {
 		const opens = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
 		await render(roomData({ kind: "episode_room", posting_opens_at: opens, scheduled_at: opens }));
