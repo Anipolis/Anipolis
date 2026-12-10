@@ -23,6 +23,24 @@ afterEach(async () => {
 });
 
 describe("shared reaction rows", () => {
+	it("moves the like from the right edge into the action row while a room row is open", async () => {
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, { target, props: { post: fixturePost(0), insideRoom: true } });
+		cleanup.push(() => unmount(component));
+		await tick();
+		// 閉じているあいだ、いいねは本文の右。操作の行は出ていない
+		expect(target.querySelector(".post-row-main .post-like-btn")).not.toBeNull();
+		expect(target.querySelector(".post-row-actions")).toBeNull();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
+		await tick();
+		// 開くと、いいねは操作の行へ移り、右端は閉じるボタンになる
+		expect(target.querySelector(".post-row-main .post-like-btn")).toBeNull();
+		expect(target.querySelector(".post-row-actions .post-like-btn")).not.toBeNull();
+		target.querySelector<HTMLButtonElement>('.post-row-main [aria-label="閉じる"]')?.click();
+		await tick();
+		expect(target.querySelector(".post-row-main .post-like-btn")).not.toBeNull();
+		expect(target.querySelector(".post-row-actions")).toBeNull();
+	});
 	it("keeps the same action row before and after opening, with the rest in the more menu", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, {

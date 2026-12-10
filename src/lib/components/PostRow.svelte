@@ -234,7 +234,18 @@ function handleKeydown(event: KeyboardEvent) {
 					<PostEmbeds {controller} animeCard={!insideRoom && !roomContext} />
 				</PostCwGuard>
 			</div>
-			{#if insideRoom}
+			{#if insideRoom && actionsOpen}
+				<!-- 開いているあいだ、いいねは下の操作の行へ移る。空いた右端には閉じるボタンを置く -->
+				<button
+					type="button"
+					class="post-row-collapse"
+					aria-label="閉じる"
+					title="閉じる"
+					onclick={toggleActions}
+				>
+					<span class="i-lucide-chevron-up" aria-hidden="true"></span>
+				</button>
+			{:else if insideRoom}
 				<LikeButton {controller} />
 			{/if}
 		</div>
@@ -252,7 +263,7 @@ function handleKeydown(event: KeyboardEvent) {
 					id="post-actions-{post.id}"
 					onReply={openForReply}
 					replyOpen={formVisible}
-					like={!insideRoom}
+					like
 				/>
 				{#if actionsEnd}
 					<div class="post-row-actions-end">{@render actionsEnd()}</div>
@@ -490,6 +501,27 @@ function handleKeydown(event: KeyboardEvent) {
 	min-width: 0;
 	font-size: 11px;
 	font-variant-numeric: tabular-nums;
+}
+/* 開いた行の閉じるボタン。いいねがあった右端の列に、同じ幅で置く（本文の折り返しを変えない） */
+.post-row-collapse {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: flex-end;
+	width: 56px;
+	height: 26px;
+	padding: 0 9px 0 0;
+	border: 0;
+	background: none;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+.post-row-collapse:hover {
+	color: var(--color-text);
+}
+.post-row-collapse [class^="i-lucide"] {
+	width: 16px;
+	height: 16px;
 }
 /* 右端に 32px の列を取り、その中央に置く */
 .post-row-main :global(.post-like-btn) {
