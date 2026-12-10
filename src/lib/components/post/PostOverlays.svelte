@@ -4,6 +4,7 @@ import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
+import { postImageFallback } from "#lib/post-image-fallback.ts";
 import { enhance } from "$app/forms";
 import type { PostController } from "./post-controller.svelte";
 
@@ -119,6 +120,7 @@ function stopRowClick(event: MouseEvent) {
 												class="quoted-post-image"
 												width="72"
 												height="72"
+												{@attach postImageFallback}
 											>
 										</button>
 									{/each}
@@ -180,7 +182,7 @@ function stopRowClick(event: MouseEvent) {
 		<!-- 画像の外（暗い背景）を押すと閉じる。閉じるボタンは画面の右上に固定 -->
 		<Modal onclose={() => (controller.lightboxUrl = null)} label="画像拡大表示">
 			<button type="button" class="lightbox-content" aria-label="拡大画像">
-				<img src={controller.lightboxUrl} alt="拡大画像" class="lightbox-image">
+				<img src={controller.lightboxUrl} alt="拡大画像" class="lightbox-image" {@attach postImageFallback}>
 			</button>
 			<button
 				type="button"

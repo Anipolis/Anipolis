@@ -6,6 +6,7 @@ import AnimeQuoteCard from "#lib/components/AnimeQuoteCard.svelte";
 import CollectionShareCard from "#lib/components/CollectionShareCard.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
+import { postImageFallback } from "#lib/post-image-fallback.ts";
 import { quotedPostPlaceholder } from "#lib/quoted-post.ts";
 import type { PostController } from "./post-controller.svelte";
 
@@ -112,6 +113,7 @@ function openLightbox(event: MouseEvent, url: string) {
 							loading="lazy"
 							width="72"
 							height="72"
+							{@attach postImageFallback}
 						>
 					{/each}
 				</div>
@@ -175,6 +177,7 @@ function openLightbox(event: MouseEvent, url: string) {
 							class="post-image-natural"
 							loading="lazy"
 							{@attach measureRatio(image.url)}
+							{@attach postImageFallback}
 						>
 					</button>
 				{/each}
