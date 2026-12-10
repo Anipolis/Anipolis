@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { coverObjectNameFromUrl, coverThumbObjectName, coverThumbUrl, isCoverSourceObject } from "./anime-cover";
+import {
+	coverObjectNameFromUrl,
+	coverThumbObjectName,
+	coverThumbUrl,
+	isCoverSourceObject,
+	replacedCoverObjectNames,
+	uploadedCoverObjectName,
+} from "./anime-cover";
 
 const BASE = "https://example.supabase.co/storage/v1/object/public/anime-covers/";
 
@@ -51,5 +58,59 @@ describe("coverThumbUrl", () => {
 		expect(coverThumbUrl(undefined)).toBeNull();
 		expect(coverThumbUrl("")).toBeNull();
 		expect(coverThumbUrl("blob:http://localhost/abc")).toBeNull();
+	});
+});
+
+const SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+describe("uploadedCoverObjectName", () => {
+	it("puts the first 12 hex digits of the content hash in the name", () => {
+		expect(uploadedCoverObjectName("1158", SHA, "webp")).toBe("1158-0123456789ab.webp");
+	});
+
+	it("keeps the thumbnail derivation unique per content", () => {
+		const name = uploadedCoverObjectName("1158", SHA, "png");
+		expect(isCoverSourceObject(name)).toBe(true);
+		expect(coverThumbObjectName(name)).toBe("thumbs/160/1158-0123456789ab.avif");
+		expect(coverThumbUrl(`${BASE}${name}`)).toBe(`${BASE}thumbs/160/1158-0123456789ab.avif`);
+	});
+});
+
+describe("replacedCoverObjectNames", () => {
+	const next = "1158-ffffffffffff.webp";
+
+	it("returns the previous admin upload and its thumbnail", () => {
+		expect(replacedCoverObjectNames("1158", `${BASE}1158.png`, next)).toEqual(["1158.png", "thumbs/160/1158.avif"]);
+		expect(replacedCoverObjectNames("1158", `${BASE}1158-0123456789ab.jpg?t=1`, next)).toEqual([
+			"1158-0123456789ab.jpg",
+			"thumbs/160/1158-0123456789ab.avif",
+		]);
+	});
+
+	it("does not remove the cover that is still in use", () => {
+		expect(replacedCoverObjectNames("1158", `${BASE}${next}`, next)).toEqual([]);
+	});
+
+	it("does not remove files of other anime, imports, pending uploads or other buckets", () => {
+		expect(replacedCoverObjectNames("1158", `${BASE}11580.png`, next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", `${BASE}115.png`, next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", `${BASE}1158-x.png`, next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", `${BASE}mal-52991-0123456789ab.avif`, next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", `${BASE}pending_1700000000_abc.jpg`, next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", `${BASE}thumbs/160/1158.avif`, next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", `${BASE}og/1158-abc.jpg`, next)).toEqual([]);
+		expect(
+			replacedCoverObjectNames(
+				"1158",
+				"https://example.supabase.co/storage/v1/object/public/post-images/1158.png",
+				next,
+			),
+		).toEqual([]);
+		expect(replacedCoverObjectNames("1158", "https://cdn.example.com/1158.png", next)).toEqual([]);
+		expect(replacedCoverObjectNames("1158", null, next)).toEqual([]);
+	});
+
+	it("treats the anime id literally", () => {
+		expect(replacedCoverObjectNames("1.5", `${BASE}1x5.png`, next)).toEqual([]);
 	});
 });

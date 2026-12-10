@@ -1,6 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { error, json } from "@sveltejs/kit";
-import { ANIME_COVER_BUCKET, coverThumbObjectName } from "#lib/anime-cover.ts";
+import {
+	ANIME_COVER_BUCKET,
+	COVER_IMMUTABLE_CACHE_SECONDS,
+	coverObjectNameFromUrl,
+	replacedCoverObjectNames,
+	uploadedCoverObjectName,
+} from "#lib/anime-cover.ts";
 import { upsertManualSourceRecord } from "#lib/server/anime-admin.ts";
 import { isAdminUser } from "#lib/server/queries.ts";
 import { MULTIPART_OVERHEAD_BYTES, readFormDataWithLimit, validateImageBuffer } from "#lib/server/upload.ts";
@@ -39,11 +45,36 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 	const validated = validateImageBuffer(arrayBuffer, ALLOWED_TYPES);
 	if (!validated) error(400, "対応していないファイル形式です（JPEG/PNG/WebP/AVIF）");
 
-	const path = `${animeId}.${validated.ext}`;
+	const secretKey = SUPABASE_SECRET_KEY ?? SUPABASE_SERVICE_ROLE_KEY;
+	if (!secretKey) error(500, "Supabaseの管理キーが設定されていません");
+	const adminClient = createClient(PUBLIC_SUPABASE_URL, secretKey);
 
-	const { error: uploadError } = await supabase.storage
-		.from("anime-covers")
-		.upload(path, arrayBuffer, { contentType: validated.mime, upsert: true });
+	// 差し替え後に片付ける古いカバーを決めるため、今の画像の実体を控えておく。
+	// cover_url は © が無いと隠れる（migration 136）ので cover_source_url を優先する
+	const { data: previousRow, error: previousError } = await adminClient
+		.from("anime")
+		.select("cover_url,cover_source_url")
+		.eq("id", animeId)
+		.maybeSingle();
+	if (previousError) {
+		console.error("anime cover previous url lookup error (animeId=%s):", animeId, previousError);
+	}
+	const previousCoverUrl = previousRow?.cover_source_url ?? previousRow?.cover_url ?? null;
+	const previousObjectName = previousCoverUrl ? coverObjectNameFromUrl(previousCoverUrl) : null;
+
+	// 取り込みスクリプトと同じく内容ハッシュ入りの名前にして、別の画像で上書きしない。
+	// 差し替えると URL とサムネイルの名前が変わるので、ブラウザ・CDN に古い画像が残らない
+	const digest = await crypto.subtle.digest("SHA-256", arrayBuffer);
+	const sha256 = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+	const path = uploadedCoverObjectName(animeId, sha256, validated.ext);
+	const previousObjects = replacedCoverObjectNames(animeId, previousCoverUrl, path);
+
+	// 同じ内容の再アップロードは同じ名前になるので、上書き（中身は同じ）を許す
+	const { error: uploadError } = await supabase.storage.from(ANIME_COVER_BUCKET).upload(path, arrayBuffer, {
+		contentType: validated.mime,
+		upsert: true,
+		cacheControl: COVER_IMMUTABLE_CACHE_SECONDS,
+	});
 
 	if (uploadError) {
 		console.error("anime cover upload error:", uploadError);
@@ -52,11 +83,8 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 
 	const {
 		data: { publicUrl },
-	} = supabase.storage.from("anime-covers").getPublicUrl(path);
+	} = supabase.storage.from(ANIME_COVER_BUCKET).getPublicUrl(path);
 
-	const secretKey = SUPABASE_SECRET_KEY ?? SUPABASE_SERVICE_ROLE_KEY;
-	if (!secretKey) error(500, "Supabaseの管理キーが設定されていません");
-	const adminClient = createClient(PUBLIC_SUPABASE_URL, secretKey);
 	const { data: updatedRow, error: updateError } = await adminClient
 		.from("anime")
 		.update({ cover_url: publicUrl })
@@ -66,9 +94,12 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 
 	if (updateError || !updatedRow) {
 		console.error("anime cover_url update error (animeId=%s):", animeId, updateError ?? "no matching row");
-		const { error: deleteError } = await adminClient.storage.from("anime-covers").remove([path]);
-		if (deleteError) {
-			console.error("anime cover storage cleanup error (path=%s):", path, deleteError);
+		// 同じ内容の再アップロードなら今のカバーと同じファイルなので消さない（今のカバーを確かめられないときも残す）
+		if (!previousError && previousObjectName !== path) {
+			const { error: deleteError } = await adminClient.storage.from(ANIME_COVER_BUCKET).remove([path]);
+			if (deleteError) {
+				console.error("anime cover storage cleanup error (path=%s):", path, deleteError);
+			}
 		}
 		error(500, "DBの更新に失敗しました");
 	}
@@ -86,13 +117,18 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 		}
 	}
 
-	// サムネイルは同じ作品 ID の名前で作られるため、差し替え前の画像のまま残さない。
-	// 次回の generate:cover-thumbnails で作り直すまでは表示側が原寸へフォールバックする。
-	const { error: thumbDeleteError } = await adminClient.storage
-		.from(ANIME_COVER_BUCKET)
-		.remove([coverThumbObjectName(path)]);
-	if (thumbDeleteError) {
-		console.error("anime cover thumbnail cleanup error (path=%s):", path, thumbDeleteError);
+	// 差し替え前のカバーとサムネイルを片付ける（ベストエフォート）。消せなくても新しいカバーは
+	// 保存済みなのでアップロードは成功とする。新しいカバーのサムネイルは次回の
+	// generate:cover-thumbnails で作られ、それまでは表示側が原寸へフォールバックする
+	if (previousObjects.length > 0) {
+		try {
+			const { error: cleanupError } = await adminClient.storage.from(ANIME_COVER_BUCKET).remove(previousObjects);
+			if (cleanupError) {
+				console.error("anime cover previous file cleanup error (paths=%o):", previousObjects, cleanupError);
+			}
+		} catch (cleanupError) {
+			console.error("anime cover previous file cleanup error (paths=%o):", previousObjects, cleanupError);
+		}
 	}
 
 	// © の無い作品は保存しても cover_url が隠れる（migration 136）。表示されない理由を画面で示す
