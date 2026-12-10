@@ -31,14 +31,15 @@ describe("shared reaction rows", () => {
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		// タイムラインの行は、閉じていても返信・リポスト・いいねと「…」が出ている
+		// タイムラインの行は、閉じていても返信・リポスト・いいねが出ている。「…」は名前の行の右端
 		const labels = () =>
 			[...target.querySelectorAll(".post-row-actions button[aria-label]")].map((el) =>
 				el.getAttribute("aria-label"),
 			);
 		const closed = labels();
 		// 自分の投稿なので、いいねの件数は「いいねした人の一覧」を開くボタン
-		expect(closed).toEqual(["返信", "リポスト", "いいねしたユーザーを表示", "いいね", "その他の操作"]);
+		expect(closed).toEqual(["返信", "リポスト", "いいねしたユーザーを表示", "いいね"]);
+		expect(target.querySelector('.post-row-head [aria-label="その他の操作"]')).not.toBeNull();
 		expect(target.querySelector(".post-reply-form")).toBeNull();
 		expect(target.querySelector(".anime-quote-card .anime-quote-title")?.textContent).toContain("星をめぐる旅");
 		// 返信が 0 件のタイムラインの行は、押しても開くものが無いので押せる形にしない

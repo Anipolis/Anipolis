@@ -41,6 +41,8 @@ interface Props {
 	onExpand?: () => void;
 	expanded?: boolean;
 	children?: Snippet;
+	/** 操作の行の右端に足すもの（タイムラインの「続きの実況 5 件」） */
+	actionsEnd?: Snippet;
 	/** 最初から開いておく（投稿 1 件のページ） */
 	defaultOpen?: boolean;
 	/** リンクで指した投稿として、左に線を引いて目立たせる（投稿 1 件のページ） */
@@ -59,6 +61,7 @@ let {
 	onExpand,
 	expanded = false,
 	children,
+	actionsEnd,
 	defaultOpen = false,
 	highlight = false,
 	onReplied,
@@ -103,6 +106,9 @@ $effect(() => {
 	// 書きかけがあれば、次に開いたときも入力欄を出したままにする
 	if (!replyDraft.trim()) replying = false;
 });
+// 「…」の置き場所。タイムラインの行は名前の行の右端（行の右上）。
+// 実況ルームの行は名前の行が無い続きの行があるので、開いたときの操作の行の右端
+const menuInHead = $derived(!insideRoom && !joinPrevious);
 const formVisible = $derived(actionsOpen && replying);
 // 押して開くものがある行か。タイムラインの行は、返信が 0 件なら押しても何も開かない（実況ルームの行は操作の行が開く）
 const canOpen = $derived(insideRoom || actionsOpen || controller.replyCount > 0);
@@ -221,6 +227,10 @@ function handleKeydown(event: KeyboardEvent) {
 					<span>{post.repost_context.display_name || post.repost_context.username}がリポスト</span>
 				</a>
 			{/if}
+			{#if menuInHead}
+				<!-- ブックマーク・共有・削除／通報は「…」のメニューにまとめる -->
+				<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" direction="down" />
+			{/if}
 		</div>
 	{/if}
 
@@ -264,8 +274,12 @@ function handleKeydown(event: KeyboardEvent) {
 				{#if broadcastRelativeTime}
 					<span class="post-row-elapsed">放送開始から {broadcastRelativeTime}</span>
 				{/if}
-				<!-- ブックマーク・共有・削除／通報は「…」のメニューにまとめる -->
-				<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" />
+				{#if actionsEnd}
+					<div class="post-row-actions-end">{@render actionsEnd()}</div>
+				{/if}
+				{#if !menuInHead}
+					<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" />
+				{/if}
 			</div>
 		{/if}
 
@@ -606,6 +620,16 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .post-row-actions > :global(.post-more) {
 	padding-top: 6px;
+}
+.post-row-actions-end {
+	display: flex;
+	margin-left: auto;
+	padding-top: 6px;
+}
+/* 名前の行の「…」: 行の高さ（28px）を変えずに、押せる範囲だけ上下にはみ出させる */
+.post-row-head > :global(.post-more) {
+	flex-shrink: 0;
+	margin-block: -6px;
 }
 
 /* 連投のまとまり（Discord 風）: 続きの行はアイコンと名前を出さず、本文だけを前の行に寄せる */

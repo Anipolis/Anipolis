@@ -14,8 +14,10 @@ interface Props {
 	url: string;
 	/** 共有文の題名（「◯◯の投稿」） */
 	title: string;
+	/** メニューを開く向き。名前の行（行の右上）に置くときは下、操作の行に置くときは上 */
+	direction?: "up" | "down";
 }
-let { controller, url, title }: Props = $props();
+let { controller, url, title, direction = "up" }: Props = $props();
 
 let open = $state(false);
 let copied = $state(false);
@@ -93,7 +95,7 @@ function handleKeydown(event: KeyboardEvent) {
 			aria-label="メニューを閉じる"
 			onclick={close}
 		></button>
-		<div class="post-kebab-menu post-more-menu" role="menu">
+		<div class="post-kebab-menu post-more-menu" class:post-more-menu--up={direction === "up"} role="menu">
 			{#if controller.isLoggedIn}
 				<!-- 送信の前にフォームを消すと送られないので、閉じるのは送信が始まってから -->
 				<form
@@ -193,11 +195,13 @@ function handleKeydown(event: KeyboardEvent) {
 	width: 16px;
 	height: 16px;
 }
-/* 行は一覧の下の端にあることが多いので、上へ開く */
 .post-more-menu {
+	min-width: 180px;
+}
+/* 操作の行に置くときは、行が一覧の下の端にあることが多いので上へ開く */
+.post-more-menu--up {
 	top: auto;
 	bottom: calc(100% + 4px);
-	min-width: 180px;
 }
 .post-more-menu :global(a.post-kebab-item) {
 	text-decoration: none;

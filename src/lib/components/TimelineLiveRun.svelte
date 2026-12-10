@@ -6,7 +6,7 @@ import PostRow from "./PostRow.svelte";
 
 /**
  * タイムラインで、同じ人の同じルームへの実況が続いたまとまり（groupLiveRuns）。
- * 最初の 1 件（いちばん古い投稿）を普通の行で出し、続きはその場に開かずルームで読む
+ * 最初の 1 件（いちばん古い投稿）を普通の行で出し、続きはその場に開かずルームで読む。リンクは操作の行の右端に置く
  * （「続きの実況 5 件」は、ルームを最初の投稿の位置で開くリンク。X の「このスレッドを表示」と同じ考え方）
  */
 interface Props {
@@ -22,39 +22,35 @@ const room = $derived(getPostRoomContext(first));
 </script>
 
 <div class="live-run">
-	<PostRow post={first} {currentUserId} joinNext />
-	<div class="live-run-bar">
-		{#if room}
-			<a href={room.href} class="live-run-more" title={room.title}>
-				<span>続きの実況 {restCount} 件</span>
-				<span class="i-lucide-chevron-right" aria-hidden="true"></span>
-			</a>
-		{:else}
-			<span class="live-run-more">続きの実況 {restCount} 件</span>
-		{/if}
-	</div>
+	<PostRow post={first} {currentUserId}>
+		{#snippet actionsEnd()}
+			{#if room}
+				<a href={room.href} class="live-run-more" title={room.title}>
+					<span>続きの実況 {restCount} 件</span>
+					<span class="i-lucide-chevron-right" aria-hidden="true"></span>
+				</a>
+			{:else}
+				<span class="live-run-more">続きの実況 {restCount} 件</span>
+			{/if}
+		{/snippet}
+	</PostRow>
 </div>
 
 <style>
-.live-run-bar {
-	display: flex;
-	align-items: center;
-	/* 行の右下に置く（右端は PostRow の「…」とそろえる） */
-	justify-content: flex-end;
-	padding: 0 12px 6px;
-	border-bottom: 1px solid var(--color-border);
-}
+/* 操作の行の右端。押せる範囲は返信・リポストと同じ高さにそろえる */
 .live-run-more {
 	display: inline-flex;
 	align-items: center;
 	gap: 2px;
 	min-height: 28px;
 	padding: 2px 4px 2px 8px;
+	margin-right: -4px;
 	border-radius: var(--radius-xs);
 	color: var(--color-text-muted);
 	font-size: 12px;
 	font-weight: 700;
 	text-decoration: none;
+	white-space: nowrap;
 }
 a.live-run-more:hover {
 	background: var(--color-surface-hover);
@@ -63,12 +59,6 @@ a.live-run-more:hover {
 .live-run-more [class^="i-lucide"] {
 	width: 14px;
 	height: 14px;
-}
-@media (max-width: 640px) {
-	.live-run-bar {
-		padding-left: 10px;
-		padding-right: 10px;
-	}
 }
 @media (max-width: 960px) {
 	.live-run-more {
