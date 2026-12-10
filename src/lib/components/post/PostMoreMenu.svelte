@@ -34,9 +34,45 @@ const nativeShare = $derived(
 		window.matchMedia("(pointer: coarse)").matches,
 );
 
+// 開く向きは direction が基本。その向きだと枠の外（スクロールする一覧の端・画面の端）にはみ出すときだけ、逆へ開く。
+// 実況ルームの一覧はスクロールする枠なので、はみ出した分は上のタイトルの下に隠れてしまう（前面には出せない）
+let flipped = $state(false);
+const opensUp = $derived((direction === "up") !== flipped);
+let rootEl = $state<HTMLElement | null>(null);
+
+/** メニューが見える範囲の上端と下端（いちばん近いスクロールする枠と、画面の重なり） */
+function visibleBounds(element: HTMLElement) {
+	let top = 0;
+	let bottom = window.innerHeight;
+	for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+		const overflowY = getComputedStyle(parent).overflowY;
+		if (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden") {
+			const rect = parent.getBoundingClientRect();
+			top = Math.max(top, rect.top);
+			bottom = Math.min(bottom, rect.bottom);
+		}
+	}
+	return { top, bottom };
+}
+
+/** 開いた枠（メニューや一覧）がはみ出していたら、逆の向きへ開き直す */
+function keepInView(panel: HTMLElement) {
+	if (!rootEl) return;
+	const bounds = visibleBounds(rootEl);
+	const anchor = rootEl.getBoundingClientRect();
+	const height = panel.getBoundingClientRect().height + 4;
+	const fitsAbove = anchor.top - height >= bounds.top;
+	const fitsBelow = anchor.bottom + height <= bounds.bottom;
+	if (opensUp && !fitsAbove && fitsBelow) flipped = !flipped;
+	else if (!opensUp && !fitsBelow && fitsAbove) flipped = !flipped;
+}
+
 function toggle() {
 	if (open) close();
-	else open = true;
+	else {
+		flipped = false;
+		open = true;
+	}
 }
 
 function close() {
@@ -76,7 +112,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 <svelte:window onkeydowncapture={handleKeydown} />
 
-<div class="post-more">
+<div class="post-more" bind:this={rootEl}>
 	<button
 		type="button"
 		class="post-more-btn"
@@ -96,7 +132,7 @@ function handleKeydown(event: KeyboardEvent) {
 			aria-label="メニューを閉じる"
 			onclick={close}
 		></button>
-		<div class="post-kebab-menu post-more-menu" class:post-more-menu--up={direction === "up"} role="menu">
+		<div class="post-kebab-menu post-more-menu" class:post-more-menu--up={opensUp} role="menu" {@attach keepInView}>
 			{#if controller.isLoggedIn}
 				<!-- 送信の前にフォームを消すと送られないので、閉じるのは送信が始まってから -->
 				<form
@@ -191,7 +227,7 @@ function handleKeydown(event: KeyboardEvent) {
 		</div>
 	{/if}
 	{#if controller.openReactionType === "like"}
-		<div class="post-more-likers" class:post-more-likers--up={direction === "up"}>
+		<div class="post-more-likers" class:post-more-likers--up={opensUp}>
 			<ReactionUsersPopover
 				title="いいねした人"
 				users={controller.reactionUsers}
