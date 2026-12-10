@@ -13,13 +13,13 @@ import LikeButton from "./post/LikeButton.svelte";
 import PostActionBar from "./post/PostActionBar.svelte";
 import PostCwGuard from "./post/PostCwGuard.svelte";
 import PostEmbeds from "./post/PostEmbeds.svelte";
+import PostMoreMenu from "./post/PostMoreMenu.svelte";
 import PostOverlays from "./post/PostOverlays.svelte";
 import PostReplies from "./post/PostReplies.svelte";
 import PostReplyForm from "./post/PostReplyForm.svelte";
 import PostText from "./post/PostText.svelte";
 import { PostController } from "./post/post-controller.svelte";
 import ReactionErrorNotice from "./ReactionErrorNotice.svelte";
-import ShareMenu from "./ShareMenu.svelte";
 import UserAvatar from "./UserAvatar.svelte";
 
 interface Props {
@@ -89,7 +89,7 @@ const broadcastRelativeTime = $derived(
 
 let showActions = $state(untrack(() => defaultOpen));
 const actionsOpen = $derived(showActions || expanded);
-// タイムラインの行は、操作の行（返信・リポスト・いいね・ブックマーク）を閉じていても出す。
+// タイムラインの行は、操作の行（返信・リポスト・いいね・「…」）を閉じていても出す。
 // 実況ルームの行は短い本文が続くので、開くまで本文といいねだけにする
 const barVisible = $derived(!insideRoom || actionsOpen);
 // 書きかけの返信。行を閉じても残るよう、入力欄ではなくここに持つ
@@ -224,7 +224,7 @@ function handleKeydown(event: KeyboardEvent) {
 				</PostCwGuard>
 			</div>
 			{#if insideRoom}
-				<LikeButton {controller} usersList={actionsOpen} />
+				<LikeButton {controller} />
 			{/if}
 		</div>
 
@@ -234,7 +234,7 @@ function handleKeydown(event: KeyboardEvent) {
 		{/if}
 
 		{#if barVisible}
-			<!-- 操作（返信・リポスト・いいね・ブックマーク）。開いているあいだは、右端に共有と削除／通報が加わる -->
+			<!-- 操作（返信・リポスト・いいね）と「…」。行を開く前と後で中身を変えない -->
 			<div class="post-row-indent post-row-actions">
 				<PostActionBar
 					{controller}
@@ -242,38 +242,12 @@ function handleKeydown(event: KeyboardEvent) {
 					onReply={openForReply}
 					replyOpen={actionsOpen}
 					like={!insideRoom}
-					usersList={actionsOpen}
 				/>
-				{#if actionsOpen}
-					<div class="post-row-details">
-						{#if broadcastRelativeTime}
-							<span class="post-time">放送開始から {broadcastRelativeTime}</span>
-						{/if}
-						<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
-						<ShareMenu url={permalink} title="{displayName}の投稿" variant="quiet" placement="above" />
-						{#if controller.isOwn}
-							<button
-								type="button"
-								class="post-row-tool post-row-tool--danger"
-								aria-label="削除"
-								title="削除"
-								onclick={() => (controller.deleteModalOpen = true)}
-							>
-								<span class="i-lucide-trash-2" aria-hidden="true"></span>
-							</button>
-						{:else if controller.isLoggedIn}
-							<button
-								type="button"
-								class="post-row-tool"
-								aria-label="通報"
-								title="通報"
-								onclick={() => (controller.reportModalOpen = true)}
-							>
-								<span class="i-lucide-flag" aria-hidden="true"></span>
-							</button>
-						{/if}
-					</div>
+				{#if broadcastRelativeTime}
+					<span class="post-row-elapsed">放送開始から {broadcastRelativeTime}</span>
 				{/if}
+				<!-- ブックマーク・共有・削除／通報は「…」のメニューにまとめる -->
+				<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" />
 			</div>
 		{/if}
 
@@ -556,41 +530,17 @@ function handleKeydown(event: KeyboardEvent) {
 	flex-wrap: wrap;
 	column-gap: 12px;
 }
-.post-row-details {
-	display: flex;
-	align-items: center;
-	gap: 8px;
+.post-row-elapsed {
 	margin-left: auto;
 	padding-top: 6px;
-}
-.post-row-details .post-time {
+	color: var(--color-text-muted);
 	font-size: 11px;
 }
-/* 削除・通報。共有（ShareMenu の quiet）と同じ大きさ */
-.post-row-tool {
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	padding: 0;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
+.post-row-elapsed + :global(.post-more) {
+	margin-left: 0;
 }
-.post-row-tool:hover {
-	color: var(--color-accent);
-	background: var(--accent-muted);
-}
-/* 消す操作なので、ホバーで赤くする */
-.post-row-tool--danger:hover {
-	color: var(--color-danger);
-	background: rgba(239, 68, 68, 0.1);
-}
-.post-row-tool [class^="i-lucide"] {
-	width: 15px;
-	height: 15px;
+.post-row-actions > :global(.post-more) {
+	padding-top: 6px;
 }
 
 /* 連投のまとまり（Discord 風）: 続きの行はアイコンと名前を出さず、本文だけを前の行に寄せる */
@@ -611,10 +561,6 @@ function handleKeydown(event: KeyboardEvent) {
 
 /* Keep 40px touch targets without pushing the head and text lines apart. */
 @media (max-width: 960px) {
-	.post-row-tool {
-		width: 40px;
-		height: 40px;
-	}
 	.post-row-main :global(.post-like-btn) {
 		height: 40px;
 		margin-block: -6px;

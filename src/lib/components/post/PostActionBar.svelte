@@ -12,15 +12,12 @@ interface Props {
 	replyOpen?: boolean;
 	/** いいねをこの行に含める（タイムライン）。実況ルームは本文の右に出すので含めない */
 	like?: boolean;
-	/** 件数を押すと、いいね・リポストした人の一覧を出す */
-	usersList?: boolean;
 }
 
-let { controller, id, onReply, replyOpen = false, like = false, usersList = false }: Props = $props();
+let { controller, id, onReply, replyOpen = false, like = false }: Props = $props();
 
 const post = $derived(controller.post);
 const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー" : "リポスト");
-const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク解除" : "ブックマーク");
 </script>
 
 <div class="post-footer" {id}>
@@ -82,9 +79,7 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 					<path d="M21 13v2a4 4 0 0 1-4 4H3" />
 				</svg>
 			</button>
-			{#if controller.repostCount > 0 && !usersList}
-				<span class="reaction-count-static">{controller.repostCount}</span>
-			{:else if controller.repostCount > 0}
+			{#if controller.repostCount > 0}
 				<button
 					type="button"
 					class="reaction-count-button post-repost-count reaction-count-hitbox"
@@ -174,34 +169,6 @@ const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマーク�
 	</div>
 
 	{#if like}
-		<LikeButton {controller} {usersList} />
+		<LikeButton {controller} />
 	{/if}
-
-	<div class="post-footer-item">
-		<form method="POST" action="?/bookmark" use:enhance={controller.handleBookmark}>
-			<input type="hidden" name="post_id" value={post.id}>
-			<button
-				type="submit"
-				class="post-action-btn post-bookmark-btn reaction-icon-hitbox"
-				class:active={controller.bookmarkedByMe}
-				disabled={!controller.isLoggedIn}
-				aria-label={bookmarkLabel}
-				title={bookmarkLabel}
-			>
-				<svg
-					width="15"
-					height="15"
-					viewBox="0 0 24 24"
-					fill={controller.bookmarkedByMe ? "currentColor" : "none"}
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-				</svg>
-			</button>
-		</form>
-	</div>
 </div>

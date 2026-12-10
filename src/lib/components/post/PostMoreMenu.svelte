@@ -1,0 +1,211 @@
+<script lang="ts">
+import { shareText, toAbsoluteUrl, xIntentUrl } from "#lib/seo.ts";
+import { enhance } from "$app/forms";
+import { page } from "$app/state";
+import type { PostController } from "./post-controller.svelte";
+
+/**
+ * 投稿の「…」メニュー。使う回数の少ない操作（ブックマーク・共有・削除／通報）をまとめ、
+ * 操作の行には返信・リポスト・いいねだけを残す。行を開く前と後で、操作の行の中身は変わらない
+ */
+interface Props {
+	controller: PostController;
+	/** 共有するアドレス（ルームの投稿はルームのその位置、普通の投稿は投稿 1 件のページ） */
+	url: string;
+	/** 共有文の題名（「◯◯の投稿」） */
+	title: string;
+}
+let { controller, url, title }: Props = $props();
+
+let open = $state(false);
+let copied = $state(false);
+
+const shareUrl = $derived(toAbsoluteUrl(url, page.url.origin));
+const text = $derived(shareText(title));
+const bookmarkLabel = $derived(controller.bookmarkedByMe ? "ブックマークを外す" : "ブックマーク");
+// PC の Chrome / Edge にも navigator.share はあるが、OS の共有画面は使いにくいので、指で操作する端末だけ共有シートにする
+const nativeShare = $derived(
+	open &&
+		typeof navigator.share === "function" &&
+		typeof window.matchMedia === "function" &&
+		window.matchMedia("(pointer: coarse)").matches,
+);
+
+function toggle() {
+	if (open) close();
+	else open = true;
+}
+
+function close() {
+	open = false;
+	copied = false;
+}
+
+async function share() {
+	close();
+	try {
+		await navigator.share({ title: text, url: shareUrl });
+	} catch {
+		// 共有シートを閉じただけなら何もしない
+	}
+}
+
+async function copyLink() {
+	try {
+		await navigator.clipboard.writeText(shareUrl);
+		copied = true;
+		setTimeout(close, 1200);
+	} catch {
+		// クリップボードが使えない環境（http や権限なし）では、選んでコピーしてもらう
+		window.prompt("このリンクをコピーしてください", shareUrl);
+		close();
+	}
+}
+
+function handleKeydown(event: KeyboardEvent) {
+	if (open && event.key === "Escape") {
+		// 行（PostRow）の Esc で会話まで閉じないよう、ここで止める
+		event.stopImmediatePropagation();
+		close();
+	}
+}
+</script>
+
+<svelte:window onkeydowncapture={handleKeydown} />
+
+<div class="post-more">
+	<button
+		type="button"
+		class="post-more-btn"
+		aria-label="その他の操作"
+		title="その他の操作"
+		aria-haspopup="menu"
+		aria-expanded={open}
+		onclick={toggle}
+	>
+		<span class="i-lucide-ellipsis" aria-hidden="true"></span>
+	</button>
+	{#if open}
+		<button
+			type="button"
+			class="post-kebab-backdrop modal-click-target"
+			tabindex="-1"
+			aria-label="メニューを閉じる"
+			onclick={close}
+		></button>
+		<div class="post-kebab-menu post-more-menu" role="menu">
+			{#if controller.isLoggedIn}
+				<!-- 送信の前にフォームを消すと送られないので、閉じるのは送信が始まってから -->
+				<form
+					method="POST"
+					action="?/bookmark"
+					use:enhance={controller.handleBookmark}
+					onsubmit={() => setTimeout(close)}
+				>
+					<input type="hidden" name="post_id" value={controller.post.id}>
+					<button type="submit" class="post-kebab-item" role="menuitem">
+						<span
+							class={controller.bookmarkedByMe ? "i-lucide-bookmark-check" : "i-lucide-bookmark"}
+							aria-hidden="true"
+						></span>
+						{bookmarkLabel}
+					</button>
+				</form>
+			{/if}
+			{#if nativeShare}
+				<button type="button" class="post-kebab-item" role="menuitem" onclick={share}>
+					<span class="i-lucide-share-2" aria-hidden="true"></span>
+					共有
+				</button>
+			{:else}
+				<button type="button" class="post-kebab-item" role="menuitem" onclick={copyLink}>
+					<span class={copied ? "i-lucide-check" : "i-lucide-link"} aria-hidden="true"></span>
+					{copied ? "コピーしました" : "リンクをコピー"}
+				</button>
+				<a
+					class="post-kebab-item"
+					role="menuitem"
+					href={xIntentUrl(text, shareUrl)}
+					target="_blank"
+					rel="noopener noreferrer"
+					onclick={close}
+				>
+					<span class="i-lucide-send" aria-hidden="true"></span>
+					X でポスト
+				</a>
+			{/if}
+			{#if controller.isOwn}
+				<button
+					type="button"
+					class="post-kebab-item post-kebab-item--danger"
+					role="menuitem"
+					onclick={() => {
+						close();
+						controller.deleteModalOpen = true;
+					}}
+				>
+					<span class="i-lucide-trash-2" aria-hidden="true"></span>
+					削除
+				</button>
+			{:else if controller.isLoggedIn}
+				<button
+					type="button"
+					class="post-kebab-item"
+					role="menuitem"
+					onclick={() => {
+						close();
+						controller.reportModalOpen = true;
+					}}
+				>
+					<span class="i-lucide-flag" aria-hidden="true"></span>
+					通報
+				</button>
+			{/if}
+		</div>
+	{/if}
+</div>
+
+<style>
+.post-more {
+	position: relative;
+	display: flex;
+	margin-left: auto;
+}
+/* 返信・リポストと同じ、枠のない記号だけのボタン */
+.post-more-btn {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+.post-more-btn:hover,
+.post-more-btn[aria-expanded="true"] {
+	color: var(--color-accent);
+	background: var(--accent-muted);
+}
+.post-more-btn [class^="i-lucide"] {
+	width: 16px;
+	height: 16px;
+}
+/* 行は一覧の下の端にあることが多いので、上へ開く */
+.post-more-menu {
+	top: auto;
+	bottom: calc(100% + 4px);
+	min-width: 180px;
+}
+.post-more-menu :global(a.post-kebab-item) {
+	text-decoration: none;
+}
+@media (max-width: 960px) {
+	.post-more-btn {
+		width: 40px;
+		height: 40px;
+	}
+}
+</style>

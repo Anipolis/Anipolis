@@ -83,7 +83,6 @@ describe("投稿 1 件のページ", () => {
 		expect(rows).toHaveLength(1);
 		expect(rows[0]?.classList.contains("post-row--highlight")).toBe(true);
 		expect(rows[0]?.querySelector('.post-footer [aria-label="返信"]')).not.toBeNull();
-		expect(rows[0]?.querySelector('[aria-label="共有"]')).not.toBeNull();
 		expect(rows[0]?.querySelector(".post-reply-form")).not.toBeNull();
 		expect(target.querySelector(".post-detail")).toBeNull();
 	});

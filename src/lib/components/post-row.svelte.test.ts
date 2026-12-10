@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 describe("shared reaction rows", () => {
-	it("keeps the action row visible and reveals share, delete and replies on open", async () => {
+	it("keeps the same action row before and after opening, with the rest in the more menu", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, {
 			target,
@@ -31,24 +31,38 @@ describe("shared reaction rows", () => {
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		// タイムラインの行は、閉じていても返信・リポスト・いいね・ブックマークが出ている
-		for (const label of ["返信", "リポスト", "いいね", "ブックマーク"]) {
-			expect(target.querySelector(`.post-footer [aria-label="${label}"]`)).not.toBeNull();
-		}
-		expect(target.querySelector('[aria-label="共有"]')).toBeNull();
+		// タイムラインの行は、閉じていても返信・リポスト・いいねと「…」が出ている
+		const labels = () =>
+			[...target.querySelectorAll(".post-row-actions button[aria-label]")].map((el) =>
+				el.getAttribute("aria-label"),
+			);
+		const closed = labels();
+		// 自分の投稿なので、いいねの件数は「いいねした人の一覧」を開くボタン
+		expect(closed).toEqual(["返信", "リポスト", "いいねしたユーザーを表示", "いいね", "その他の操作"]);
 		expect(target.querySelector(".post-reply-form")).toBeNull();
 		expect(target.querySelector(".anime-quote-card .anime-quote-title")?.textContent).toContain("星をめぐる旅");
 		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
 		await tick();
-		// 開くと、共有・削除と返信の入力欄が加わる
-		expect(target.querySelector('[aria-label="共有"]')).not.toBeNull();
-		expect(target.querySelector('[aria-label="削除"]')).not.toBeNull();
+		// 開くと返信の入力欄が出る。操作の行の中身は変わらない
+		expect(target.querySelector(".post-reply-form")).not.toBeNull();
+		expect(labels()).toEqual(closed);
+		// ブックマーク・共有・削除は「…」のメニューの中
+		target.querySelector<HTMLButtonElement>('[aria-label="その他の操作"]')?.click();
+		await tick();
+		const items = [...target.querySelectorAll('.post-more-menu [role="menuitem"]')].map((el) =>
+			el.textContent?.trim(),
+		);
+		expect(items).toEqual(["ブックマーク", "リンクをコピー", "X でポスト", "削除"]);
+		// メニューが開いているあいだの Esc は、メニューだけを閉じる
+		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+		await tick();
+		expect(target.querySelector(".post-more-menu")).toBeNull();
 		expect(target.querySelector(".post-reply-form")).not.toBeNull();
 		expect(target.querySelector("time")?.getAttribute("datetime")).toBe("2026-09-08T12:00:00.000Z");
 		window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 		await tick();
-		expect(target.querySelector('[aria-label="共有"]')).toBeNull();
-		expect(target.querySelector('.post-footer [aria-label="返信"]')).not.toBeNull();
+		expect(target.querySelector(".post-reply-form")).toBeNull();
+		expect(labels()).toEqual(closed);
 	});
 	it("puts the author on the first line and the like in the action row", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
