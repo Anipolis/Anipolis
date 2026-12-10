@@ -150,6 +150,13 @@ function handleKeydown(event: KeyboardEvent) {
 			<a href="/posts/{post.id}" class="post-row-time" title={postDateTime}
 				><time datetime={post.created_at}>{headTime}</time></a
 			>
+			{#if !insideRoom && roomContext}
+				<!-- どのルームへの投稿かは、名前の行に出す（本文の後ろには置かない） -->
+				<a href={roomContext.href} class="post-row-room" title={roomContext.title}>
+					<span class="i-lucide-messages-square" aria-hidden="true"></span>
+					<span>{roomContext.title}</span>
+				</a>
+			{/if}
 			{#if post.repost_context}
 				<a href="/profile/{post.repost_context.username}" class="post-row-repost">
 					<span class="i-lucide-repeat-2" aria-hidden="true"></span>
@@ -179,19 +186,8 @@ function handleKeydown(event: KeyboardEvent) {
 		<div class="post-row-body">
 			<!-- CW 中は本文と画像・引用・トレード結果をまとめて隠す（#318） -->
 			<PostCwGuard {post}>
-				<PostText {content} collapsible inline>
-					{#snippet trailing()}
-						{#if !insideRoom && roomContext}
-							<!-- 間隔は margin ではなく空白で取る。折り返すと空白は行末で消え、リンクが本文の左端から始まる（#705） -->
-							<span class="post-inline-context-gap">{" "}</span
-							><a href={roomContext.href} class="post-inline-context" title={roomContext.title}
-								><span class="i-lucide-messages-square" aria-hidden="true"></span
-								><span class="post-context-title">{roomContext.title}</span></a
-							>
-						{/if}
-					{/snippet}
-				</PostText>
-				<!-- 引用した作品は本文の下にカードで出す（ルームの投稿は上の文字リンクだけ） -->
+				<PostText {content} collapsible />
+				<!-- 引用した作品は本文の下にカードで出す（ルームの投稿は名前の行のルームリンクだけ） -->
 				<PostEmbeds {controller} animeCard={!insideRoom && !roomContext} />
 			</PostCwGuard>
 		</div>
@@ -431,6 +427,7 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row-indent {
 	padding-left: var(--post-row-indent);
 }
+.post-row-room,
 .post-row-repost {
 	display: inline-flex;
 	align-items: center;
@@ -443,15 +440,25 @@ function handleKeydown(event: KeyboardEvent) {
 	line-height: 20px;
 	text-decoration: none;
 }
+/* 幅が足りないときは、リポストの表示を先に縮め、次にルーム名、最後に名前を縮める */
+.post-row-room {
+	flex-shrink: 10;
+	font-weight: 400;
+}
+.post-row-room:hover {
+	color: var(--color-accent);
+}
 .post-row-repost:hover {
 	color: var(--color-text-secondary);
 	text-decoration: underline;
 }
+.post-row-room span:last-child,
 .post-row-repost span:last-child {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.post-row-room [class^="i-lucide"],
 .post-row-repost [class^="i-lucide"] {
 	flex-shrink: 0;
 	width: 13px;
@@ -482,32 +489,6 @@ function handleKeydown(event: KeyboardEvent) {
 	width: auto;
 	min-height: 36px;
 	padding: 4px 8px;
-}
-
-.post-inline-context {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	max-width: 160px;
-	vertical-align: baseline;
-	font-size: 11px;
-	line-height: 20px;
-	color: var(--color-text-muted);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-.post-inline-context-gap {
-	/* 空白（約 4px）と合わせて、本文とのあいだを約 10px にする */
-	word-spacing: 6px;
-}
-.post-inline-context:hover {
-	color: var(--color-accent);
-}
-.post-context-title {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 /* 連投のまとまり（Discord 風）: 続きの行はアイコンと名前を出さず、本文だけを前の行に寄せる */
@@ -561,9 +542,6 @@ function handleKeydown(event: KeyboardEvent) {
 	.post-row {
 		--post-row-pad-x: 10px;
 		--post-row-gap: 8px;
-	}
-	.post-inline-context {
-		max-width: 100%;
 	}
 	.post-row-indent :global(.post-footer .post-action-btn) {
 		min-width: 40px;

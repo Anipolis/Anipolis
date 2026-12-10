@@ -121,7 +121,7 @@ describe("shared reaction rows", () => {
 		});
 		cleanup.push(() => unmount(component));
 		await tick();
-		expect(target.querySelector(".post-inline-context")).toBeNull();
+		expect(target.querySelector(".post-row-room")).toBeNull();
 		expect(target.querySelector(".post-image-row img[alt='投稿画像 1']")).not.toBeNull();
 		expect(target.querySelector('[aria-label="いいね"]')).not.toBeNull();
 		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();

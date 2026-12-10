@@ -9,7 +9,7 @@ import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import type { LiveRoomData } from "#lib/types/live-room.ts";
 import { groupLiveRuns } from "#lib/utils/live-runs.ts";
 
-// 4〜9 件目を同じ人の連投にして、ホームで実況のまとまり（groupLiveRuns）を確かめられるようにする。
+// 4〜9 件目を同じ人の話数ルームへの連投にして、ホームで実況のまとまり（groupLiveRuns）を確かめられるようにする。
 // 「○分前」や当日だけ出す時刻を確かめられるよう、いちばん新しい投稿が 5 分前になるよう時刻をずらす
 const basePosts = makeTimelinePosts();
 const shiftMs = Date.now() - 5 * 60 * 1000 - Date.parse(basePosts.at(-1)?.created_at ?? new Date().toISOString());
@@ -21,6 +21,13 @@ let posts = $state(
 			? {
 					...post,
 					created_at,
+					// 話数ルームへの実況にして、名前の行のルームリンクを確かめる
+					episode_room_id: "preview-episode-room",
+					anime_quote: post.anime_quote && {
+						...post.anime_quote,
+						room_href: "/rooms/anime/42/ep/7",
+						episode_number: 7,
+					},
 					user_id: runner.user_id,
 					username: runner.username,
 					display_name: runner.display_name,
@@ -132,7 +139,7 @@ $effect(() => {
 			<PostComposer username="viewer_0" avatarUrl={null} />
 			{#each groupLiveRuns([...posts].reverse()) as item (item.kind === "run" ? item.key : item.post.id)}
 				{#if item.kind === "run"}
-					<TimelineLiveRun posts={item.posts} room={item.room} currentUserId="preview-user-0" />
+					<TimelineLiveRun posts={item.posts} currentUserId="preview-user-0" />
 				{:else}
 					<PostRow post={item.post} currentUserId="preview-user-0" />
 				{/if}
