@@ -464,10 +464,7 @@ function getMutedUserIdsCached(supabase: SupabaseClient<Database>, userId: strin
 /** get_post_counts（121）に一度に渡せる投稿 ID の上限。超えると RPC 全体が例外になる */
 const POST_COUNTS_RPC_MAX_IDS = 200;
 
-// quoted_by_me は migration 217 で増えた列。型ファイルを作り直すまでの間、ここで足しておく（217 より前の DB では返らない）
-type PostCountsRow = Database["public"]["Functions"]["get_post_counts"]["Returns"][number] & {
-	quoted_by_me?: boolean;
-};
+type PostCountsRow = Database["public"]["Functions"]["get_post_counts"]["Returns"][number];
 
 /**
  * 投稿の件数と自分の反応を、RPC の上限（200件）ごとに分けて取る（#323）。
