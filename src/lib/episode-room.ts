@@ -45,7 +45,7 @@ export function airingAt(airings: readonly RoomAiring[], at: string | number): R
 
 /**
  * いま放送中（開場から放送の終わりまで）の放送枠。放送後の感想受付の時間は含めない。
- * 「放送中」の表示・「ライブ開始地点へ」・ポーリングの間隔に使う（投稿の分類は airingAt）
+ * 「放送中」の表示・開始の線へ飛ぶ操作・ポーリングの間隔に使う（投稿の分類は airingAt）
  */
 export function airingOnAirAt(airings: readonly RoomAiring[], at: number): RoomAiring | null {
 	let found: RoomAiring | null = null;
@@ -81,6 +81,60 @@ export function airingHeading(airing: RoomAiring): string {
 	return [airingKindLabel(airing), formatAiringTime(airing.scheduled_at), airing.channel_name]
 		.filter(Boolean)
 		.join(" ");
+}
+
+/** 投稿の一覧に入れる、放送の区切り線。both は放送中に投稿が無かった枠（開始と終了を1本にまとめる） */
+export interface AiringMarker {
+	airing: RoomAiring;
+	edge: "start" | "end" | "both";
+}
+
+/** 区切り線の文言（「初回放送 10/5(日) 23:30 TOKYO MX 開始」「初回放送 10/6(月) 00:00 終了」） */
+export function airingMarkerLabel(marker: AiringMarker): string {
+	if (marker.edge === "end") {
+		return `${airingKindLabel(marker.airing)} ${formatAiringTime(marker.airing.ends_at)} 終了`;
+	}
+	const heading = airingHeading(marker.airing);
+	return marker.edge === "start" ? `${heading} 開始` : heading;
+}
+
+/**
+ * 古い順に並んだ投稿のどこに、放送の開始・終了の線を入れるか。
+ * 返す配列の i 番目は「i 番目の投稿の前」に入れる線、最後（postTimes.length 番目）は末尾に入れる線。
+ * 線は投稿ではなく時刻で置く（放送が終わった位置も分かり、投稿の無い枠も出せる）。
+ * まだ始まっていない放送の線は出さない。読み込んでいない古い投稿より前の線も出さない（読み足すと出る）
+ */
+export function airingMarkerSlots(input: {
+	airings: readonly RoomAiring[];
+	/** 読み込んだ投稿の時刻（古い順） */
+	postTimes: readonly number[];
+	now: number;
+	/** 読み込んだ分より前に投稿があるか */
+	hasOlderPosts: boolean;
+}): AiringMarker[][] {
+	const { airings, postTimes, now, hasOlderPosts } = input;
+	const slots: AiringMarker[][] = Array.from({ length: postTimes.length + 1 }, () => []);
+	const firstLoaded = postTimes[0];
+	const slotAt = (ms: number, inclusive: boolean): number | null => {
+		if (hasOlderPosts && (firstLoaded == null || ms < firstLoaded)) return null;
+		const index = postTimes.findIndex((time) => (inclusive ? time >= ms : time > ms));
+		return index === -1 ? postTimes.length : index;
+	};
+	const sorted = [...airings].sort((a, b) => Date.parse(a.scheduled_at) - Date.parse(b.scheduled_at));
+	for (const airing of sorted) {
+		const startMs = Date.parse(airing.scheduled_at);
+		const endMs = Date.parse(airing.ends_at);
+		if (now < startMs) continue;
+		const start = slotAt(startMs, true);
+		const end = now > endMs ? slotAt(endMs, false) : null;
+		if (start != null && end != null && start === end) {
+			slots[start]?.push({ airing, edge: "both" });
+			continue;
+		}
+		if (start != null) slots[start]?.push({ airing, edge: "start" });
+		if (end != null) slots[end]?.push({ airing, edge: "end" });
+	}
+	return slots;
 }
 
 /** 作品ページの話数ルーム一覧の1行 */

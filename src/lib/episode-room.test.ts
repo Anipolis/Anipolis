@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	type AiringMarker,
 	airingAt,
 	airingHeading,
+	airingMarkerLabel,
+	airingMarkerSlots,
 	airingOnAirAt,
 	buildEpisodeRoomList,
 	type EpisodeRoomListEntry,
@@ -93,6 +96,67 @@ describe("見出し", () => {
 		expect(airingHeading(airing("x", "2026-10-05T14:25:00Z", "2026-10-05T15:30:00Z", "rerun"))).toBe(
 			"再放送 10/5(月) 23:30 TOKYO MX",
 		);
+	});
+});
+
+describe("airingMarkerSlots（放送の開始・終了の線）", () => {
+	// 開場 23:25、放送 23:30〜24:00（JST）
+	const first = airing("a", "2026-10-05T14:25:00Z", "2026-10-05T16:00:00Z");
+	const at = (iso: string) => Date.parse(iso);
+	const edges = (slots: ReturnType<typeof airingMarkerSlots>) =>
+		slots.map((slot) => slot.map((marker) => marker.edge).join("+"));
+
+	it("放送の始まりと終わりの時刻で、投稿の間に線を入れる", () => {
+		const postTimes = ["2026-10-05T14:00:00Z", "2026-10-05T14:40:00Z", "2026-10-05T15:30:00Z"].map(at);
+		const slots = airingMarkerSlots({
+			airings: [first],
+			postTimes,
+			now: at("2026-10-06T00:00:00Z"),
+			hasOlderPosts: false,
+		});
+		expect(edges(slots)).toEqual(["", "start", "end", ""]);
+	});
+
+	it("放送中は開始の線だけ。まだ始まっていない放送の線は出さない", () => {
+		const postTimes = ["2026-10-05T14:00:00Z", "2026-10-05T14:27:00Z"].map(at);
+		const waiting = airingMarkerSlots({
+			airings: [first],
+			postTimes,
+			now: at("2026-10-05T14:28:00Z"),
+			hasOlderPosts: false,
+		});
+		expect(edges(waiting)).toEqual(["", "", ""]);
+		const onAir = airingMarkerSlots({
+			airings: [first],
+			postTimes,
+			now: at("2026-10-05T14:40:00Z"),
+			hasOlderPosts: false,
+		});
+		expect(edges(onAir)).toEqual(["", "", "start"]);
+	});
+
+	it("放送中に投稿が無かった枠は、1本にまとめる", () => {
+		const postTimes = ["2026-10-05T14:00:00Z", "2026-10-05T18:00:00Z"].map(at);
+		const slots = airingMarkerSlots({
+			airings: [first],
+			postTimes,
+			now: at("2026-10-06T00:00:00Z"),
+			hasOlderPosts: false,
+		});
+		expect(edges(slots)).toEqual(["", "both", ""]);
+		expect(airingMarkerLabel(slots[1]?.[0] as AiringMarker)).toBe("初回放送 10/5(月) 23:30 TOKYO MX");
+	});
+
+	it("読み込んでいない古い投稿より前の線は出さない", () => {
+		const postTimes = ["2026-10-05T14:50:00Z", "2026-10-05T15:30:00Z"].map(at);
+		const slots = airingMarkerSlots({
+			airings: [first],
+			postTimes,
+			now: at("2026-10-06T00:00:00Z"),
+			hasOlderPosts: true,
+		});
+		expect(edges(slots)).toEqual(["", "end", ""]);
+		expect(airingMarkerLabel(slots[1]?.[0] as AiringMarker)).toBe("初回放送 10/6(火) 00:00 終了");
 	});
 });
 

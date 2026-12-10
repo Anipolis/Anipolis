@@ -1436,7 +1436,7 @@ export async function getEpisodeRoomAirings(supabase: SupabaseClient<Database>, 
 		return [];
 	}
 	// 休止した放送日の枠は見出し・放送中の判定に使わない。休止日を取れなければ、休止した枠を放送中と
-	// 見せないよう放送枠を出さない（見出しと「ライブ開始地点へ」が出ないだけで、投稿は読める）
+	// 見せないよう放送枠を出さない（見出しと開始の線へ飛ぶ操作が出ないだけで、投稿は読める）
 	const animeId = data?.[0]?.anime_id;
 	const cancelled = animeId != null ? await getCancelledRoomDates(supabase, animeId) : new Set<string>();
 	if (!cancelled) return [];
