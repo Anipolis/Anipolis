@@ -81,6 +81,10 @@ let postOrder = $state<PostOrder>("oldest");
 let knownPostIds = new Set<string>();
 let isFollowingLatest = $state(true);
 let unreadNewPostCount = $state(0);
+/** ?post= で開いた投稿。どの投稿か分かるよう、少しの間だけ色を付ける */
+let targetPostId = $state<string | null>(null);
+let targetPostTimer: ReturnType<typeof setTimeout> | undefined;
+const TARGET_POST_HIGHLIGHT_MS = 4000;
 // 滞在の計測（入った・投稿した・出た）。送り方は room-visit-analytics.ts に任せる
 let roomVisit: RoomVisit | undefined;
 let removeKeyboardTracking: (() => void) | undefined;
@@ -223,7 +227,18 @@ onMount(() => {
 		now = Date.now();
 	}, 1000);
 	const initialAiring = airings.find((airing) => airing.id === data.room.initial_airing_id) ?? null;
-	if (isEpisodeRoom && (initialAiring || !liveAiring)) {
+	const initialPostId = data.room.initial_post_id ?? null;
+	if (isEpisodeRoom && initialPostId) {
+		// タイムラインのルームへのリンクから来たときは、その投稿の位置で開く（放送中でも最新へは寄せない）
+		isFollowingLatest = false;
+		targetPostId = initialPostId;
+		targetPostTimer = setTimeout(() => {
+			targetPostId = null;
+		}, TARGET_POST_HIGHLIGHT_MS);
+		void scrollToPost(initialPostId).then(() => {
+			isFollowingLatest = isNearLatestEdge();
+		});
+	} else if (isEpisodeRoom && (initialAiring || !liveAiring)) {
 		// 話数ルームは、放送中でなければ最初から（?airing= があればその放送枠から）読ませる
 		isFollowingLatest = false;
 		void scrollToAiring(initialAiring).then(() => {
@@ -252,6 +267,7 @@ onMount(() => {
 onDestroy(() => {
 	removeKeyboardTracking?.();
 	clearInterval(intervalId);
+	clearTimeout(targetPostTimer);
 	roomVisit?.end();
 	if (typeof window !== "undefined") {
 		window.removeEventListener("online", handleOnline);
@@ -375,6 +391,14 @@ function airingOfPost(post: Post): RoomAiring | null {
 		? airings.find((airing) => airing.id === post.broadcast_room_session_id)
 		: undefined;
 	return own ?? airingAt(airings, post.created_at);
+}
+
+/** 指定の投稿までスクロールする（読み込んだ分に無ければ何もしない） */
+async function scrollToPost(postId: string) {
+	await tick();
+	const target = postListEl?.querySelector<HTMLElement>(`[data-post-id="${CSS.escape(postId)}"]`);
+	if (!postListEl || !target) return;
+	postListEl.scrollTo({ top: Math.max(0, target.offsetTop - postListEl.offsetTop - 48), behavior: "instant" });
 }
 
 /** 放送枠の開始の線（無ければ最初の投稿）までスクロールする。null やどちらも無い放送枠なら先頭（放送中の枠なら最新）へ */
@@ -658,7 +682,11 @@ function formatCompactDate(iso: string) {
 							{:else}
 								{@const post = row.post}
 								{@const postAiring = isEpisodeRoom ? airingOfPost(post) : null}
-								<div class="anime-room-post" data-post-id={post.id}>
+								<div
+									class="anime-room-post"
+									class:anime-room-post--target={post.id === targetPostId}
+									data-post-id={post.id}
+								>
 									<LiveRoomPostCard
 										{post}
 										joinPrevious={row.joinPrevious}
@@ -853,6 +881,13 @@ function formatCompactDate(iso: string) {
 }
 
 /* 話数ルームの放送枠の見出し（その放送枠の最初の投稿の前） */
+/* ?post= で開いた投稿。少しの間だけ地の色を変え、ゆっくり戻す */
+.anime-room-post {
+	transition: background 0.6s;
+}
+.anime-room-post--target {
+	background: var(--color-surface-hover);
+}
 /* 放送の開始・終了の線。左右に線を引き、真ん中に日時と局を置く */
 .room-airing-line {
 	display: flex;

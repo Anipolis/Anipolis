@@ -58,9 +58,18 @@ export function getPostDisplayContent(post: Post): string {
 	return content;
 }
 
+/**
+ * 話数ルーム・特番ルームへの投稿のリンクには、その投稿の位置で開くよう ?post= を付ける
+ * （返信は一覧に出ないので、返信先の位置にする）。作品ルーム・イベントのルームには付けない
+ */
+function roomHrefAtPost(post: Post, href: string): string {
+	if (!post.episode_room_id || !/^\/rooms\/anime\/[^/]+\/(ep|sp)\//.test(href)) return href;
+	return `${href}?post=${encodeURIComponent(post.parent_id ?? post.id)}`;
+}
+
 export function getPostRoomContext(post: Post): PostRoomContext | null {
 	if (post.anime_quote?.room_href) {
-		return { href: post.anime_quote.room_href, title: buildAnimeRoomLabel(post.anime_quote) };
+		return { href: roomHrefAtPost(post, post.anime_quote.room_href), title: buildAnimeRoomLabel(post.anime_quote) };
 	}
 	if (post.event_room) {
 		return { href: `/events/${post.event_room.id}`, title: buildEventRoomLabel(post.event_room) };

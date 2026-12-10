@@ -37,6 +37,8 @@ export type LiveRoomData = {
 		episode_neighbors?: EpisodeRoomNeighbors | null;
 		/** ?airing= で指定された放送枠。最初にその位置を表示する */
 		initial_airing_id?: string | null;
+		/** ?post= で指定された投稿（タイムラインのルームへのリンクから）。最初にその位置を表示し、少しの間だけ色を付ける */
+		initial_post_id?: string | null;
 		/** 読み込んだ分より前に投稿があるか（「前の投稿を読み込む」を出す） */
 		has_older_posts?: boolean;
 		/** 前へ読み足す境界（除外前の最古の行）。表示中の先頭投稿ではなくこれを使う */
