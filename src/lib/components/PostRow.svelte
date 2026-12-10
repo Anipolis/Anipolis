@@ -1,13 +1,8 @@
 <script lang="ts">
 import { type Snippet, untrack } from "svelte";
+import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { Post } from "#lib/types.ts";
-import {
-	formatBroadcastRelativeTime,
-	formatPostClock,
-	formatPostDateTime,
-	formatPostDay,
-	formatRelativeTime,
-} from "#lib/utils/format.ts";
+import { formatBroadcastRelativeTime, formatPostDateTime, formatRelativeTime } from "#lib/utils/format.ts";
 import { getPostDisplayContent, getPostPermalink, getPostRoomContext } from "#lib/utils/post-presentation.ts";
 import LikeButton from "./post/LikeButton.svelte";
 import PostActionBar from "./post/PostActionBar.svelte";
@@ -77,11 +72,9 @@ const content = $derived(getPostDisplayContent(post));
 const roomContext = $derived(getPostRoomContext(post));
 // 共有のリンク先。ルームの投稿はルームのその位置、普通の投稿は投稿 1 件のページ
 const permalink = $derived(getPostPermalink(post));
-// 投稿時刻: タイムラインは「3分前」のような相対時刻を名前の横に。実況画面（insideRoom）は時刻をアイコンの列（左端）に
-// そろえて出し、名前の横には日付（今日・昨日・10/21）を出す
-const headTime = $derived(insideRoom ? formatPostDay(post.created_at) : formatRelativeTime(post.created_at));
-// アイコンの列（左端）の時刻は、実況ルームの行だけ
-const showGutterTime = $derived(insideRoom);
+// 投稿時刻: タイムラインも実況ルームも、名前の横に「3分前」のような経過で出す（7 日以上前は日付）。
+// 開いたままでも進むよう、共有の時計（30 秒ごと）で描き直す。正確な日時は title に出す
+const headTime = $derived(formatRelativeTime(post.created_at, new Date(minuteNow())));
 const postDateTime = $derived(formatPostDateTime(post.created_at));
 // まとまりの続きの行は、空のいいねを並べると圧迫感があるので、ホバー・フォーカス・操作中だけ出す。
 // いいねが付いている・自分がいいねした投稿は常に出す
@@ -238,12 +231,6 @@ function handleKeydown(event: KeyboardEvent) {
 	<!-- 返信の一覧を出しているあいだ、アイコンの下から一覧まで幹の線を引く（.post-row--thread） -->
 	<div class="post-row-upper">
 		<div class="post-row-main">
-			{#if showGutterTime}
-				<!-- 実況画面と、まとまりの続きの行は、アイコンの列に時刻を出す -->
-				<span class="post-row-gutter-time" title={postDateTime}
-					><time datetime={post.created_at}>{formatPostClock(post.created_at)}</time></span
-				>
-			{/if}
 			<div class="post-row-body">
 				<!-- CW 中は本文と画像・引用・トレード結果をまとめて隠す（#318） -->
 				<PostCwGuard {post}>
@@ -450,23 +437,6 @@ function handleKeydown(event: KeyboardEvent) {
 	content: "·";
 	margin-right: 6px;
 }
-.post-row-gutter-time {
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: var(--post-row-avatar);
-	color: var(--color-text-muted);
-	font-size: 10px;
-	line-height: 24px;
-	font-variant-numeric: tabular-nums;
-	text-align: center;
-	text-decoration: none;
-	white-space: nowrap;
-}
-/* 連投の時刻はほとんど同じなので、知りたいときだけ（ホバー・フォーカス・操作中）出す。タッチでは行をタップすると出る */
-.post-row:not(:hover):not(:focus-within):not(.post-row--selected) .post-row-gutter-time {
-	visibility: hidden;
-}
 
 /*
  * 返信の樹形図: アイコンの中心の下から、返信の一覧まで幹の線を下ろす。
@@ -484,11 +454,6 @@ function handleKeydown(event: KeyboardEvent) {
 	bottom: -6px;
 	left: var(--post-thread-x);
 	border-left: var(--post-thread-line);
-}
-/* アイコンの列に時刻が出る行（実況ルーム、まとまりの続き）は、時刻（高さ 24px）の下から引く */
-.post-row--room.post-row--thread > .post-row-upper::before,
-.post-row--join-previous.post-row--thread > .post-row-upper::before {
-	top: 24px;
 }
 /* タイムラインの行は、名前の行より下にはみ出したアイコンのすぐ下から引く */
 .post-row:not(.post-row--room):not(.post-row--join-previous).post-row--thread > .post-row-upper::before {

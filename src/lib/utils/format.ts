@@ -2,9 +2,12 @@
  * 相対時間を日本語で返す
  * 例: "2分前", "3時間前", "昨日", "4月10日"
  */
-export function formatRelativeTime(dateString: string): string {
+/**
+ * 投稿からの経過（「3分前」「2時間前」「3日前」）。7 日以上前は日付（今年は「12月3日」、それより前は「2025年12月3日」）。
+ * 日付は JST で出す（サーバーとブラウザで食い違わないように）
+ */
+export function formatRelativeTime(dateString: string, now: Date = new Date()): string {
 	const date = new Date(dateString);
-	const now = new Date();
 	const diffSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
 
 	if (diffSeconds <= 0) return "たった今";
@@ -13,7 +16,9 @@ export function formatRelativeTime(dateString: string): string {
 	if (diffSeconds < 86400) return `${Math.floor(diffSeconds / 3600)}時間前`;
 	if (diffSeconds < 604800) return `${Math.floor(diffSeconds / 86400)}日前`;
 
-	return date.toLocaleDateString("ja-JP", { month: "short", day: "numeric" });
+	const post = jstParts(date);
+	const monthDay = `${post.month}月${post.day}日`;
+	return post.year === jstParts(now).year ? monthDay : `${post.year}年${monthDay}`;
 }
 
 export function formatBroadcastRelativeTime(commentCreatedAt: string | Date, broadcastStartAt: string | Date): string {
@@ -50,22 +55,6 @@ function jstParts(value: string | Date) {
 		clock: `${String(date.getUTCHours()).padStart(2, "0")}:${String(date.getUTCMinutes()).padStart(2, "0")}`,
 		seconds: String(date.getUTCSeconds()).padStart(2, "0"),
 	};
-}
-
-/** 投稿の日付（JST）。実況画面で名前の横に出す。今日なら「今日」、前日なら「昨日」、今年なら「10/21」、それより前は「2025/10/21」 */
-export function formatPostDay(value: string | Date, now: Date = new Date()): string {
-	const post = jstParts(value);
-	const sameDay = (other: ReturnType<typeof jstParts>) =>
-		post.year === other.year && post.month === other.month && post.day === other.day;
-	if (sameDay(jstParts(now))) return "今日";
-	if (sameDay(jstParts(new Date(now.getTime() - 24 * 60 * 60 * 1000)))) return "昨日";
-	if (post.year === jstParts(now).year) return `${post.month}/${post.day}`;
-	return `${post.year}/${post.month}/${post.day}`;
-}
-
-/** 投稿の時刻だけ（JST の「21:03」）。実況画面でアイコンの列（左端）に出す */
-export function formatPostClock(value: string | Date): string {
-	return jstParts(value).clock;
 }
 
 /** 投稿の日時（JST の「2026/10/21 21:03:05」）。時刻の title に出す */
