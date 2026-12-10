@@ -207,12 +207,12 @@ function handleKeydown(event: KeyboardEvent) {
 				{#if broadcastRelativeTime}
 					<span class="post-time">放送開始から {broadcastRelativeTime}</span>
 				{/if}
-				<!-- 共有（#271）と削除は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
+				<!-- 共有（#271）と削除・通報は、左の返信・リポスト・ブックマークと同じ記号だけのボタンにする -->
 				<ShareMenu url="/posts/{post.id}" title="{displayName}の投稿" variant="quiet" placement="above" />
 				{#if controller.isOwn}
 					<button
 						type="button"
-						class="post-row-delete"
+						class="post-row-tool post-row-tool--danger"
 						aria-label="削除"
 						title="削除"
 						onclick={() => (controller.deleteModalOpen = true)}
@@ -220,8 +220,14 @@ function handleKeydown(event: KeyboardEvent) {
 						<span class="i-lucide-trash-2" aria-hidden="true"></span>
 					</button>
 				{:else if controller.isLoggedIn}
-					<button type="button" class="post-kebab-item" onclick={() => (controller.reportModalOpen = true)}>
-						通報
+					<button
+						type="button"
+						class="post-row-tool"
+						aria-label="通報"
+						title="通報"
+						onclick={() => (controller.reportModalOpen = true)}
+					>
+						<span class="i-lucide-flag" aria-hidden="true"></span>
 					</button>
 				{/if}
 			</div>
@@ -487,8 +493,8 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row-details .post-time {
 	font-size: 11px;
 }
-/* 共有（ShareMenu の quiet）と同じ大きさ。消す操作なので、ホバーで赤くする */
-.post-row-delete {
+/* 削除・通報。共有（ShareMenu の quiet）と同じ大きさ */
+.post-row-tool {
 	display: grid;
 	place-items: center;
 	width: 32px;
@@ -500,18 +506,18 @@ function handleKeydown(event: KeyboardEvent) {
 	color: var(--color-text-muted);
 	cursor: pointer;
 }
-.post-row-delete:hover {
+.post-row-tool:hover {
+	color: var(--color-accent);
+	background: var(--accent-muted);
+}
+/* 消す操作なので、ホバーで赤くする */
+.post-row-tool--danger:hover {
 	color: var(--color-danger);
 	background: rgba(239, 68, 68, 0.1);
 }
-.post-row-delete [class^="i-lucide"] {
+.post-row-tool [class^="i-lucide"] {
 	width: 15px;
 	height: 15px;
-}
-.post-row-details .post-kebab-item {
-	width: auto;
-	min-height: 36px;
-	padding: 4px 8px;
 }
 
 /* 連投のまとまり（Discord 風）: 続きの行はアイコンと名前を出さず、本文だけを前の行に寄せる */
@@ -532,7 +538,7 @@ function handleKeydown(event: KeyboardEvent) {
 
 /* Keep 40px touch targets without pushing the head and text lines apart. */
 @media (max-width: 960px) {
-	.post-row-delete {
+	.post-row-tool {
 		width: 40px;
 		height: 40px;
 	}
