@@ -2,7 +2,7 @@
 import { type Snippet, untrack } from "svelte";
 import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { Post } from "#lib/types.ts";
-import { formatBroadcastRelativeTime, formatPostDateTime, formatRelativeTime } from "#lib/utils/format.ts";
+import { formatPostDateTime, formatRelativeTime } from "#lib/utils/format.ts";
 import { getPostDisplayContent, getPostPermalink, getPostRoomContext } from "#lib/utils/post-presentation.ts";
 import LikeButton from "./post/LikeButton.svelte";
 import PostActionBar from "./post/PostActionBar.svelte";
@@ -28,7 +28,6 @@ interface Props {
 	joinNext?: boolean;
 	/** Inside a live room, which already shows the room and anime context. */
 	insideRoom?: boolean;
-	broadcastStartAt?: string | null;
 	/**
 	 * 行を押すと、操作（返信・リポスト・ブックマーク・共有・削除／通報）と返信の一覧がその場に開く。
 	 * onExpand を渡すと、返信の一覧は親が `children` で出す（実況ルームの軽い一覧）
@@ -52,7 +51,6 @@ let {
 	joinPrevious = false,
 	joinNext = false,
 	insideRoom = false,
-	broadcastStartAt = null,
 	onExpand,
 	expanded = false,
 	children,
@@ -79,9 +77,6 @@ const postDateTime = $derived(formatPostDateTime(post.created_at));
 // まとまりの続きの行は、空のいいねを並べると圧迫感があるので、ホバー・フォーカス・操作中だけ出す。
 // いいねが付いている・自分がいいねした投稿は常に出す
 const quietLike = $derived(joinPrevious && controller.likeCount === 0 && !controller.likedByMe);
-const broadcastRelativeTime = $derived(
-	broadcastStartAt ? formatBroadcastRelativeTime(post.created_at, broadcastStartAt) : null,
-);
 
 let showActions = $state(untrack(() => defaultOpen));
 const actionsOpen = $derived(showActions || expanded);
@@ -259,9 +254,6 @@ function handleKeydown(event: KeyboardEvent) {
 					replyOpen={formVisible}
 					like={!insideRoom}
 				/>
-				{#if broadcastRelativeTime}
-					<span class="post-row-elapsed">放送開始から {broadcastRelativeTime}</span>
-				{/if}
 				{#if actionsEnd}
 					<div class="post-row-actions-end">{@render actionsEnd()}</div>
 				{/if}
@@ -617,15 +609,6 @@ function handleKeydown(event: KeyboardEvent) {
 		/* 押せる範囲を広げたぶん記号と件数が離れるので、件数を記号へ寄せる */
 		--post-action-count-shift: -6px;
 	}
-}
-.post-row-elapsed {
-	margin-left: auto;
-	padding-top: 6px;
-	color: var(--color-text-muted);
-	font-size: 11px;
-}
-.post-row-elapsed + :global(.post-more) {
-	margin-left: 0;
 }
 .post-row-actions > :global(.post-more) {
 	padding-top: 6px;

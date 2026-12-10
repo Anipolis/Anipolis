@@ -701,7 +701,6 @@ function formatCompactDate(iso: string) {
 								</div>
 							{:else}
 								{@const post = row.post}
-								{@const postAiring = isEpisodeRoom ? airingOfPost(post) : null}
 								<div
 									class="anime-room-post"
 									class:anime-room-post--target={post.id === targetPostId}
@@ -712,8 +711,6 @@ function formatCompactDate(iso: string) {
 										joinPrevious={row.joinPrevious}
 										joinNext={row.joinNext}
 										currentUserId={data.user?.id ?? null}
-										broadcastStartAt={postAiring?.scheduled_at ?? data.room.scheduled_at}
-										timelineTimeMode={isGlobalLobby || (isEpisodeRoom && !postAiring)}
 										hiddenPostIds={feed.hiddenPostIds}
 										onOpenRepliesChange={feed.handleOpenRepliesChange}
 									/>

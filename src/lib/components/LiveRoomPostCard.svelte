@@ -8,8 +8,6 @@ import PostReplyNode from "./post/PostReplyNode.svelte";
 interface Props {
 	post: Post;
 	currentUserId?: string | null;
-	broadcastStartAt?: string | null;
-	timelineTimeMode?: boolean;
 	joinPrevious?: boolean;
 	joinNext?: boolean;
 	/** ルームの再確認で見えなくなった投稿・返信の ID。返信欄からも外す（#559） */
@@ -20,8 +18,6 @@ interface Props {
 let {
 	post,
 	currentUserId = null,
-	broadcastStartAt = null,
-	timelineTimeMode = false,
 	joinPrevious = false,
 	joinNext = false,
 	hiddenPostIds,
@@ -202,7 +198,6 @@ async function loadMoreReplies(event: MouseEvent) {
 	{joinPrevious}
 	{joinNext}
 	insideRoom
-	broadcastStartAt={timelineTimeMode ? null : broadcastStartAt}
 	{expanded}
 	onExpand={toggleExpanded}
 	onReplied={loadLatestReply}
