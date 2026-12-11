@@ -30,6 +30,7 @@ import {
 	isAppliedEpisodeAnomaly,
 	parseEpisodeCount,
 } from "../src/lib/syobocal-episodes.ts";
+import { removeLobbyLeftoverSessions } from "../src/lib/syobocal-lobby-leftovers.ts";
 import {
 	jstBroadcastDate,
 	jstBroadcastTimeLabel,
@@ -2083,6 +2084,16 @@ async function main() {
 			programRange,
 			animeRoomRows.map((anime) => anime.id),
 		);
+		// 作品ルームに切り替わった作品に残った、投稿のない話数の枠を片づける（確定済みでも。理由は関数の説明）
+		const leftovers = await removeLobbyLeftoverSessions(
+			supabase,
+			animeRoomRows.filter((anime) => anime.room_type === "global").map((anime) => anime.id),
+		);
+		if (leftovers.sessionIds.length > 0) {
+			console.log(
+				`Removed ${leftovers.sessionIds.length} leftover episode sessions and ${leftovers.roomIds.length} empty episode rooms of lobby anime.`,
+			);
+		}
 		await pruneExpiredSyobocalPrograms(supabase);
 		finalEpisodeCountByMal = await deriveFinalEpisodeCounts(
 			supabase,
