@@ -12,7 +12,7 @@
 
 | 守るもの | 実装 |
 |---|---|
-| Supabase の API を直接呼んでの総当たり | 確認（`check_invite_code`）と償還（`redeem_invite_for_user`）は、サーバーが service role で呼ぶ。`redeem_invite_for_user` は service role だけが呼べる（migration 219）。`check_invite_code` と、前の償還の関数 `redeem_invite` は migration 220 で anon・authenticated から外す（220 を流すまでは、どちらもクライアントから呼べる） |
+| Supabase の API を直接呼んでの総当たり | 確認（`check_invite_code`）と償還（`redeem_invite_for_user`）は、サーバーが service role で呼ぶ。どちらも service role だけが呼べる（migration 219・220）。前の償還の関数 `redeem_invite` も anon・authenticated から外した（`auth.uid()` を使うので service role からは使えない。migration 220） |
 | アプリを通した総当たり | IP 単位の回数制限。表示（`load`）は 5 分に 30 回、「次へ」は 5 分に 10 回、メールでの登録は 10 分に 5 回、メールでのログインは 5 分に 10 回 |
 | コードを当てられること | 発行するコードは 32 桁（UUID の乱数部分の 122 bit、migration 219） |
 | 二段階認証のコード待ちのログインでの償還 | `redeemInviteCode` が `needsMfaChallenge` を確かめる。service role は DB の入口の判定を通らないため（docs/mfa.md） |
@@ -28,4 +28,4 @@
 
 - 招待の RPC を anon・authenticated に開けない。authenticated には、Auth API で登録すれば誰でもなれる（#240）。開けると、アプリの回数制限を通らずにコードを試せる。
 - Supabase は、関数を作ると anon・authenticated にも直接 EXECUTE を付ける。外すときは `REVOKE ... FROM PUBLIC, anon, authenticated` と書く（migration 117）。
-- 確かめ方: publishable key だけで `rpc/check_invite_code` を呼ぶと、権限のエラー（`42501`）が返る（migration 220 を流したあと）。
+- 確かめ方: publishable key だけで `rpc/check_invite_code` を呼ぶと、権限のエラー（`42501`）が返る。
