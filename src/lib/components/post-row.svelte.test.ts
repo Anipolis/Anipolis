@@ -56,6 +56,32 @@ describe("shared reaction rows", () => {
 		await tick();
 		expect(target.querySelector(".post-reposts-panel .reaction-user")?.textContent).toContain("@reposter");
 	});
+	it("opens the repost menu downward only when it would not fit above", async () => {
+		// 上端からの位置だけを変えて、上に入るとき・入らないときを作る
+		let top = 300;
+		const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+			this: HTMLElement,
+		) {
+			const height = this.classList.contains("repost-dropdown") ? 130 : 28;
+			return new DOMRect(0, top, 180, height);
+		});
+		cleanup.push(async () => rect.mockRestore());
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, { target, props: { post: fixturePost(0), currentUserId: "preview-user-1" } });
+		cleanup.push(() => unmount(component));
+		await tick();
+		const button = target.querySelector<HTMLButtonElement>('.post-footer button[aria-label="リポスト"]');
+		button?.click();
+		await tick();
+		expect(target.querySelector(".repost-dropdown")?.classList.contains("repost-dropdown--below")).toBe(false);
+		button?.click();
+		await tick();
+
+		top = 40;
+		button?.click();
+		await tick();
+		expect(target.querySelector(".repost-dropdown")?.classList.contains("repost-dropdown--below")).toBe(true);
+	});
 	it("moves the like from the right edge into the action row while a room row is open", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, { target, props: { post: fixturePost(0), insideRoom: true } });
