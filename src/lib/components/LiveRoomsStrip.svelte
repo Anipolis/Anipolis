@@ -1,6 +1,6 @@
 <script lang="ts">
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import { isLiveRoomOnAir, liveRoomMeta, liveRoomStatusLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
+import { liveRoomCountLabel, liveRoomSoonLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
 import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { LiveRoomCard } from "#lib/types.ts";
 
@@ -21,8 +21,8 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 	<nav class="live-strip" aria-label="ライブ実況ルーム">
 		<ul class="live-strip-list">
 			{#each visible as room (room.id)}
-				{@const now = minuteNow()}
-				{@const meta = liveRoomMeta(room)}
+				{@const soon = liveRoomSoonLabel(room, minuteNow())}
+				{@const count = liveRoomCountLabel(room)}
 				<li>
 					<a href={room.href} class="live-strip-item">
 						{#if room.cover_url}
@@ -38,18 +38,16 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 							>
 						{/if}
 						<span class="live-strip-info">
-							<span class="live-strip-title">{room.title}</span>
-							<span class="live-strip-sub">
-								<span
-									class="live-strip-status"
-									class:live-strip-status--on-air={isLiveRoomOnAir(room, now)}
-								>
-									{liveRoomStatusLabel(room, now)}
-								</span>
-								{#if meta}
-									<span class="live-strip-meta">· {meta}</span>
+							<!-- 作品名が長くて切れても、後ろの話数は残す -->
+							<span class="live-strip-head">
+								<span class="live-strip-title">{room.title}</span>
+								{#if room.label}
+									<span class="live-strip-ep">{room.label}</span>
 								{/if}
 							</span>
+							{#if soon || count}
+								<span class="live-strip-sub">{[soon, count].filter(Boolean).join(" · ")}</span>
+							{/if}
 						</span>
 					</a>
 				</li>
@@ -93,11 +91,12 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 }
 .live-strip-item {
 	display: flex;
-	align-items: center;
+	align-items: stretch;
 	gap: 10px;
 	width: min(72vw, 280px);
-	min-height: 48px;
-	padding: 6px 12px 6px 6px;
+	min-height: 56px;
+	padding-right: 12px;
+	overflow: hidden;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-sm);
 	background: var(--color-surface);
@@ -113,9 +112,8 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 .live-strip-cover {
 	display: block;
 	flex-shrink: 0;
-	width: 32px;
+	width: 40px;
 	aspect-ratio: 400 / 566;
-	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
 	object-fit: cover;
 }
@@ -130,8 +128,24 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 	display: flex;
 	flex: 1;
 	flex-direction: column;
+	justify-content: center;
 	gap: 2px;
 	min-width: 0;
+}
+.live-strip-head {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+	color: var(--color-text);
+	font-size: 14px;
+	font-weight: 700;
+}
+.live-strip-ep {
+	flex-shrink: 0;
+	max-width: 50%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .live-strip-title,
 .live-strip-sub {
@@ -139,17 +153,8 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.live-strip-title {
-	color: var(--color-text);
-	font-size: 14px;
-	font-weight: 700;
-}
 .live-strip-sub {
 	color: var(--color-text-muted);
 	font-size: 12px;
-}
-.live-strip-status--on-air {
-	color: var(--color-danger);
-	font-weight: 700;
 }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { liveRoomMeta, liveRoomStatusLabel } from "#lib/live-rooms.ts";
+import { liveRoomMeta } from "#lib/live-rooms.ts";
 import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { LiveRoomCard } from "#lib/types.ts";
 import AnimeRow from "./AnimeRow.svelte";
@@ -37,9 +37,7 @@ let { open, rooms, loadError = false, onclose }: Props = $props();
 							href={room.href}
 							coverUrl={room.cover_url}
 							title={room.title}
-							meta={[liveRoomStatusLabel(room, minuteNow()), liveRoomMeta(room)]
-								.filter(Boolean)
-								.join(" · ")}
+							meta={liveRoomMeta(room, minuteNow())}
 							onclick={onclose}
 						/>
 					{/each}

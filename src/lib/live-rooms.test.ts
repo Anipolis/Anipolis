@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildLiveRoomCards, liveRoomMeta, liveRoomStatusLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
+import {
+	buildLiveRoomCards,
+	liveRoomCountLabel,
+	liveRoomMeta,
+	liveRoomSoonLabel,
+	visibleLiveRoomCards,
+} from "#lib/live-rooms.ts";
 import type { EpisodeRoom, LiveRoomCard, OpenBroadcastRoomSummary } from "#lib/types.ts";
 
 const NOW = Date.parse("2026-12-10T15:00:00Z"); // JST 24:00
@@ -128,14 +134,24 @@ describe("visibleLiveRoomCards", () => {
 });
 
 describe("カードの文言", () => {
-	it("始まっていれば「放送中」、開場から始まるまでは開始時刻（JST）", () => {
-		expect(liveRoomStatusLabel(card({ scheduled_at: at(0) }), NOW)).toBe("放送中");
-		expect(liveRoomStatusLabel(card({ scheduled_at: at(5) }), NOW)).toBe("まもなく 00:05");
+	it("始まっていれば何も出さず、開場から始まるまでは開始時刻（JST）", () => {
+		expect(liveRoomSoonLabel(card({ scheduled_at: at(0) }), NOW)).toBeNull();
+		expect(liveRoomSoonLabel(card({ scheduled_at: at(5) }), NOW)).toBe("まもなく 00:05");
 	});
 
-	it("話数と投稿数。分からない項目は出さない", () => {
-		expect(liveRoomMeta({ label: "第7話", post_count: 1234 })).toBe("第7話 · 1,234件");
-		expect(liveRoomMeta({ label: null, post_count: 0 })).toBe("0件");
-		expect(liveRoomMeta({ label: "特番", post_count: null })).toBe("特番");
+	it("投稿数。数えられなかったときは出さない", () => {
+		expect(liveRoomCountLabel({ post_count: 1234 })).toBe("1,234件");
+		expect(liveRoomCountLabel({ post_count: 0 })).toBe("0件");
+		expect(liveRoomCountLabel({ post_count: null })).toBeNull();
+	});
+
+	it("一覧の2行目は、話数と投稿数（始まる前は開始時刻が先頭）。分からない項目は出さない", () => {
+		expect(liveRoomMeta(card({ label: "第7話", post_count: 1234, scheduled_at: at(0) }), NOW)).toBe(
+			"第7話 · 1,234件",
+		);
+		expect(liveRoomMeta(card({ label: "第1話", post_count: 0, scheduled_at: at(5) }), NOW)).toBe(
+			"まもなく 00:05 · 第1話 · 0件",
+		);
+		expect(liveRoomMeta(card({ label: null, post_count: null, scheduled_at: at(0) }), NOW)).toBe("");
 	});
 });

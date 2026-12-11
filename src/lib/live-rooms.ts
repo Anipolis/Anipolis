@@ -100,14 +100,22 @@ const JST_TIME = new Intl.DateTimeFormat("ja-JP", {
 	hour12: false,
 });
 
-/** カードの状態の文言。「放送中」か「まもなく 23:30」 */
-export function liveRoomStatusLabel(card: Pick<LiveRoomCard, "scheduled_at">, now: number): string {
-	return isLiveRoomOnAir(card, now) ? "放送中" : `まもなく ${JST_TIME.format(new Date(card.scheduled_at))}`;
+/**
+ * 開場してから始まるまでの5分だけ出す「まもなく 23:30」。始まっていれば何も出さない
+ * （ここに並ぶのは放送中のルームなので、「放送中」とは書かない）
+ */
+export function liveRoomSoonLabel(card: Pick<LiveRoomCard, "scheduled_at">, now: number): string | null {
+	return isLiveRoomOnAir(card, now) ? null : `まもなく ${JST_TIME.format(new Date(card.scheduled_at))}`;
 }
 
-/** 「第7話 · 128件」。分からない項目は出さない */
-export function liveRoomMeta(card: Pick<LiveRoomCard, "label" | "post_count">): string {
-	return [card.label, card.post_count != null ? `${card.post_count.toLocaleString("ja-JP")}件` : null]
+/** 投稿数の「128件」。数えられなかったときは出さない */
+export function liveRoomCountLabel(card: Pick<LiveRoomCard, "post_count">): string | null {
+	return card.post_count != null ? `${card.post_count.toLocaleString("ja-JP")}件` : null;
+}
+
+/** 一覧（「ほか○件を見る」）の2行目。「まもなく 23:30 · 第7話 · 128件」。分からない項目は出さない */
+export function liveRoomMeta(card: Pick<LiveRoomCard, "label" | "post_count" | "scheduled_at">, now: number): string {
+	return [liveRoomSoonLabel(card, now), card.label, liveRoomCountLabel(card)]
 		.filter((part): part is string => !!part)
 		.join(" · ");
 }

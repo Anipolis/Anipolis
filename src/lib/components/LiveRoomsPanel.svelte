@@ -1,6 +1,6 @@
 <script lang="ts">
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import { isLiveRoomOnAir, LIVE_ROOM_STACK_LIMIT, liveRoomStatusLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
+import { LIVE_ROOM_STACK_LIMIT, liveRoomCountLabel, liveRoomSoonLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
 import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { LiveRoomCard } from "#lib/types.ts";
 import LiveRoomPickerModal from "./LiveRoomPickerModal.svelte";
@@ -15,7 +15,7 @@ interface Props {
 
 let { rooms }: Props = $props();
 
-// 開いたままでも、終わった放送は外し、「まもなく」は「放送中」に変わる
+// 開いたままでも、終わった放送は外し、始まったら「まもなく」が消える
 const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 const stacked = $derived(visible.slice(0, LIVE_ROOM_STACK_LIMIT));
 const restCount = $derived(visible.length - stacked.length);
@@ -28,7 +28,8 @@ let pickerOpen = $state(false);
 		<div class="trending-header">ライブ実況ルーム</div>
 		<ul class="live-rooms-list">
 			{#each stacked as room (room.id)}
-				{@const now = minuteNow()}
+				{@const soon = liveRoomSoonLabel(room, minuteNow())}
+				{@const count = liveRoomCountLabel(room)}
 				<li>
 					<a href={room.href} class="live-room-card">
 						{#if room.cover_url}
@@ -44,27 +45,26 @@ let pickerOpen = $state(false);
 							>
 						{/if}
 						<span class="live-room-info">
-							<span class="live-room-title">{room.title}</span>
-							<span class="live-room-sub">
-								<span
-									class="live-room-status"
-									class:live-room-status--on-air={isLiveRoomOnAir(room, now)}
-								>
-									{liveRoomStatusLabel(room, now)}
-								</span>
+							<!-- 話数は作品名の続きとして読ませる（「星をめぐる旅 第7話」） -->
+							<span
+								class="live-room-title"
+								title={room.label ? `${room.title} ${room.label}` : room.title}
+							>
+								{room.title}
 								{#if room.label}
-									· {room.label}
+									<span class="live-room-ep">{room.label}</span>
 								{/if}
 							</span>
-							<span class="live-room-foot">
-								<span class="live-room-count">
-									{#if room.post_count != null}
-										{room.post_count.toLocaleString("ja-JP")}件
+							{#if soon || count}
+								<span class="live-room-sub">
+									{#if soon}
+										<span>{soon}</span>
+									{/if}
+									{#if count}
+										<span>{count}</span>
 									{/if}
 								</span>
-								<!-- カード全体がリンク。ボタンの形は「ここから入れる」と分かるための見た目 -->
-								<span class="live-room-join" aria-hidden="true">参加</span>
-							</span>
+							{/if}
 						</span>
 					</a>
 				</li>
@@ -86,14 +86,16 @@ let pickerOpen = $state(false);
 }
 .live-rooms-list {
 	margin: 0;
-	padding: 8px 0 0;
+	padding: 12px 0 0;
 	list-style: none;
 }
+.live-rooms-list > li {
+	border-top: 1px solid var(--color-border);
+}
+/* カバーは枠の左端・上下いっぱいに置く（余白を取らず、その分だけ絵を大きく見せる） */
 .live-room-card {
 	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-	padding: 10px 16px;
+	align-items: stretch;
 	color: inherit;
 	text-decoration: none;
 	transition: background 0.15s;
@@ -104,9 +106,8 @@ let pickerOpen = $state(false);
 .live-room-cover {
 	display: block;
 	flex-shrink: 0;
-	width: 56px;
+	width: 80px;
 	aspect-ratio: 400 / 566;
-	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
 	object-fit: cover;
 }
@@ -115,63 +116,38 @@ let pickerOpen = $state(false);
 	align-items: center;
 	justify-content: center;
 	color: var(--color-text-muted);
-	font-size: 18px;
+	font-size: 22px;
 }
 .live-room-info {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: 2px;
+	gap: 4px;
 	min-width: 0;
+	padding: 10px 12px;
 }
-/* 作品名は2行まで。何の放送かが一番の手がかりなので、1行で切らない */
+/* 作品名と話数は4行まで。話数が後ろに付くので、長い題名でも話数まで見える行数にする */
 .live-room-title {
 	display: -webkit-box;
 	overflow: hidden;
 	color: var(--color-text);
 	font-size: 14px;
 	font-weight: 700;
-	line-height: 1.35;
+	line-height: 1.3;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
+	-webkit-line-clamp: 4;
+	line-clamp: 4;
 }
-.live-room-sub {
-	overflow: hidden;
-	color: var(--color-text-muted);
-	font-size: 12px;
-	text-overflow: ellipsis;
+/* 「第7話」の途中で折り返さない */
+.live-room-ep {
 	white-space: nowrap;
 }
-/* 右の列は狭い（240px）ので、投稿数と「参加」は文字の下の段に置く */
-.live-room-foot {
+.live-room-sub {
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	margin-top: 4px;
-}
-.live-room-count {
+	flex-wrap: wrap;
+	column-gap: 8px;
 	color: var(--color-text-muted);
 	font-size: 12px;
-}
-/* ルームの見出しの「放送中」と同じ赤 */
-.live-room-status--on-air {
-	color: var(--color-danger);
-	font-weight: 700;
-}
-/* 青は「投稿する」だけなので、灰色の枠にする（カードを積んでも青が並ばない） */
-.live-room-join {
-	flex-shrink: 0;
-	padding: 3px 12px;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
-	color: var(--color-text);
-	font-size: 13px;
-	font-weight: 700;
-}
-.live-room-card:hover .live-room-join {
-	background: var(--color-surface);
 }
 .live-rooms-more {
 	display: block;
