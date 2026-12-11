@@ -643,6 +643,11 @@ function handleKeydown(event: KeyboardEvent) {
 	min-height: 0;
 	padding-top: 2px;
 }
+/* 実況ルームは投稿の間に線を引かない（Discord と同じ）。人が変わるところはアイコンと名前の行で分かるので、
+   行の上下の余白だけで区切る。横線は放送枠の区切りだけの意味にする */
+.post-row--room {
+	border-bottom-color: transparent;
+}
 /* 場所は残したまま隠す（本文の幅が変わらないように） */
 .post-row--quiet-like:not(:hover):not(:focus-within):not(.post-row--selected)
 	.post-row-main
