@@ -107,7 +107,8 @@ describe("/auth/confirm", () => {
 			user: { id: "u1", user_metadata: { invite_code: "CODE-1" } },
 			error: null,
 		});
-		expect(redeemInviteCode).toHaveBeenCalledWith(expect.anything(), "CODE-1");
+		// 償還する利用者は、確認できたログインのもの（クライアントから受け取った値ではない）
+		expect(redeemInviteCode).toHaveBeenCalledWith(expect.anything(), "u1", "CODE-1");
 		expect(grantBetaAccess).toHaveBeenCalledWith("u1");
 		expect(r.location).toBe("/");
 	});
