@@ -3,6 +3,7 @@ import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
+import LiveRoomsStrip from "#lib/components/LiveRoomsStrip.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostComposer from "#lib/components/PostComposer.svelte";
@@ -195,6 +196,10 @@ $effect(() => {
 					アクティビティ
 				</a>
 			</div>
+			<!-- 右の列が出ない幅では、いま放送中のルームをタイムラインのいちばん上に帯で出す（無ければ出ない） -->
+			{#if pageExtras.value}
+				<LiveRoomsStrip rooms={pageExtras.value.liveRooms} />
+			{/if}
 		{/if}
 
 		{#if !data.user}

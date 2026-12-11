@@ -1,11 +1,13 @@
 <script lang="ts">
-import type { OpenBroadcastRoomSummary } from "#lib/types.ts";
+import { liveRoomMeta } from "#lib/live-rooms.ts";
+import { minuteNow } from "#lib/minute-clock.svelte.ts";
+import type { LiveRoomCard } from "#lib/types.ts";
 import AnimeRow from "./AnimeRow.svelte";
 import Modal from "./Modal.svelte";
 
 type Props = {
 	open: boolean;
-	rooms: OpenBroadcastRoomSummary[] | null;
+	rooms: LiveRoomCard[] | null;
 	loadError?: boolean;
 	onclose: () => void;
 };
@@ -28,14 +30,14 @@ let { open, rooms, loadError = false, onclose }: Props = $props();
 				{:else if loadError}
 					<p class="anime-search-empty">ライブ実況ルームを読み込めませんでした</p>
 				{:else if rooms.length === 0}
-					<p class="anime-search-empty">現在ライブ中の実況ルームはありません</p>
+					<p class="anime-search-empty">いま放送中のルームはありません</p>
 				{:else}
 					{#each rooms as room (room.id)}
 						<AnimeRow
-							href="/rooms/anime/{room.anime_id}/{room.room_date}"
-							coverUrl={room.anime?.cover_url}
-							title={room.anime?.title ?? "不明"}
-							meta={room.room_date}
+							href={room.href}
+							coverUrl={room.cover_url}
+							title={room.title}
+							meta={liveRoomMeta(room, minuteNow())}
 							onclick={onclose}
 						/>
 					{/each}

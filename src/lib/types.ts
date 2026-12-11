@@ -791,7 +791,34 @@ export interface OpenBroadcastRoomSummary {
 	scheduled_at: string;
 	/** 話数の放送枠なら話数（無い枠・作品ルームは null） */
 	episode_number?: number | null;
+	/** 放送の長さ（分）。「いま放送中か」の判定に使う */
+	duration_minutes?: number | null;
+	/** この放送枠が属する話数ルーム・特番ルーム（無ければ null） */
+	episode_room_id?: string | null;
 	anime: { id: string; title: string; cover_url: string | null } | null;
+}
+
+/**
+ * ホームに出す、いま放送中（開場の5分前〜放送の終わり）のルーム1件。
+ * 放送後の感想の時間（放送後30分）は含めない。盛り上がりはトレンドで分かるので、ここは「いま流れている放送」だけにする
+ */
+export interface LiveRoomCard {
+	/** 放送枠の ID */
+	id: string;
+	anime_id: string;
+	title: string;
+	cover_url: string | null;
+	/** 話数ルーム・特番ルームへ直接入るアドレス */
+	href: string;
+	/** 「第7話」や特番の名前。分からなければ null */
+	label: string | null;
+	scheduled_at: string;
+	/** 放送の終わり（scheduled_at + 尺） */
+	ends_at: string;
+	/** ルームの投稿数（返信を除く）。取れなければ null */
+	post_count: number | null;
+	/** 自分が視聴中にしている作品か（並び順で先にする） */
+	in_mylist: boolean;
 }
 
 export interface BroadcastRoomOverride {
