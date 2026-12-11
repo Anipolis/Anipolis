@@ -1,6 +1,6 @@
 <script lang="ts">
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import { liveRoomCountLabel, liveRoomSoonLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
+import { isLiveRoomOnAir, liveRoomCountLabel, liveRoomSoonLabel, visibleLiveRoomCards } from "#lib/live-rooms.ts";
 import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { LiveRoomCard } from "#lib/types.ts";
 
@@ -21,10 +21,15 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 	<nav class="live-strip" aria-label="ライブ実況ルーム">
 		<ul class="live-strip-list">
 			{#each visible as room (room.id)}
-				{@const soon = liveRoomSoonLabel(room, minuteNow())}
+				{@const now = minuteNow()}
+				{@const soon = liveRoomSoonLabel(room, now)}
 				{@const count = liveRoomCountLabel(room)}
 				<li>
-					<a href={room.href} class="live-strip-item">
+					<a
+						href={room.href}
+						class="live-strip-item"
+						class:live-strip-item--on-air={isLiveRoomOnAir(room, now)}
+					>
 						{#if room.cover_url}
 							<img
 								src={coverThumbSrc(room.cover_url)}
@@ -95,8 +100,7 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 	gap: 10px;
 	width: min(72vw, 280px);
 	min-height: 56px;
-	padding-right: 12px;
-	overflow: hidden;
+	padding: 5px 12px 5px 5px;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-sm);
 	background: var(--color-surface);
@@ -106,14 +110,20 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 .live-strip-list > li:only-child .live-strip-item {
 	width: auto;
 }
+/* いま放送中のルームは赤い枠（右の列のカードと同じ）。枠を太くした分だけ内側の余白を減らす */
+.live-strip-item--on-air {
+	padding: 4px 11px 4px 4px;
+	border: 2px solid var(--color-danger);
+}
 .live-strip-item:hover {
 	background: var(--color-surface-hover);
 }
 .live-strip-cover {
 	display: block;
 	flex-shrink: 0;
-	width: 40px;
+	width: 36px;
 	aspect-ratio: 400 / 566;
+	border-radius: calc(var(--radius-sm) - 6px);
 	background: var(--color-surface-hover);
 	object-fit: cover;
 }

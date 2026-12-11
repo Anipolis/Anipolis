@@ -63,6 +63,15 @@ describe("ホームの右の列のライブ実況ルーム", () => {
 		expect(links[0]?.textContent).toContain("100件");
 		expect(links[0]?.textContent).not.toContain("放送中");
 		expect(links[0]?.textContent).not.toContain("参加");
+		expect(links[0]?.classList.contains("live-room-card--on-air")).toBe(true);
+	});
+
+	it("始まる前の5分は赤い枠にせず、「まもなく」と開始時刻を出す", async () => {
+		const [soon] = cards(1);
+		const target = await render(LiveRoomsPanel, [{ ...(soon as LiveRoomCard), scheduled_at: minutes(3) }]);
+		const link = target.querySelector(".live-room-card");
+		expect(link?.classList.contains("live-room-card--on-air")).toBe(false);
+		expect(link?.querySelector(".live-room-sub")?.textContent).toMatch(/まもなく \d{2}:\d{2}/);
 		expect(target.querySelector(".live-rooms-more")).toBeNull();
 	});
 
@@ -91,11 +100,13 @@ describe("タイムラインの上のライブ実況ルームの帯", () => {
 		const first = target.querySelector(".live-strip-item");
 		expect(first?.querySelector(".live-strip-head")?.textContent?.replace(/\s+/g, " ").trim()).toBe("作品1 第1話");
 		expect(first?.querySelector(".live-strip-sub")?.textContent?.trim()).toBe("100件");
+		expect(first?.classList.contains("live-strip-item--on-air")).toBe(true);
 	});
 
 	it("始まる前の5分だけ「まもなく」と開始時刻を出す", async () => {
 		const [soon] = cards(1);
 		const target = await render(LiveRoomsStrip, [{ ...(soon as LiveRoomCard), scheduled_at: minutes(3) }]);
 		expect(target.querySelector(".live-strip-sub")?.textContent).toMatch(/^まもなく \d{2}:\d{2} · 100件$/);
+		expect(target.querySelector(".live-strip-item--on-air")).toBeNull();
 	});
 });
