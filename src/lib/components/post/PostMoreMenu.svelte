@@ -1,6 +1,7 @@
 <script lang="ts">
 import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
 import { shareText, toAbsoluteUrl, xIntentUrl } from "#lib/seo.ts";
+import { visibleBounds } from "#lib/utils/visible-bounds.ts";
 import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import type { PostController } from "./post-controller.svelte";
@@ -39,21 +40,6 @@ const nativeShare = $derived(
 let flipped = $state(false);
 const opensUp = $derived((direction === "up") !== flipped);
 let rootEl = $state<HTMLElement | null>(null);
-
-/** メニューが見える範囲の上端と下端（いちばん近いスクロールする枠と、画面の重なり） */
-function visibleBounds(element: HTMLElement) {
-	let top = 0;
-	let bottom = window.innerHeight;
-	for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-		const overflowY = getComputedStyle(parent).overflowY;
-		if (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden") {
-			const rect = parent.getBoundingClientRect();
-			top = Math.max(top, rect.top);
-			bottom = Math.min(bottom, rect.bottom);
-		}
-	}
-	return { top, bottom };
-}
 
 /** 開いた枠（メニューや一覧）がはみ出していたら、逆の向きへ開き直す */
 function keepInView(panel: HTMLElement) {

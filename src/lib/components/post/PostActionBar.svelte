@@ -1,4 +1,5 @@
 <script lang="ts">
+import { visibleBounds } from "#lib/utils/visible-bounds.ts";
 import { enhance } from "$app/forms";
 import LikeButton from "./LikeButton.svelte";
 import type { PostController } from "./post-controller.svelte";
@@ -17,6 +18,21 @@ let { controller, id, onReply, replyOpen = false, like = false }: Props = $props
 
 const post = $derived(controller.post);
 const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー" : "リポスト");
+
+// リポストのメニューは上へ開く。上がスクロールする一覧の端や画面の端からはみ出すときだけ、下へ開く
+// （実況ルームのいちばん上の行では、はみ出した分がタイトルの下に隠れる。「…」のメニューと同じ決まり）
+let repostMenuBelow = $state(false);
+function keepRepostMenuInView(panel: HTMLElement) {
+	const anchor = panel.parentElement;
+	if (!anchor) return;
+	const bounds = visibleBounds(anchor);
+	const rect = anchor.getBoundingClientRect();
+	const height = panel.getBoundingClientRect().height + 6;
+	repostMenuBelow = rect.top - height < bounds.top && rect.bottom + height <= bounds.bottom;
+	return () => {
+		repostMenuBelow = false;
+	};
+}
 </script>
 
 <div class="post-footer" {id}>
@@ -92,7 +108,11 @@ const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー
 						controller.repostMenuOpen = false;
 					}}
 				></button>
-				<div class="repost-dropdown">
+				<div
+					class="repost-dropdown"
+					class:repost-dropdown--below={repostMenuBelow}
+					{@attach keepRepostMenuInView}
+				>
 					<form
 						method="POST"
 						action="?/repost"
@@ -144,17 +164,20 @@ const repostLabel = $derived(controller.repostedByMe ? "リポストメニュー
 						</svg>
 						引用リポスト
 					</button>
-					<button
-						type="button"
-						class="repost-menu-item"
-						onclick={() => {
-							controller.repostMenuOpen = false;
-							controller.repostsModalOpen = true;
-						}}
-					>
-						<span class="i-lucide-users repost-menu-icon" aria-hidden="true"></span>
-						リポストした人
-					</button>
+					<!-- リポストも引用も 0 件なら、開いても空なので出さない（「いいねした人」と同じ） -->
+					{#if controller.repostCount > 0}
+						<button
+							type="button"
+							class="repost-menu-item"
+							onclick={() => {
+								controller.repostMenuOpen = false;
+								controller.repostsModalOpen = true;
+							}}
+						>
+							<span class="i-lucide-users repost-menu-icon" aria-hidden="true"></span>
+							リポストした人
+						</button>
+					{/if}
 				</div>
 			{/if}
 		</div>

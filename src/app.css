@@ -3310,6 +3310,12 @@ textarea {
 	overflow: hidden;
 }
 
+/* 上にはみ出すとき（実況ルームのいちばん上の行など）は下へ開く */
+.repost-dropdown--below {
+	top: calc(100% + 6px);
+	bottom: auto;
+}
+
 .repost-menu-item {
 	display: flex;
 	align-items: center;
