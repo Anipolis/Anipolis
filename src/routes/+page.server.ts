@@ -10,6 +10,7 @@ import {
 	toggleRepostAction,
 } from "#lib/server/actions.ts";
 import { episodeRoomPostFailure, resolveComposerEpisodeRoom } from "#lib/server/episode-room-page.ts";
+import { getLiveRoomCards } from "#lib/server/live-rooms.ts";
 import { buildPostCardSelect } from "#lib/server/post-selects.ts";
 import {
 	fillTimelinePage,
@@ -20,7 +21,6 @@ import {
 	getFollowingTimelinePosts,
 	getFollowSuggestions,
 	getHomeTimelinePosts,
-	getOpenBroadcastRoomSessions,
 	getUserAnimeList,
 	type TimelineCursor,
 } from "#lib/server/queries.ts";
@@ -132,7 +132,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 			user && shareCollectionId ? getOwnPublicCollectionShare(user.id, shareCollectionId) : Promise.resolve(null),
 			// 視聴中の作品は投稿欄の補助。読めなくても投稿欄は出す（失敗は failQuery がログに残す）
 			user ? getUserAnimeList(supabase, user.id, "watching").catch(() => []) : Promise.resolve([]),
-			user ? getOpenBroadcastRoomSessions(supabase, { kind: "episode" }) : Promise.resolve([]),
+			user ? getLiveRoomCards(supabase, user.id) : Promise.resolve([]),
 			user ? getWelcome(user.id, user.created_at) : Promise.resolve(NO_WELCOME),
 		] as const);
 

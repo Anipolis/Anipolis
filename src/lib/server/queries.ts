@@ -1350,6 +1350,37 @@ export async function getEpisodeRoomById(
 	return (data as EpisodeRoom | null) ?? null;
 }
 
+/** 話数ルーム・特番ルームを ID でまとめて引く（ホームの放送中のルームの行き先に使う）。読めなければ空 */
+export async function getEpisodeRoomsByIds(
+	supabase: SupabaseClient<Database>,
+	roomIds: readonly string[],
+): Promise<EpisodeRoom[]> {
+	if (roomIds.length === 0) return [];
+	const { data, error } = await supabase
+		.from("episode_rooms")
+		.select(EPISODE_ROOM_SELECT)
+		.in("id", [...roomIds]);
+	if (error) console.error("getEpisodeRoomsByIds error:", error);
+	return (data as EpisodeRoom[] | null) ?? [];
+}
+
+/** 渡した作品のうち、自分が視聴中にしているものの ID。読めなければ空（並び順に使うだけ） */
+export async function getWatchingAnimeIds(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	animeIds: readonly string[],
+): Promise<Set<string>> {
+	if (animeIds.length === 0) return new Set();
+	const { data, error } = await supabase
+		.from("user_anime_list")
+		.select("anime_id")
+		.eq("user_id", userId)
+		.eq("status", "watching")
+		.in("anime_id", animeIds.map(Number));
+	if (error) console.error("getWatchingAnimeIds error:", error);
+	return new Set((data ?? []).map((row) => String(row.anime_id)));
+}
+
 /**
  * 放送枠のない話数ルームを、開いてよければ作って返す（153 の ensure_episode_room）。
  * 開けない話（未放送・範囲外・話数のない作品）は null。
@@ -5272,7 +5303,7 @@ export async function getOpenBroadcastRoomSessions(
 	let query = sessionReader
 		.from("broadcast_room_sessions")
 		.select(
-			"id, anime_id, room_date, room_kind, room_key, scheduled_at, schedule_source, episode_number, anime:anime!broadcast_room_sessions_anime_id_fkey ( id, title, cover_url, aired_from, aired_to, broadcast_day )",
+			"id, anime_id, room_date, room_kind, room_key, scheduled_at, duration_minutes, episode_room_id, schedule_source, episode_number, anime:anime!broadcast_room_sessions_anime_id_fkey ( id, title, cover_url, aired_from, aired_to, broadcast_day )",
 		)
 		.lte("posting_opens_at", now)
 		.gte("posting_closes_at", now)
@@ -5290,6 +5321,8 @@ export async function getOpenBroadcastRoomSessions(
 		room_kind: "episode" | "global";
 		room_key: string;
 		scheduled_at: string;
+		duration_minutes: number | null;
+		episode_room_id: string | null;
 		schedule_source: string | null;
 		episode_number: number | null;
 		anime: unknown;
@@ -5358,6 +5391,8 @@ export async function getOpenBroadcastRoomSessions(
 				room_key: row.room_key,
 				scheduled_at: row.scheduled_at,
 				episode_number: row.episode_number ?? null,
+				duration_minutes: row.duration_minutes ?? null,
+				episode_room_id: row.episode_room_id ?? null,
 				anime: anime ? { id: String(anime.id), title: anime.title, cover_url: anime.cover_url ?? null } : null,
 			};
 		});

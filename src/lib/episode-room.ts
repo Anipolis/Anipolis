@@ -21,6 +21,11 @@ export function episodeRoomPath(animeId: number | string, episodeNumber: number,
 	return airingId ? `${base}?airing=${encodeURIComponent(airingId)}` : base;
 }
 
+/** 特番ルームのアドレス */
+export function specialRoomPath(animeId: number | string, specialKey: string): string {
+	return `/rooms/anime/${animeId}/sp/${encodeURIComponent(specialKey)}`;
+}
+
 /** 話数の上限（URL・作品ページの一覧・156 の ensure_episode_room で揃える） */
 export const MAX_EPISODE_NUMBER = 9999;
 
@@ -286,7 +291,7 @@ export function buildEpisodeRoomList(input: {
 				kind: "special",
 				episodeNumber: null,
 				label: room.label ?? "特番",
-				href: `/rooms/anime/${animeId}/sp/${encodeURIComponent(room.special_key)}`,
+				href: specialRoomPath(animeId, room.special_key),
 			}),
 		);
 	}
