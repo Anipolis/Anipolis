@@ -108,12 +108,12 @@ export function liveRoomSoonLabel(card: Pick<LiveRoomCard, "scheduled_at">, now:
 	return isLiveRoomOnAir(card, now) ? null : `まもなく ${JST_TIME.format(new Date(card.scheduled_at))}`;
 }
 
-/** 投稿数の「128件」。数えられなかったときは出さない */
+/** 投稿数の「128件の投稿」（ルームの見出しと同じ言い方）。数えられなかったときは出さない */
 export function liveRoomCountLabel(card: Pick<LiveRoomCard, "post_count">): string | null {
-	return card.post_count != null ? `${card.post_count.toLocaleString("ja-JP")}件` : null;
+	return card.post_count != null ? `${card.post_count.toLocaleString("ja-JP")}件の投稿` : null;
 }
 
-/** 一覧（「ほか○件を見る」）の2行目。「まもなく 23:30 · 第7話 · 128件」。分からない項目は出さない */
+/** 一覧（「ほか○件を見る」）の2行目。「まもなく 23:30 · 第7話 · 128件の投稿」。分からない項目は出さない */
 export function liveRoomMeta(card: Pick<LiveRoomCard, "label" | "post_count" | "scheduled_at">, now: number): string {
 	return [liveRoomSoonLabel(card, now), card.label, liveRoomCountLabel(card)]
 		.filter((part): part is string => !!part)

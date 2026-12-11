@@ -246,7 +246,8 @@ $effect(() => {
 {:else}
 	<div class="page-container">
 		<div class="feed-column">
-			<PostComposer username="viewer_0" avatarUrl={null} />
+			<!-- 本物のホームと同じく、スマホ幅では投稿欄を出さない（入口は右下の投稿ボタン） -->
+			<div class="preview-composer"><PostComposer username="viewer_0" avatarUrl={null} /></div>
 			<LiveRoomsStrip rooms={liveRooms} />
 			{#each groupLiveRuns([...posts].reverse()) as item (item.kind === "run" ? item.key : item.post.id)}
 				{#if item.kind === "run"}
@@ -269,6 +270,11 @@ $effect(() => {
 {/if}
 
 <style>
+@media (max-width: 960px) {
+	.preview-composer {
+		display: none;
+	}
+}
 .preview-controls {
 	display: flex;
 	flex-wrap: wrap;

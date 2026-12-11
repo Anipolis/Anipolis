@@ -140,17 +140,17 @@ describe("カードの文言", () => {
 	});
 
 	it("投稿数。数えられなかったときは出さない", () => {
-		expect(liveRoomCountLabel({ post_count: 1234 })).toBe("1,234件");
-		expect(liveRoomCountLabel({ post_count: 0 })).toBe("0件");
+		expect(liveRoomCountLabel({ post_count: 1234 })).toBe("1,234件の投稿");
+		expect(liveRoomCountLabel({ post_count: 0 })).toBe("0件の投稿");
 		expect(liveRoomCountLabel({ post_count: null })).toBeNull();
 	});
 
 	it("一覧の2行目は、話数と投稿数（始まる前は開始時刻が先頭）。分からない項目は出さない", () => {
 		expect(liveRoomMeta(card({ label: "第7話", post_count: 1234, scheduled_at: at(0) }), NOW)).toBe(
-			"第7話 · 1,234件",
+			"第7話 · 1,234件の投稿",
 		);
 		expect(liveRoomMeta(card({ label: "第1話", post_count: 0, scheduled_at: at(5) }), NOW)).toBe(
-			"まもなく 00:05 · 第1話 · 0件",
+			"まもなく 00:05 · 第1話 · 0件の投稿",
 		);
 		expect(liveRoomMeta(card({ label: null, post_count: null, scheduled_at: at(0) }), NOW)).toBe("");
 	});
