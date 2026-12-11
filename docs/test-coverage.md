@@ -115,7 +115,9 @@ coverage の床（閾値）の決め方と、壊れると利用者に害が出�
 
 | 守りたい分岐 | テスト | 抜け |
 |---|---|---|
-| 招待コードの検証・使用（`validateInviteCode`・`redeemInviteCode`）と、使えないときの理由 | 未テスト（`lib/server/invites.ts` は 46%） | 未テスト |
+| 招待コードの確認・使用（`validateInviteCode`・`redeemInviteCode`）: service role で呼ぶ、形の合わない入力は DB に問い合わせない、二段階認証のコード待ちでは使わない、使えないときの理由 | `lib/server/invites.test.ts` | |
+| 招待コードの償還の RPC（`redeem_invite_for_user`）は service role だけが呼べる（Supabase の API を直接呼ぶ総当たりを防ぐ）、発行するコードは 32 桁（docs/invites.md） | `invite-server-side-redeem-migration`（SQL の文面） | `check_invite_code`・`redeem_invite` は、migration 220 を流すまでクライアントから呼べる |
+| `/auth` の表示での招待コードの確認は、IP 単位で 5 分に 30 回まで | `routes/auth/invite-check-limit.test.ts` | 「次へ」・登録・ログインの form action の制限は未テスト |
 | 招待の発行の失敗（制限中・β外・上限）を正しい状態コードにする | `lib/server/actions.test.ts`（`createInviteErrorStatus`） | 発行・取り消しの action は未テスト |
 | メール確認で、Cookie が無くてもアカウントに残した招待コードで参加資格を付ける | `routes/auth/confirm/confirm.test.ts` | |
 | 退会したら未使用の招待を失効させ、発行者のいない招待を本人扱いしない | `account-deletion-followups-migration`（SQL の文面） | |
@@ -203,7 +205,7 @@ coverage の床（閾値）の決め方と、壊れると利用者に害が出�
 3. `/api/account-switch`: DB でのつながりの確認（Cookie の偽造対策）と、期限切れの Cookie の削除
 4. `/settings/account/delete` の action: 再ログインの要求・パスワードの確認・成功後の Cookie の削除とログアウト
 5. 管理者の操作（`/admin/**` の route と `actions.ts` の管理者向け action）
-6. 招待コードの検証・使用（`invites.ts` の `validateInviteCode`・`redeemInviteCode`）と、ログイン・登録の form action のレート制限（`/auth`）
+6. ログイン・登録・招待コードの「次へ」の form action のレート制限（`/auth`）
 7. 投稿の削除と画像の後始末（`deletePostAction`・`removePostImages`）
 8. スレッドの返信の読み直し（`getPostReplies`・`getPostRepliesAfter`）
 9. ミュート・フォローの action（`muteUserAction`・`toggleFollowAction`・承認・拒否）

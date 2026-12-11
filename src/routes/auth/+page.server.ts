@@ -27,7 +27,12 @@ function getInviteCodeInput(form: FormData): string {
 	return (form.get("invite_code") as string | null)?.trim() ?? "";
 }
 
-export const load: PageServerLoad = async ({ url, cookies, locals: { supabase, safeGetSession } }) => {
+export const load: PageServerLoad = async (event) => {
+	const {
+		url,
+		cookies,
+		locals: { safeGetSession },
+	} = event;
 	const { user } = await safeGetSession();
 	const next = getSafeNext(url.searchParams.get("next"));
 	const rawMode = url.searchParams.get("mode");
@@ -64,14 +69,20 @@ export const load: PageServerLoad = async ({ url, cookies, locals: { supabase, s
 	// Google・X・メールログインは一切表示しない（招待コード入力かDiscordの二択のみ）。
 	let inviteCodeValid = false;
 	if (betaGateEnabled) {
-		const queryValid = queryInviteCode ? await validateInviteCode(supabase, queryInviteCode) : false;
+		// 表示のたびの確認も、コードの当たり判定に使われないよう IP 単位で数える（#220）。
+		// タブの切り替えも表示し直しになるので広めに取る。超えたら確認せず未確認として扱う
+		const checkInviteCode = (code: string) =>
+			isRateLimited(`auth-invite-check:${getClientKey(event)}`, 30, 5 * 60_000)
+				? Promise.resolve(false)
+				: validateInviteCode(code);
+		const queryValid = queryInviteCode ? await checkInviteCode(queryInviteCode) : false;
 		// 検証を通らないコードは保存しない（無効コードがCookieに居座るのを防ぐ）
 		if (queryValid) setInviteCodeCookie(cookies, queryInviteCode);
 		if (queryValid) {
 			inviteCodeValid = true;
 		} else if (cookieInviteCode) {
 			inviteCode = cookieInviteCode;
-			inviteCodeValid = await validateInviteCode(supabase, cookieInviteCode);
+			inviteCodeValid = await checkInviteCode(cookieInviteCode);
 		}
 	} else if (queryInviteCode) {
 		setInviteCodeCookie(cookies, queryInviteCode);
@@ -101,12 +112,7 @@ export const actions: Actions = {
 	// 成功したら Cookie に保存してリロードし、load() 側の inviteCodeValid を true に
 	// して Google/X/メールフォームを表示させる（コードは URL に載せず Cookie で運ぶ）。
 	applyInvite: async (event) => {
-		const {
-			request,
-			url,
-			cookies,
-			locals: { supabase },
-		} = event;
+		const { request, url, cookies } = event;
 		const form = await request.formData();
 		const inviteCodeInput = getInviteCodeInput(form);
 		const mode = url.searchParams.get("mode") === "register" ? "register" : "login";
@@ -121,7 +127,7 @@ export const actions: Actions = {
 			return fail(429, { mode, next, message: "試行回数が多すぎます。しばらく待ってからお試しください" });
 		}
 
-		const valid = await validateInviteCode(supabase, inviteCodeInput);
+		const valid = await validateInviteCode(inviteCodeInput);
 		if (!valid) {
 			return fail(400, { mode, next, message: "招待コードが無効です" });
 		}
@@ -173,7 +179,7 @@ export const actions: Actions = {
 				return fail(403, { mode: "login", email, needInvite: true, message: "招待コードを入力してください" });
 			}
 
-			const redeemResult = await redeemInviteCode(supabase, inviteCodeInput);
+			const redeemResult = await redeemInviteCode(supabase, data.user.id, inviteCodeInput);
 			if (!redeemResult.success) {
 				await supabase.auth.signOut();
 				return fail(403, {
@@ -245,7 +251,7 @@ export const actions: Actions = {
 			if (!inviteCodeInput) {
 				return fail(403, { mode: "register", ...values, message: "招待コードを入力してください" });
 			}
-			const inviteValid = await validateInviteCode(supabase, inviteCodeInput);
+			const inviteValid = await validateInviteCode(inviteCodeInput);
 			if (!inviteValid) {
 				return fail(403, { mode: "register", ...values, message: "招待コードが無効です" });
 			}
@@ -274,7 +280,7 @@ export const actions: Actions = {
 
 		if (data.session && data.user) {
 			if (isBetaGateEnabled()) {
-				const redeemResult = await redeemInviteCode(supabase, inviteCodeInput);
+				const redeemResult = await redeemInviteCode(supabase, data.user.id, inviteCodeInput);
 				if (!redeemResult.success) {
 					await supabase.auth.signOut();
 					return fail(403, {
