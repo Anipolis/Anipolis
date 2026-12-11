@@ -110,10 +110,10 @@ const visible = $derived(visibleLiveRoomCards(rooms, minuteNow()));
 .live-strip-list > li:only-child .live-strip-item {
 	width: auto;
 }
-/* いま放送中のルームは赤い枠（右の列のカードと同じ）。枠を太くした分だけ内側の余白を減らす */
+/* いま放送中のルームは青い枠（右の列のカードと同じ）。枠を太くした分だけ内側の余白を減らす */
 .live-strip-item--on-air {
 	padding: 4px 11px 4px 4px;
-	border: 2px solid var(--color-danger);
+	border: 2px solid var(--color-accent);
 }
 .live-strip-item:hover {
 	background: var(--color-surface-hover);

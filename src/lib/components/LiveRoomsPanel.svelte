@@ -148,11 +148,12 @@ function keepEpisodeVisible(element: HTMLElement) {
 	text-decoration: none;
 	transition: background 0.15s;
 }
-/* いま放送中のルームは赤い枠（ルームの見出しの「放送中」と同じ赤）。始まる前の5分は灰色の枠のまま。
+/* いま放送中のルームは青い枠（ホームの色に合わせ、ライブらしく見せる。赤は「放送中」の文字と組で使う）。
+   始まる前の5分は灰色の枠のまま。
    枠を 2px に太くした分だけ内側の余白を減らし、中身の位置と大きさは変えない */
 .live-room-card--on-air {
 	padding: 5px;
-	border: 2px solid var(--color-danger);
+	border: 2px solid var(--color-accent);
 }
 .live-room-card:hover {
 	background: var(--color-surface-hover);

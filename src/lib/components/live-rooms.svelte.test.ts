@@ -66,7 +66,7 @@ describe("ホームの右の列のライブ実況ルーム", () => {
 		expect(links[0]?.classList.contains("live-room-card--on-air")).toBe(true);
 	});
 
-	it("始まる前の5分は赤い枠にせず、「まもなく」と開始時刻を出す", async () => {
+	it("始まる前の5分は青い枠にせず、「まもなく」と開始時刻を出す", async () => {
 		const [soon] = cards(1);
 		const target = await render(LiveRoomsPanel, [{ ...(soon as LiveRoomCard), scheduled_at: minutes(3) }]);
 		const link = target.querySelector(".live-room-card");
