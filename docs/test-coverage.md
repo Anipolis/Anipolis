@@ -116,7 +116,7 @@ coverage の床（閾値）の決め方と、壊れると利用者に害が出�
 | 守りたい分岐 | テスト | 抜け |
 |---|---|---|
 | 招待コードの確認・使用（`validateInviteCode`・`redeemInviteCode`）: service role で呼ぶ、形の合わない入力は DB に問い合わせない、二段階認証のコード待ちでは使わない、使えないときの理由 | `lib/server/invites.test.ts` | |
-| 招待コードの償還の RPC（`redeem_invite_for_user`）は service role だけが呼べる（Supabase の API を直接呼ぶ総当たりを防ぐ）、発行するコードは 32 桁（docs/invites.md） | `invite-server-side-redeem-migration`（SQL の文面） | `check_invite_code`・`redeem_invite` は、migration 220 を流すまでクライアントから呼べる |
+| 招待コードの確認・償還の RPC（`check_invite_code`・`redeem_invite_for_user`・`redeem_invite`）は service role だけが呼べる（Supabase の API を直接呼ぶ総当たりを防ぐ）、発行するコードは 32 桁（docs/invites.md） | `invite-server-side-redeem-migration`・`invite-rpc-server-only-migration`（SQL の文面） | |
 | `/auth` の表示での招待コードの確認は、IP 単位で 5 分に 30 回まで | `routes/auth/invite-check-limit.test.ts` | 「次へ」・登録・ログインの form action の制限は未テスト |
 | 招待の発行の失敗（制限中・β外・上限）を正しい状態コードにする | `lib/server/actions.test.ts`（`createInviteErrorStatus`） | 発行・取り消しの action は未テスト |
 | メール確認で、Cookie が無くてもアカウントに残した招待コードで参加資格を付ける | `routes/auth/confirm/confirm.test.ts` | |
