@@ -1,5 +1,5 @@
 import { error, fail, redirect } from "@sveltejs/kit";
-import { episodeRoomPath } from "#lib/episode-room.ts";
+import { episodeRoomPath, specialRoomPath } from "#lib/episode-room.ts";
 import {
 	deletePostAction,
 	insertPostWithHashtags,
@@ -103,6 +103,11 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		const episodeRoom = await getEpisodeRoomById(supabase, session.episode_room_id);
 		if (episodeRoom?.kind === "episode" && episodeRoom.episode_number != null) {
 			redirect(302, episodeRoomPath(anime.id, episodeRoom.episode_number, session.id));
+		}
+		// 特番ルームに属する放送枠も、特番ルームへ移す（日付のルームは放送の30分後に書けなくなり、
+		// そこで書いた投稿は特番ルームに入らなかった）
+		if (episodeRoom?.kind === "special" && episodeRoom.special_key) {
+			redirect(302, specialRoomPath(anime.id, episodeRoom.special_key));
 		}
 	}
 

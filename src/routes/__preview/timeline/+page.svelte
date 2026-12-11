@@ -1,6 +1,8 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import { makeTimelinePosts } from "#lib/components/fixtures/timeline.ts";
+import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
+import LiveRoomsStrip from "#lib/components/LiveRoomsStrip.svelte";
 import PostComposer from "#lib/components/PostComposer.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import LiveRoomView from "#lib/components/room/LiveRoomView.svelte";
@@ -95,6 +97,30 @@ const roomData = $derived({
 } satisfies LiveRoomData);
 
 let previewNotify = false;
+
+// ホームの「ライブ実況ルーム」（右の列のカードと、狭い幅の帯）の見本。件数を切り替えて確かめる
+const LIVE_SAMPLES = [
+	["星をめぐる旅", "第7話", 128, -10, true],
+	["とても長い題名のアニメ 〜二期のサブタイトルつき〜", "第12話", 1234, -20, false],
+	["まもなく始まる作品", "第1話", 0, 3, false],
+	["特番のある作品", "放送直前スペシャル", 42, -5, false],
+	["五つ目の作品", "第3話", 9, -15, false],
+] as const;
+let liveCount = $state(2);
+const liveRooms = $derived(
+	LIVE_SAMPLES.slice(0, liveCount).map(([title, label, postCount, startMinutes, inMylist], index) => ({
+		id: `live-${index}`,
+		anime_id: String(index + 1),
+		title,
+		cover_url: index === 3 ? null : previewCover,
+		href: "#live",
+		label,
+		scheduled_at: new Date(Date.now() + startMinutes * 60_000).toISOString(),
+		ends_at: new Date(Date.now() + (startMinutes + 30) * 60_000).toISOString(),
+		post_count: postCount,
+		in_mylist: inMylist,
+	})),
+);
 
 function addPost() {
 	const post = makeTimelinePosts(1)[0];
@@ -204,6 +230,9 @@ $effect(() => {
 	{/if}
 	<button type="button" onclick={() => (dark = !dark)}>{dark ? "ライト表示" : "ダーク表示"}</button>
 	<button type="button" onclick={addPost}>新着を追加</button>
+	{#if !room}
+		<button type="button" onclick={() => (liveCount = (liveCount + 1) % 6)}>ライブ {liveCount} 件</button>
+	{/if}
 	<span>送信確認: {submitted}</span>
 </div>
 {#if room}
@@ -212,6 +241,7 @@ $effect(() => {
 	<div class="page-container">
 		<div class="feed-column">
 			<PostComposer username="viewer_0" avatarUrl={null} />
+			<LiveRoomsStrip rooms={liveRooms} />
 			{#each groupLiveRuns([...posts].reverse()) as item (item.kind === "run" ? item.key : item.post.id)}
 				{#if item.kind === "run"}
 					<TimelineLiveRun posts={item.posts} currentUserId="preview-user-0" />
@@ -221,6 +251,7 @@ $effect(() => {
 			{/each}
 		</div>
 		<aside class="sidebar-column">
+			<LiveRoomsPanel rooms={liveRooms} />
 			<TrendingPanel
 				trending={[
 					{ name: "星をめぐる旅", post_count: 128 },
