@@ -164,17 +164,20 @@ function keepRepostMenuInView(panel: HTMLElement) {
 						</svg>
 						引用リポスト
 					</button>
-					<button
-						type="button"
-						class="repost-menu-item"
-						onclick={() => {
-							controller.repostMenuOpen = false;
-							controller.repostsModalOpen = true;
-						}}
-					>
-						<span class="i-lucide-users repost-menu-icon" aria-hidden="true"></span>
-						リポストした人
-					</button>
+					<!-- リポストも引用も 0 件なら、開いても空なので出さない（「いいねした人」と同じ） -->
+					{#if controller.repostCount > 0}
+						<button
+							type="button"
+							class="repost-menu-item"
+							onclick={() => {
+								controller.repostMenuOpen = false;
+								controller.repostsModalOpen = true;
+							}}
+						>
+							<span class="i-lucide-users repost-menu-icon" aria-hidden="true"></span>
+							リポストした人
+						</button>
+					{/if}
 				</div>
 			{/if}
 		</div>
