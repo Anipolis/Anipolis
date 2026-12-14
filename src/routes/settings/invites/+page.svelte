@@ -58,7 +58,7 @@ async function copyLink(code: string) {
 			{/if}
 
 			{#if form && "inviteSuccess" in form && form.inviteSuccess}
-				<div class="flash-success">
+				<div class="flash-success invite-created">
 					招待コードを発行しました: <strong>{form.inviteCode}</strong>
 					<br>
 					<a href={inviteUrl(form.inviteCode)}>{inviteUrl(form.inviteCode)}</a>
@@ -197,7 +197,14 @@ async function copyLink(code: string) {
 	gap: 10px;
 }
 
+/* コードは 32 桁あるので、狭い画面では途中で折り返す（リンクも同じ） */
+.invite-created {
+	overflow-wrap: anywhere;
+}
+
 .invite-code {
+	min-width: 0;
+	overflow-wrap: anywhere;
 	font-family: monospace;
 	font-size: 1rem;
 	font-weight: 700;

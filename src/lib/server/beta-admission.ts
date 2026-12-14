@@ -21,7 +21,7 @@ export async function admitWithInviteCode(
 ): Promise<InviteAdmission> {
 	if (!inviteCode) return { granted: false, errorCode: "invite_required" };
 
-	const redeemResult = await redeemInviteCode(supabase, inviteCode);
+	const redeemResult = await redeemInviteCode(supabase, userId, inviteCode);
 	if (!redeemResult.success) {
 		clearInviteCodeCookie(cookies);
 		return {

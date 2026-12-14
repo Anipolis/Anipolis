@@ -4522,6 +4522,10 @@ export type Database = {
 				Returns: number;
 			};
 			redeem_invite: { Args: { p_code: string }; Returns: undefined };
+			redeem_invite_for_user: {
+				Args: { p_code: string; p_user_id: string };
+				Returns: undefined;
+			};
 			refresh_episode_room_opens_at: {
 				Args: { p_room_id: string };
 				Returns: undefined;

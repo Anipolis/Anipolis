@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Cookies } from "@sveltejs/kit";
 import { getCookieSigningSecret, signCookiePayload, verifyCookieSignature } from "#lib/server/cookie-signing.ts";
+import { getAssuranceLevel, needsMfaChallenge } from "#lib/server/mfa.ts";
+import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
 import { dev } from "$app/env";
 
@@ -23,14 +25,29 @@ export function inviteRedeemErrorMessage(detail: InviteRedeemErrorDetail): strin
 }
 
 /**
- * コードの正当性だけを（消費せずに）確認する。未ログイン状態からも呼べる
- * （anon にも EXECUTE を許可済み）。招待リンクのプリフィル・事前バリデーション用。
+ * 招待コードとしてありえる形か。発行するコードは英数字で、migration 219 からは 32 桁、それより前は 10 桁。
+ * 照合は大文字・小文字を区別しない。
  */
-export async function validateInviteCode(supabase: SupabaseClient<Database>, code: string): Promise<boolean> {
-	const normalized = code.trim();
-	if (!normalized) return false;
+const INVITE_CODE_PATTERN = /^[0-9A-Za-z]{1,32}$/;
 
-	const { data, error } = await supabase.rpc("check_invite_code", { p_code: normalized });
+export function isInviteCodeShape(code: string): boolean {
+	return INVITE_CODE_PATTERN.test(code);
+}
+
+/**
+ * コードの正当性だけを（消費せずに）確認する。招待リンクのプリフィル・事前バリデーション用。
+ *
+ * check_invite_code はサーバーから service role でだけ呼ぶ（#220、docs/invites.md）。
+ * クライアントに開けると PostgREST を直接呼ばれ、レート制限なしに総当たりされるため。
+ * 呼び出し側で IP 単位のレート制限をかけること。
+ * 利用者のデータに触れない確認なので、二段階認証の判定（docs/mfa.md）は要らない。
+ */
+export async function validateInviteCode(code: string): Promise<boolean> {
+	const normalized = code.trim();
+	// 招待コードの形でない入力は DB に問い合わせない
+	if (!isInviteCodeShape(normalized)) return false;
+
+	const { data, error } = await createServiceRoleClient().rpc("check_invite_code", { p_code: normalized });
 	if (error) {
 		console.error("check_invite_code error:", error);
 		return false;
@@ -43,12 +60,25 @@ export type RedeemInviteResult = { success: true } | { success: false; detail: I
 /**
  * 招待コードを消費する。成功したら呼び出し元で app_metadata.beta_member を
  * service role で付与すること（このRPC自体はDBの帳簿付けのみ行う）。
+ *
+ * userId は、サーバーで確かめたログイン（signInWithPassword・signUp・exchangeCodeForSession・verifyOtp）
+ * の利用者を渡す。償還は service role 専用の redeem_invite_for_user で行う（#220、docs/invites.md）。
+ * service role は DB の入口の二段階認証の判定（migration 212）を通らないので、コード待ちのログインでは
+ * 償還しない（docs/mfa.md）。supabase はその判定のためだけに使う、利用者のログインのクライアント。
  */
-export async function redeemInviteCode(supabase: SupabaseClient<Database>, code: string): Promise<RedeemInviteResult> {
+export async function redeemInviteCode(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	code: string,
+): Promise<RedeemInviteResult> {
 	const normalized = code.trim();
 	if (!normalized) return { success: false, detail: "INVITE_INVALID" };
+	if (needsMfaChallenge(await getAssuranceLevel(supabase))) return { success: false, detail: null };
 
-	const { error } = await supabase.rpc("redeem_invite", { p_code: normalized });
+	const { error } = await createServiceRoleClient().rpc("redeem_invite_for_user", {
+		p_user_id: userId,
+		p_code: normalized,
+	});
 	if (error) {
 		return { success: false, detail: getInviteRedeemErrorDetail(error) };
 	}
@@ -70,16 +100,12 @@ const INVITE_COOKIE_OPTS = {
 };
 
 /**
- * Cookie に持ち越してよい招待コードの形。入力はまだ検証していない文字列なので、
- * 招待コードとしてありえないものは署名しない。発行するコードは英数字 10 文字
- * （migration 116 の create_invite）で、照合は大文字・小文字を区別しない。
+ * 招待コードを署名付き Cookie に保存する。空文字・コードの形でない値なら Cookie を消すだけ。
+ * 入力はまだ検証していない文字列なので、招待コードとしてありえないものは署名しない。
  */
-const INVITE_CODE_COOKIE_PATTERN = /^[0-9A-Za-z]{1,32}$/;
-
-/** 招待コードを署名付き Cookie に保存する。空文字・コードの形でない値なら Cookie を消すだけ。 */
 export function setInviteCodeCookie(cookies: Cookies, code: string): void {
 	const normalized = code.trim();
-	if (!INVITE_CODE_COOKIE_PATTERN.test(normalized)) {
+	if (!isInviteCodeShape(normalized)) {
 		cookies.delete(INVITE_COOKIE_NAME, { path: "/" });
 		return;
 	}
