@@ -1,5 +1,5 @@
 -- ============================================================
--- 219_anime_source_records_season_index: 同期が季節ごとの出典レコードを引くときに索引を使えるようにする
+-- 221_anime_source_records_season_index: 同期が季節ごとの出典レコードを引くときに索引を使えるようにする
 -- ============================================================
 -- 週次・日次の同期（import:mal / import:wikidata-titles / import:wikidata-studios / import:syobocal /
 -- resolve:anime-catalog など）は、どれも最初に
