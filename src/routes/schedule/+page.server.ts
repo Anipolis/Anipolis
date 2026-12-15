@@ -1,23 +1,16 @@
 import { fail, redirect } from "@sveltejs/kit";
 import {
 	createEventAction,
-	removeAnimeMute,
-	removeEventMuteAction,
 	toggleBroadcastSubscription,
 	toggleEventNotificationSubscription,
-	updateEventMuteAction,
-	upsertAnimeMute,
 } from "#lib/server/actions.ts";
 import {
-	getActiveAnimeMuteIds,
 	getAnimeList,
-	getAnimeMutes,
 	getBroadcastNotificationSettings,
 	getBroadcastRoomOverridesForAnimeIds,
 	getBroadcastSubscriptions,
 	getEventNotificationSubscriptions,
 	getEventsByRange,
-	getMutedEventIds,
 	getOverrideAnimeIdsInRange,
 	getScheduleBroadcastSessionsInRange,
 	isAdminUser,
@@ -127,36 +120,24 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		...new Set([...sessions.map((session) => session.anime_id), ...overrideAnimeIdsInRange]),
 	].filter((id) => !pastFillIds.has(id));
 
-	const [
-		sessionAnimeList,
-		events,
-		subscriptions,
-		notificationSettings,
-		mutedAnimeIds,
-		roomMutes,
-		isAdmin,
-		mutedEventIds,
-		eventNotificationSubscriptions,
-	] = await Promise.all([
-		scheduleAnimeIds.length
-			? getAnimeList(supabase, { ids: scheduleAnimeIds, limit: 1000, userId: user?.id ?? null })
-			: Promise.resolve([] as Anime[]),
-		// endsAt は開区間なので lte に渡す前に 1ms 戻す
-		getEventsByRange(supabase, week.startsAt.toISOString(), new Date(week.endsAt.getTime() - 1).toISOString()),
-		user ? getBroadcastSubscriptions(supabase, user.id) : Promise.resolve([] as string[]),
-		user
-			? getBroadcastNotificationSettings(supabase, user.id)
-			: Promise.resolve({
-					notify_1min: true,
-					notify_5min: true,
-					notify_30min: false,
-				} as BroadcastNotificationSettings),
-		user ? getActiveAnimeMuteIds(supabase, user.id) : Promise.resolve(new Set<string>()),
-		user ? getAnimeMutes(supabase, user.id) : Promise.resolve([]),
-		user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
-		user ? getMutedEventIds(supabase, user.id) : Promise.resolve(new Set<string>()),
-		user ? getEventNotificationSubscriptions(supabase, user.id) : Promise.resolve([] as string[]),
-	]);
+	const [sessionAnimeList, events, subscriptions, notificationSettings, isAdmin, eventNotificationSubscriptions] =
+		await Promise.all([
+			scheduleAnimeIds.length
+				? getAnimeList(supabase, { ids: scheduleAnimeIds, limit: 1000, userId: user?.id ?? null })
+				: Promise.resolve([] as Anime[]),
+			// endsAt は開区間なので lte に渡す前に 1ms 戻す
+			getEventsByRange(supabase, week.startsAt.toISOString(), new Date(week.endsAt.getTime() - 1).toISOString()),
+			user ? getBroadcastSubscriptions(supabase, user.id) : Promise.resolve([] as string[]),
+			user
+				? getBroadcastNotificationSettings(supabase, user.id)
+				: Promise.resolve({
+						notify_1min: true,
+						notify_5min: true,
+						notify_30min: false,
+					} as BroadcastNotificationSettings),
+			user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
+			user ? getEventNotificationSubscriptions(supabase, user.id) : Promise.resolve([] as string[]),
+		]);
 
 	// セッション/オーバーライド由来と過去日補完の作品リストを統合
 	const animeList: Anime[] = [...pastFillList];
@@ -284,11 +265,8 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		user,
 		isAdmin,
 		subscriptions,
-		mutedAnimeIds: [...mutedAnimeIds],
-		roomMuteSettings: Object.fromEntries(roomMutes.map((mute) => [mute.anime_id, mute])),
 		broadcastOverrides,
 		notificationSettings,
-		mutedEventIds: [...mutedEventIds],
 		eventNotificationSubscriptions,
 		weekStart,
 		prevWeek: addDaysToDateKey(weekStart, -7),
@@ -325,59 +303,6 @@ export const actions: Actions = {
 
 		const result = await toggleBroadcastSubscription(supabase, user.id, animeId);
 		return { toggleSuccess: true, subscribed: result.subscribed, animeId };
-	},
-
-	muteBroadcastRoom: async ({ request, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { message: "ログインが必要です" });
-
-		const form = await request.formData();
-		const animeId = (form.get("anime_id") as string | null)?.trim() ?? "";
-		const roomDate = (form.get("room_date") as string | null)?.trim() ?? null;
-		const duration = form.get("duration") as string | null;
-		const repeatWeekly = form.get("repeat_weekly") === "true";
-		if (!animeId) return fail(400, { message: "放送ルームが見つかりません" });
-
-		// Map legacy chip values to new anime_mutes schema.
-		// repeat_weekly is an option for period mutes, not a separate "always" mode.
-		const muteType = duration === "event_end" ? "always" : "period";
-		const periodDays = muteType === "period" && duration ? Number(duration) : null;
-		if (muteType === "period" && (periodDays == null || periodDays < 1 || periodDays > 7)) {
-			return fail(400, { message: "ミュート期間を選択してください" });
-		}
-
-		const result = await upsertAnimeMute(
-			supabase,
-			user.id,
-			animeId,
-			muteType,
-			periodDays,
-			muteType === "period" && repeatWeekly,
-			roomDate,
-		);
-		if ("status" in result) return fail(result.status, { ...result.data, roomMuteError: true });
-		return result;
-	},
-	removeBroadcastRoomMute: async ({ request, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { message: "ログインが必要です" });
-
-		const form = await request.formData();
-		const animeId = (form.get("anime_id") as string | null)?.trim() ?? "";
-		if (!animeId) return fail(400, { message: "ミュート設定が見つかりません" });
-		return removeAnimeMute(supabase, user.id, animeId);
-	},
-
-	updateEventMute: async ({ request, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { message: "ログインが必要です" });
-		return updateEventMuteAction(request, supabase, user.id);
-	},
-
-	removeEventMute: async ({ request, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { message: "ログインが必要です" });
-		return removeEventMuteAction(request, supabase, user.id);
 	},
 
 	toggleEventNotification: async ({ request, locals: { supabase, safeGetSession } }) => {

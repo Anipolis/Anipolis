@@ -47,7 +47,6 @@ $effect(() => {
 });
 
 let showEventDialog = $state(false);
-let openAlertMenu = $state<string | null>(null);
 let eventAnimeQuery = $state("");
 let eventAnimeResults = $state<AnimeSearchResult[]>([]);
 let eventAnimeSearching = $state(false);
@@ -56,11 +55,8 @@ let eventAnimeSearchDebounce: ReturnType<typeof setTimeout> | null = null;
 
 // Notification subscription state — optimistic, keyed by anime.id
 let subscribedIds = $state(new Set<string>(untrack(() => data.subscriptions)));
-let mutedAnimeIds = $state(new Set<string>(untrack(() => data.mutedAnimeIds)));
-let roomMuteSettings = $state(untrack(() => data.roomMuteSettings));
 
-// Event mute / notification state — optimistic, keyed by event.id
-let mutedEventIds = $state(new Set<string>(untrack(() => data.mutedEventIds)));
+// Event notification state — optimistic, keyed by event.id
 let eventSubscribedIds = $state(new Set<string>(untrack(() => data.eventNotificationSubscriptions)));
 
 // Which anime are currently in their notification window (client-side highlight)
@@ -112,15 +108,12 @@ $effect(() => {
 const DAY_TONE: ("sun" | "sat" | null)[] = ["sun", null, null, null, null, null, "sat"];
 
 $effect(() => {
-	if (form && "message" in form && !("roomMuteError" in form)) showEventDialog = true;
+	if (form && "message" in form) showEventDialog = true;
 });
 
 // Sync subscriptions when server data refreshes
 $effect(() => {
 	subscribedIds = new Set<string>(data.subscriptions);
-	mutedAnimeIds = new Set<string>(data.mutedAnimeIds);
-	roomMuteSettings = data.roomMuteSettings;
-	mutedEventIds = new Set<string>(data.mutedEventIds);
 	eventSubscribedIds = new Set<string>(data.eventNotificationSubscriptions);
 });
 
@@ -290,7 +283,6 @@ $effect(() => {
 
 // Optimistic toggle — update local state before server responds
 const notifySubmit: SubmitFunction = ({ formData }) => {
-	openAlertMenu = null;
 	const animeId = formData.get("anime_id") as string;
 	const wasSubscribed = subscribedIds.has(animeId);
 	if (wasSubscribed) {
@@ -314,71 +306,8 @@ const notifySubmit: SubmitFunction = ({ formData }) => {
 	};
 };
 
-const muteSubmit: SubmitFunction = ({ formData }) => {
-	openAlertMenu = null;
-	const animeId = formData.get("anime_id") as string;
-	const duration = formData.get("duration") as string | null;
-	const repeatWeekly = formData.get("repeat_weekly") === "true";
-	const previousMutedAnimeIds = new Set(mutedAnimeIds);
-	const previousRoomMuteSettings = roomMuteSettings;
-	const muteType = duration === "event_end" ? "always" : "period";
-	const periodDays = muteType === "period" ? Number(duration ?? 3) : null;
-	mutedAnimeIds.add(animeId);
-	mutedAnimeIds = new Set(mutedAnimeIds);
-	roomMuteSettings = {
-		...roomMuteSettings,
-		[animeId]: {
-			id: roomMuteSettings[animeId]?.id ?? `pending-${animeId}`,
-			anime_id: animeId,
-			anime_title: roomMuteSettings[animeId]?.anime_title ?? "",
-			anime_cover_url: roomMuteSettings[animeId]?.anime_cover_url ?? null,
-			mute_type: muteType,
-			period_days: periodDays,
-			is_repeat: muteType === "period" && repeatWeekly,
-			muted_until: roomMuteSettings[animeId]?.muted_until ?? null,
-			created_at: roomMuteSettings[animeId]?.created_at ?? new Date().toISOString(),
-		},
-	};
-	return async ({ result, update }) => {
-		if (result.type === "failure") {
-			mutedAnimeIds = previousMutedAnimeIds;
-			roomMuteSettings = previousRoomMuteSettings;
-			return;
-		}
-		await update({ reset: false });
-	};
-};
-
-const removeSubmit: SubmitFunction = ({ formData }) => {
-	openAlertMenu = null;
-	const animeId = formData.get("anime_id") as string;
-	const previousMutedAnimeIds = new Set(mutedAnimeIds);
-	const previousRoomMuteSettings = roomMuteSettings;
-	mutedAnimeIds.delete(animeId);
-	mutedAnimeIds = new Set(mutedAnimeIds);
-	const { [animeId]: _removed, ...nextRoomMuteSettings } = roomMuteSettings;
-	roomMuteSettings = nextRoomMuteSettings;
-	return async ({ result, update }) => {
-		if (result.type === "failure") {
-			mutedAnimeIds = previousMutedAnimeIds;
-			roomMuteSettings = previousRoomMuteSettings;
-			return;
-		}
-		await update({ reset: false });
-	};
-};
-
-function alertKey(animeId: string, date: string) {
-	return `${animeId}:${date}`;
-}
-
-function eventAlertKey(eventId: string) {
-	return `event:${eventId}`;
-}
-
 // Optimistic on/off toggle for event notifications — mirrors notifySubmit (anime bell menu)
 const eventNotifySubmit: SubmitFunction = ({ formData }) => {
-	openAlertMenu = null;
 	const eventId = formData.get("event_id") as string;
 	const wasSubscribed = eventSubscribedIds.has(eventId);
 	if (wasSubscribed) {
@@ -395,31 +324,6 @@ const eventNotifySubmit: SubmitFunction = ({ formData }) => {
 				eventSubscribedIds.delete(eventId);
 			}
 			eventSubscribedIds = new Set(eventSubscribedIds);
-		}
-		await update({ reset: false });
-	};
-};
-
-// Optimistic on/off toggle for event mute — the form's action switches between
-// updateEventMute / removeEventMute based on current state
-const eventMuteToggleSubmit: SubmitFunction = ({ formData }) => {
-	openAlertMenu = null;
-	const eventId = formData.get("event_id") as string;
-	const wasMuted = mutedEventIds.has(eventId);
-	if (wasMuted) {
-		mutedEventIds.delete(eventId);
-	} else {
-		mutedEventIds.add(eventId);
-	}
-	mutedEventIds = new Set(mutedEventIds);
-	return async ({ result, update }) => {
-		if (result.type === "failure") {
-			if (wasMuted) {
-				mutedEventIds.add(eventId);
-			} else {
-				mutedEventIds.delete(eventId);
-			}
-			mutedEventIds = new Set(mutedEventIds);
 		}
 		await update({ reset: false });
 	};
@@ -461,6 +365,24 @@ function currentEpisodeForSlot(
 	});
 }
 </script>
+
+<!-- ベルは放送前のお知らせだけを表す。付けているあいだは同じベルの中を塗る（別の記号には替えない） -->
+{#snippet bellIcon(on: boolean)}
+	<svg
+		width="13"
+		height="13"
+		viewBox="0 0 24 24"
+		fill={on ? "currentColor" : "none"}
+		stroke="currentColor"
+		stroke-width={on ? 1 : 2}
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		aria-hidden="true"
+	>
+		<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+		<path d="M13.73 21a2 2 0 0 1-3.46 0" />
+	</svg>
+{/snippet}
 
 <SeoMeta
 	title="カレンダー - Anipolis"
@@ -543,10 +465,6 @@ function currentEpisodeForSlot(
 		</section>
 	{/if}
 
-	{#if form && "roomMuteError" in form && "message" in form}
-		<p class="form-error schedule-flash">{form.message}</p>
-	{/if}
-
 	<!-- 選んだ曜日は下の $effect で真ん中へ送るので、ぼかし（続きがある側だけ）に入らない -->
 	<nav class="day-tab-bar" aria-label="日付選択" bind:this={dayTabBar} {@attach scrollEdgeFade}>
 		{#each getDisplayDayItems() as item}
@@ -585,12 +503,8 @@ function currentEpisodeForSlot(
 						<p class="empty-day">なし</p>
 					{:else}
 						{#snippet eventSlot(event: ScheduleDayEvent)}
-							{@const eventMuted = mutedEventIds.has(event.id)}
 							{@const eventSubscribed = eventSubscribedIds.has(event.id)}
-							<div
-								class="event-slot-wrap"
-								class:event-slot-wrap--menu-open={openAlertMenu === eventAlertKey(event.id)}
-							>
+							<div class="event-slot-wrap">
 								<a
 									href="/events/{event.id}"
 									class="event-slot"
@@ -625,182 +539,25 @@ function currentEpisodeForSlot(
 										>
 									</div>
 								</a>
-								{#if data.user}
-									<div class="room-alert-control">
+								{#if data.user && !event.is_cancelled}
+									<form
+										method="POST"
+										action="?/toggleEventNotification"
+										use:enhance={eventNotifySubmit}
+										class="room-alert-control"
+									>
+										<input type="hidden" name="event_id" value={event.id}>
 										<button
-											type="button"
+											type="submit"
 											class="notify-btn"
 											class:notify-btn--active={eventSubscribed}
-											class:notify-btn--muted={eventMuted}
-											title={eventMuted
-												? "ミュート中。通知またはミュートを設定"
-												: "通知またはミュートを設定"}
-											aria-label={eventMuted
-												? "ミュート中。通知またはミュートを設定"
-												: "通知またはミュートを設定"}
-											aria-expanded={openAlertMenu === eventAlertKey(event.id)}
-											onclick={() => {
-												const key = eventAlertKey(event.id);
-												openAlertMenu = openAlertMenu === key ? null : key;
-											}}
+											aria-pressed={eventSubscribed}
+											aria-label="開始前にお知らせ"
+											title="開始前にお知らせ"
 										>
-											{#if eventMuted}
-												<svg
-													width="13"
-													height="13"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													aria-hidden="true"
-												>
-													<path d="M10.268 21a2 2 0 0 0 3.464 0" />
-													<path d="M17 17H4s3-2 3-9a5 5 0 0 1 .6-2.4" />
-													<path d="M9.3 3.3A6 6 0 0 1 18 8c0 2.2.3 3.9.8 5.2" />
-													<path d="m2 2 20 20" />
-												</svg>
-											{:else if eventSubscribed}
-												<svg
-													width="13"
-													height="13"
-													viewBox="0 0 24 24"
-													fill="currentColor"
-													stroke="currentColor"
-													stroke-width="1"
-													aria-hidden="true"
-												>
-													<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-													<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-												</svg>
-											{:else}
-												<svg
-													width="13"
-													height="13"
-													viewBox="0 0 24 24"
-													fill="none"
-													stroke="currentColor"
-													stroke-width="2"
-													stroke-linecap="round"
-													stroke-linejoin="round"
-													aria-hidden="true"
-												>
-													<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-													<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-												</svg>
-											{/if}
+											{@render bellIcon(eventSubscribed)}
 										</button>
-									</div>
-									{#if openAlertMenu === eventAlertKey(event.id)}
-										<button
-											type="button"
-											class="alert-menu-backdrop"
-											tabindex="-1"
-											aria-label="閉じる"
-											onclick={() => (openAlertMenu = null)}
-										></button>
-										<fieldset class="room-alert-menu fieldset-reset" aria-label="イベント設定">
-											{#if !event.is_cancelled}
-												<form
-													method="POST"
-													action="?/toggleEventNotification"
-													use:enhance={eventNotifySubmit}
-												>
-													<input type="hidden" name="event_id" value={event.id}>
-													<button
-														type="submit"
-														class="notify-toggle"
-														class:notify-toggle--on={eventSubscribed}
-													>
-														{#if eventSubscribed}
-															<svg
-																width="13"
-																height="13"
-																viewBox="0 0 24 24"
-																fill="currentColor"
-																stroke="currentColor"
-																stroke-width="1"
-																aria-hidden="true"
-															>
-																<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-																<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-															</svg>
-														{:else}
-															<svg
-																width="13"
-																height="13"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																aria-hidden="true"
-															>
-																<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-																<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-															</svg>
-														{/if}
-														<span class="notify-toggle-label"
-															>{eventSubscribed ? "通知オン" : "通知オフ"}</span
-														>
-														<span class="notify-toggle-switch">
-															<span
-																class="notify-toggle-knob"
-																class:notify-toggle-knob--on={eventSubscribed}
-															></span>
-														</span>
-													</button>
-												</form>
-												<div class="menu-divider"></div>
-											{/if}
-											<form
-												method="POST"
-												action={eventMuted ? "?/removeEventMute" : "?/updateEventMute"}
-												use:enhance={eventMuteToggleSubmit}
-											>
-												<input type="hidden" name="event_id" value={event.id}>
-												<button
-													type="submit"
-													class="notify-toggle"
-													class:notify-toggle--on={eventMuted}
-												>
-													<svg
-														width="13"
-														height="13"
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="currentColor"
-														stroke-width="2"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														aria-hidden="true"
-													>
-														<path d="M10.268 21a2 2 0 0 0 3.464 0" />
-														<path d="M17 17H4s3-2 3-9a5 5 0 0 1 .6-2.4" />
-														<path d="M9.3 3.3A6 6 0 0 1 18 8c0 2.2.3 3.9.8 5.2" />
-														<path d="m2 2 20 20" />
-													</svg>
-													<span class="notify-toggle-label"
-														>{eventMuted ? "ミュート中" : "ミュートオフ"}</span
-													>
-													<span class="notify-toggle-switch">
-														<span
-															class="notify-toggle-knob"
-															class:notify-toggle-knob--on={eventMuted}
-														></span>
-													</span>
-												</button>
-											</form>
-											<div class="menu-settings-link">
-												<a href="/settings/mutes" class="menu-settings-link-anchor">
-													<span class="i-lucide-settings-2" aria-hidden="true"></span>
-													ミュート設定を管理
-												</a>
-											</div>
-										</fieldset>
-									{/if}
+									</form>
 								{/if}
 							</div>
 						{/snippet}
@@ -843,8 +600,6 @@ function currentEpisodeForSlot(
 										{@const isSubscribed = subscribedIds.has(anime.id)}
 										{@const isNotifying = notifyingIds.has(anime.id)}
 										{@const isLive = liveRoomKeys.has(roomLiveKey(anime.id, displayDate))}
-										{@const isMuted = mutedAnimeIds.has(anime.id)}
-										{@const roomMute = roomMuteSettings[anime.id]}
 										{@const subscribable = canSubscribe(anime)}
 										{@const ep = currentEpisodeForSlot(
 											anime,
@@ -860,12 +615,7 @@ function currentEpisodeForSlot(
 										{@const stationLabel = anime.broadcast_station?.length
 											? anime.broadcast_station.join(" / ")
 											: null}
-										<div
-											class="anime-slot-wrap"
-											class:anime-slot-wrap--notifying={isNotifying}
-											class:anime-slot-wrap--menu-open={openAlertMenu ===
-												alertKey(anime.id, displayDate)}
-										>
+										<div class="anime-slot-wrap" class:anime-slot-wrap--notifying={isNotifying}>
 											<a href="/rooms/anime/{anime.id}/{displayDate}" class="anime-slot">
 												<div class="slot-cover-wrap">
 													{#if anime.cover_url}
@@ -911,221 +661,25 @@ function currentEpisodeForSlot(
 													{/if}
 												</div>
 											</a>
-											{#if data.user}
-												<div class="room-alert-control">
+											{#if data.user && subscribable}
+												<form
+													method="POST"
+													action="?/toggleBroadcastNotification"
+													use:enhance={notifySubmit}
+													class="room-alert-control"
+												>
+													<input type="hidden" name="anime_id" value={anime.id}>
 													<button
-														type="button"
+														type="submit"
 														class="notify-btn"
 														class:notify-btn--active={isSubscribed}
-														class:notify-btn--muted={isMuted}
-														title={isMuted
-															? "ミュート中。通知またはミュートを設定"
-															: "通知またはミュートを設定"}
-														aria-label={isMuted
-															? "ミュート中。通知またはミュートを設定"
-															: "通知またはミュートを設定"}
-														aria-expanded={openAlertMenu ===
-															alertKey(anime.id, displayDate)}
-														onclick={() => {
-															const key = alertKey(anime.id, displayDate);
-															openAlertMenu = openAlertMenu === key ? null : key;
-														}}
+														aria-pressed={isSubscribed}
+														aria-label="放送前にお知らせ"
+														title="放送前にお知らせ"
 													>
-														{#if isMuted}
-															<svg
-																width="13"
-																height="13"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																aria-hidden="true"
-															>
-																<path d="M10.268 21a2 2 0 0 0 3.464 0" />
-																<path d="M17 17H4s3-2 3-9a5 5 0 0 1 .6-2.4" />
-																<path d="M9.3 3.3A6 6 0 0 1 18 8c0 2.2.3 3.9.8 5.2" />
-																<path d="m2 2 20 20" />
-															</svg>
-														{:else if isSubscribed}
-															<svg
-																width="13"
-																height="13"
-																viewBox="0 0 24 24"
-																fill="currentColor"
-																stroke="currentColor"
-																stroke-width="1"
-																aria-hidden="true"
-															>
-																<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-																<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-															</svg>
-														{:else}
-															<svg
-																width="13"
-																height="13"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																stroke-width="2"
-																stroke-linecap="round"
-																stroke-linejoin="round"
-																aria-hidden="true"
-															>
-																<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-																<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-															</svg>
-														{/if}
+														{@render bellIcon(isSubscribed)}
 													</button>
-												</div>
-												{#if openAlertMenu === alertKey(anime.id, displayDate)}
-													<button
-														type="button"
-														class="alert-menu-backdrop"
-														tabindex="-1"
-														aria-label="閉じる"
-														onclick={() => (openAlertMenu = null)}
-													></button>
-													<fieldset
-														class="room-alert-menu fieldset-reset"
-														aria-label="ルーム設定"
-													>
-														{#if subscribable}
-															<form
-																method="POST"
-																action="?/toggleBroadcastNotification"
-																use:enhance={notifySubmit}
-															>
-																<input type="hidden" name="anime_id" value={anime.id}>
-																<button
-																	type="submit"
-																	class="notify-toggle"
-																	class:notify-toggle--on={isSubscribed}
-																>
-																	{#if isSubscribed}
-																		<svg
-																			width="13"
-																			height="13"
-																			viewBox="0 0 24 24"
-																			fill="currentColor"
-																			stroke="currentColor"
-																			stroke-width="1"
-																			aria-hidden="true"
-																		>
-																			<path
-																				d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
-																			/>
-																			<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-																		</svg>
-																	{:else}
-																		<svg
-																			width="13"
-																			height="13"
-																			viewBox="0 0 24 24"
-																			fill="none"
-																			stroke="currentColor"
-																			stroke-width="2"
-																			stroke-linecap="round"
-																			stroke-linejoin="round"
-																			aria-hidden="true"
-																		>
-																			<path
-																				d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
-																			/>
-																			<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-																		</svg>
-																	{/if}
-																	<span class="notify-toggle-label"
-																		>{isSubscribed ? "通知オン" : "通知オフ"}</span
-																	>
-																	<span class="notify-toggle-switch">
-																		<span
-																			class="notify-toggle-knob"
-																			class:notify-toggle-knob--on={isSubscribed}
-																		></span>
-																	</span>
-																</button>
-															</form>
-															<div class="menu-divider"></div>
-														{/if}
-														<p class="menu-section-label">ミュート設定</p>
-														<div class="mute-chips">
-															<form
-																method="POST"
-																action="?/removeBroadcastRoomMute"
-																use:enhance={removeSubmit}
-															>
-																<input type="hidden" name="anime_id" value={anime.id}>
-																<button
-																	type="submit"
-																	class="mute-chip"
-																	class:mute-chip--active={!isMuted}
-																>
-																	ミュートしない
-																</button>
-															</form>
-															<form
-																method="POST"
-																action="?/muteBroadcastRoom"
-																use:enhance={muteSubmit}
-															>
-																<input type="hidden" name="anime_id" value={anime.id}>
-																<input
-																	type="hidden"
-																	name="room_date"
-																	value={displayDate}
-																>
-																<input type="hidden" name="duration" value="3">
-																<input type="hidden" name="repeat_weekly" value="true">
-																<button
-																	type="submit"
-																	class="mute-chip"
-																	class:mute-chip--active={isMuted &&
-																		roomMute?.mute_type === "period" &&
-																		roomMute?.period_days === 3 &&
-																		roomMute?.is_repeat}
-																>
-																	放送後3日間
-																</button>
-															</form>
-															<form
-																method="POST"
-																action="?/muteBroadcastRoom"
-																use:enhance={muteSubmit}
-															>
-																<input type="hidden" name="anime_id" value={anime.id}>
-																<input
-																	type="hidden"
-																	name="room_date"
-																	value={displayDate}
-																>
-																<input type="hidden" name="duration" value="event_end">
-																<input type="hidden" name="repeat_weekly" value="true">
-																<button
-																	type="submit"
-																	class="mute-chip"
-																	class:mute-chip--active={isMuted &&
-																		roomMute?.mute_type === "always"}
-																>
-																	常にミュート
-																</button>
-															</form>
-														</div>
-														<div class="menu-settings-link">
-															<a
-																href="/settings/mutes?anime_id={anime.id}"
-																class="menu-settings-link-anchor"
-															>
-																<span
-																	class="i-lucide-settings-2"
-																	aria-hidden="true"
-																></span>
-																カスタムミュート設定
-															</a>
-														</div>
-													</fieldset>
-												{/if}
+												</form>
 											{/if}
 										</div>
 									{/if}
@@ -1302,9 +856,6 @@ function currentEpisodeForSlot(
 	flex-wrap: wrap;
 	justify-content: flex-end;
 }
-.schedule-flash {
-	margin: 0 0 10px;
-}
 .schedule-reminders {
 	margin: 0 0 12px;
 }
@@ -1454,9 +1005,6 @@ function currentEpisodeForSlot(
 	position: relative;
 	border-radius: var(--radius-xs);
 }
-.anime-slot-wrap--menu-open {
-	z-index: 4;
-}
 .anime-slot-wrap--notifying {
 	animation: notify-pulse 1.8s ease-in-out infinite;
 	outline: 2px solid var(--accent, #6366f1);
@@ -1467,9 +1015,6 @@ function currentEpisodeForSlot(
 .event-slot-wrap {
 	position: relative;
 	border-radius: var(--radius-xs);
-}
-.event-slot-wrap--menu-open {
-	z-index: 4;
 }
 @keyframes notify-pulse {
 	0%,
@@ -1768,170 +1313,6 @@ function currentEpisodeForSlot(
 	background: color-mix(in srgb, var(--color-accent) 15%, var(--color-surface));
 	border-color: var(--color-accent);
 	color: var(--color-accent);
-}
-.notify-btn--muted {
-	background: color-mix(in srgb, #ef4444 13%, var(--card-bg));
-	border-color: color-mix(in srgb, #ef4444 72%, var(--border));
-	color: #ef4444;
-}
-.notify-btn--muted:hover {
-	background: color-mix(in srgb, #ef4444 18%, var(--card-bg));
-	color: #dc2626;
-}
-/* Transparent full-screen catcher: taps outside the menu close it
-   (and stop the underlying slot link from opening a room). */
-.alert-menu-backdrop {
-	position: fixed;
-	inset: 0;
-	z-index: 4;
-	width: 100%;
-	height: 100%;
-	padding: 0;
-	border: none;
-	background: transparent;
-	cursor: default;
-}
-.room-alert-menu {
-	position: absolute;
-	top: 30px;
-	right: 4px;
-	z-index: 5;
-	width: 240px;
-	padding: 12px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	background: var(--card-bg);
-	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-}
-
-@media (min-width: 961px) {
-	.day-col:first-child .room-alert-menu {
-		left: 4px;
-		right: auto;
-	}
-}
-
-.notify-toggle {
-	width: 100%;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 10px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
-	background: var(--hover-bg);
-	color: var(--text-muted);
-	font-size: 0.78rem;
-	cursor: pointer;
-	transition:
-		background 0.15s,
-		border-color 0.15s,
-		color 0.15s;
-}
-.notify-toggle--on {
-	background: color-mix(in srgb, var(--accent) 12%, var(--card-bg));
-	border-color: var(--accent);
-	color: var(--accent);
-}
-.notify-toggle-label {
-	flex: 1;
-	text-align: left;
-	font-weight: 500;
-}
-.notify-toggle-switch {
-	width: 28px;
-	height: 15px;
-	border-radius: 999px;
-	corner-shape: round;
-	background: var(--border);
-	position: relative;
-	flex-shrink: 0;
-	transition: background 0.15s;
-}
-.notify-toggle--on .notify-toggle-switch {
-	background: var(--accent);
-}
-.notify-toggle-knob {
-	position: absolute;
-	top: 2px;
-	left: 2px;
-	width: 11px;
-	height: 11px;
-	border-radius: 50%;
-	corner-shape: round;
-	background: white;
-	transition: transform 0.15s;
-}
-.notify-toggle-knob--on {
-	transform: translateX(13px);
-}
-.menu-divider {
-	height: 1px;
-	background: var(--border);
-	margin: 0;
-}
-.menu-section-label {
-	margin: 0;
-	color: var(--text-muted);
-	font-size: 0.68rem;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
-}
-.mute-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-}
-.mute-chips form {
-	display: contents;
-}
-.mute-chip {
-	padding: 4px 10px;
-	border: 1px solid var(--border);
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--text-muted);
-	font-size: 0.73rem;
-	cursor: pointer;
-	white-space: nowrap;
-	transition:
-		background 0.1s,
-		border-color 0.1s,
-		color 0.1s;
-}
-.mute-chip:hover {
-	border-color: var(--accent);
-	color: var(--accent);
-}
-.mute-chip--active {
-	background: color-mix(in srgb, var(--accent) 15%, var(--card-bg));
-	border-color: var(--accent);
-	color: var(--accent);
-	font-weight: 500;
-}
-
-.menu-settings-link {
-	border-top: 1px solid var(--border);
-	margin-top: 4px;
-	padding-top: 8px;
-}
-.menu-settings-link-anchor {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 4px;
-	font-size: 0.68rem;
-	color: var(--text-muted);
-	text-decoration: none;
-	transition: color 0.12s;
-}
-.menu-settings-link-anchor:hover {
-	color: var(--accent);
 }
 .event-dialog {
 	width: min(520px, 100%);

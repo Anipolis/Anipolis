@@ -1,6 +1,11 @@
 import { error, fail } from "@sveltejs/kit";
 import { buildEpisodeRoomList, hasEpisodeRooms } from "#lib/episode-room.ts";
-import { recommendAnimeAction, removeUserAnimeEntry, upsertUserAnimeEntry } from "#lib/server/actions.ts";
+import {
+	parsePositiveInt,
+	recommendAnimeAction,
+	removeUserAnimeEntry,
+	upsertUserAnimeEntry,
+} from "#lib/server/actions.ts";
 import {
 	addBroadcastOverrideAction,
 	deleteBroadcastOverrideAction,
@@ -22,6 +27,7 @@ import {
 	getEpisodeRoomLog,
 	getEventsForAnime,
 	getUsersWhoListedAnime,
+	hasAnimeMute,
 	isAdminUser,
 } from "#lib/server/queries.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
@@ -30,10 +36,13 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ params, locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();
 
-	const [anime, listedUsers, isAdmin] = await Promise.all([
+	const animeIdNumber = parsePositiveInt(params.id);
+	const [anime, listedUsers, isAdmin, roomMuted] = await Promise.all([
 		getAnime(supabase, params.id, user?.id ?? null),
 		getUsersWhoListedAnime(supabase, params.id),
 		user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
+		// 題名の右の「…」に「ルームをミュート／ミュートを解除」のどちらを出すか
+		user && animeIdNumber ? hasAnimeMute(supabase, user.id, animeIdNumber) : Promise.resolve(false),
 	]);
 
 	if (!anime) throw error(404, "アニメが見つかりません");
@@ -71,6 +80,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		anime,
 		user,
 		isAdmin,
+		roomMuted,
 		listedUsers,
 		relations,
 		syobocalUrl,

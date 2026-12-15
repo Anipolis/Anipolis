@@ -2,12 +2,14 @@
 import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import RoomMuteModal from "#lib/components/RoomMuteModal.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
 import { postImageFallback } from "#lib/post-image-fallback.ts";
 import { enhance } from "$app/forms";
 import PostRepostsModal from "./PostRepostsModal.svelte";
 import type { PostController } from "./post-controller.svelte";
+import { announceRoomMuted } from "./room-mute.ts";
 
 interface Props {
 	controller: PostController;
@@ -253,6 +255,18 @@ function stopRowClick(event: MouseEvent) {
 				</div>
 			</div>
 		</Modal>
+	{/if}
+
+	{#if controller.roomMuteModalOpen && controller.roomMuteTarget}
+		{@const target = controller.roomMuteTarget}
+		<!-- ミュートが今効いているなら、画面に出ているそのルームの投稿を隠す -->
+		<RoomMuteModal
+			{target}
+			onclose={() => (controller.roomMuteModalOpen = false)}
+			onmuted={(active) => {
+				if (active) announceRoomMuted(target);
+			}}
+		/>
 	{/if}
 
 	{#if controller.deleteModalOpen}

@@ -18,8 +18,10 @@ interface Props {
 	title: string;
 	/** メニューを開く向き。名前の行（行の右上）に置くときは下、操作の行に置くときは上 */
 	direction?: "up" | "down";
+	/** ルームの投稿に「このルームをミュート」を出すか。ルームの中ではミュート中も投稿が見えるので、タイムラインの行だけ */
+	canMuteRoom?: boolean;
 }
-let { controller, url, title, direction = "up" }: Props = $props();
+let { controller, url, title, direction = "up", canMuteRoom = false }: Props = $props();
 
 let open = $state(false);
 let copied = $state(false);
@@ -197,6 +199,20 @@ function handleKeydown(event: KeyboardEvent) {
 					削除
 				</button>
 			{:else if controller.isLoggedIn}
+				{#if canMuteRoom && controller.roomMuteTarget}
+					<button
+						type="button"
+						class="post-kebab-item"
+						role="menuitem"
+						onclick={() => {
+							close();
+							controller.roomMuteModalOpen = true;
+						}}
+					>
+						<span class="i-lucide-volume-x" aria-hidden="true"></span>
+						{controller.roomMuteTarget.kind === "event" ? "このイベントをミュート" : "このルームをミュート"}
+					</button>
+				{/if}
 				<button
 					type="button"
 					class="post-kebab-item"

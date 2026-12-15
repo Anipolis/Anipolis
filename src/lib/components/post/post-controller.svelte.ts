@@ -5,6 +5,7 @@ import { isReactionFailure } from "#lib/reaction-feedback.ts";
 import type { Post, ReactionType, ReactionUser } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { goto } from "$app/navigation";
+import { getRoomMuteTarget, type RoomMuteTarget } from "./room-mute.ts";
 
 /** Per-post interaction state shared by the timeline row and the detail layout. */
 export class PostController {
@@ -54,6 +55,9 @@ export class PostController {
 	reportDetails = $state("");
 	reportSubmitting = $state(false);
 	reportMessage = $state("");
+
+	/** タイムラインに流れてきたルームの投稿から、そのルームをミュートする画面 */
+	roomMuteModalOpen = $state(false);
 
 	openReactionType = $state<ReactionType | null>(null);
 	reactionUsers = $state<ReactionUser[]>([]);
@@ -112,6 +116,10 @@ export class PostController {
 		}
 		this.replyAdded += 1;
 	}
+	/** この投稿が属する、ミュートできるルーム（作品のルームかイベント）。ルームの投稿でなければ null */
+	get roomMuteTarget(): RoomMuteTarget | null {
+		return getRoomMuteTarget(this.post);
+	}
 	get bookmarkedByMe() {
 		return this.bookmarkedByMeLocal ?? this.post.bookmarked_by_me;
 	}
@@ -123,6 +131,7 @@ export class PostController {
 			this.quoteModalOpen ||
 			this.repostsModalOpen ||
 			this.reportModalOpen ||
+			this.roomMuteModalOpen ||
 			!!this.lightboxUrl
 		);
 	}
@@ -133,6 +142,7 @@ export class PostController {
 		this.deleteModalOpen = false;
 		this.exchangeModalOpen = false;
 		this.reportModalOpen = false;
+		this.roomMuteModalOpen = false;
 		this.openReactionType = null;
 	}
 

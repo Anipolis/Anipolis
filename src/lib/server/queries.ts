@@ -5234,6 +5234,22 @@ export async function getAnimeMutes(supabase: SupabaseClient<Database>, userId: 
 	}));
 }
 
+/** この作品のルームをミュートする設定があるか（期限の切れた1回だけのミュートは数えない）。作品詳細の「…」に使う */
+export async function hasAnimeMute(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	animeId: number,
+): Promise<boolean> {
+	const { data, error } = await supabase
+		.from("anime_mutes")
+		.select("mute_type, period_days, is_repeat, muted_until")
+		.eq("user_id", userId)
+		.eq("anime_id", animeId)
+		.maybeSingle();
+	if (error) logQueryFailure("hasAnimeMute", error);
+	return data != null && isVisibleAnimeMute(data as AnimeMuteRow);
+}
+
 export async function getAnimeMuteCandidate(supabase: SupabaseClient<Database>, animeId: number) {
 	const { data } = await supabase.from("anime").select("id, title, cover_url").eq("id", animeId).maybeSingle();
 	if (!data) return null;
