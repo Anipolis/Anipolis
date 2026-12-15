@@ -22,20 +22,6 @@ export interface Profile {
 	is_admin?: boolean;
 }
 
-export interface UserAnimeListEntry {
-	anime_id: string;
-	status: AnimeStatus;
-	score: number | null;
-	progress: number;
-	updated_at: string;
-	anime: {
-		id: string;
-		title: string;
-		cover_url: string | null;
-		episode_count: string | null;
-	};
-}
-
 export interface AnimeQuote {
 	id: string;
 	title: string;

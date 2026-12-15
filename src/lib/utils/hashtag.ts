@@ -26,20 +26,6 @@ export function extractHashtags(content: string): string[] {
 }
 
 /**
- * テキストからメンションユーザー名の配列を抽出する
- * 例: "こんにちは @alice と @bob" → ["alice", "bob"]
- */
-export function extractMentions(content: string): string[] {
-	const regex = new RegExp(MENTION_PATTERN, "g");
-	const matches = [...content.matchAll(regex)];
-	const mentions = matches
-		.map((match) => match[1] ?? "")
-		.filter(Boolean)
-		.map((username) => username.toLowerCase());
-	return [...new Set(mentions)];
-}
-
-/**
  * テキストをテキストパートとハッシュタグ・メンションパートに分割する
  * XSSを防ぐためにinnerHTMLを使わずSvelteで安全にレンダリングするため
  */

@@ -1131,33 +1131,6 @@ async function getRoomSessionMinutes(
 // イベント視聴ルーム クエリ
 // ================================================================
 
-/**
- * 指定年月のイベント一覧を取得する（カレンダー表示用）
- */
-export async function getEventsByMonth(
-	supabase: SupabaseClient<Database>,
-	year: number,
-	month: number,
-): Promise<Event[]> {
-	const startOfMonth = new Date(year, month - 1, 1).toISOString();
-	const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999).toISOString();
-
-	const { data, error } = await supabase
-		.from("events")
-		.select(`
-            id, creator_id, title, description, hashtag, anime_id,
-            scheduled_at, duration_minutes, is_cancelled, created_at,
-            profiles!events_creator_id_fkey ( username, display_name, avatar_url ),
-            anime:anime!events_anime_id_fkey ( id, title, title_en, cover_url )
-        `)
-		.gte("scheduled_at", startOfMonth)
-		.lte("scheduled_at", endOfMonth)
-		.order("scheduled_at", { ascending: true });
-
-	if (error || !data) return [];
-	return data.map(toEvent);
-}
-
 export async function getEventsByRange(
 	supabase: SupabaseClient<Database>,
 	startIso: string,
@@ -1245,44 +1218,6 @@ export async function getEventsForAnime(supabase: SupabaseClient<Database>, anim
 	if (error) logQueryFailure("getEventsForAnime", error);
 	if (error || !data) return [];
 	return data.map(toEvent);
-}
-
-/**
- * イベントのハッシュタグを持つ投稿を取得する（イベントルーム表示用）
- */
-export async function getEventPosts(
-	supabase: SupabaseClient<Database>,
-	hashtag: string,
-	userId: string | null,
-	limit = 100,
-	includeMutedRoomPosts = false,
-	ascending = false,
-): Promise<Post[]> {
-	// ハッシュタグ ID を取得
-	const { data: hashtagRow } = await supabase
-		.from("hashtags")
-		.select("id")
-		.eq("name", hashtag.toLowerCase())
-		.maybeSingle();
-
-	if (!hashtagRow) return [];
-
-	// post_hashtags!inner の埋め込みフィルターで絞り込む。
-	// 全 post_id を取得して .in() に渡す方式は投稿数に比例して破綻する（URL長上限）ため使わない。
-	// hashtag_match は絞り込み専用の別名埋め込み — 表示用の post_hashtags(hashtags(name)) は全タグを保持する。
-	const { data: rawPosts } = await supabase
-		.from("posts")
-		.select(`${POST_LIST_SELECT},
-             hashtag_match:post_hashtags!inner ( hashtag_id )`)
-		.eq("hashtag_match.hashtag_id", hashtagRow["id"])
-		.is("parent_id", null)
-		.order("created_at", { ascending: false })
-		.limit(limit);
-	const orderedPosts = ascending ? [...(rawPosts ?? [])].reverse() : rawPosts;
-
-	return enrichPostsWithCounts(supabase, (orderedPosts ?? []) as unknown as RawPost[], userId, {
-		includeMutedRoomPosts,
-	});
 }
 
 const EPISODE_ROOM_SELECT = "id, anime_id, kind, episode_number, special_key, label, opens_at, merged_into";
@@ -1935,14 +1870,6 @@ export async function checkIsFollowing(
 	return data !== null;
 }
 
-/**
- * 指定ユーザーがフォロー中のユーザーID一覧を返す（タイムラインフィルター用）
- */
-export async function getFollowingIds(supabase: SupabaseClient<Database>, userId: string): Promise<string[]> {
-	const { data } = await supabase.from("follows").select("following_id").eq("follower_id", userId);
-	return (data ?? []).map((r) => r.following_id);
-}
-
 export interface ProfileSummary {
 	id: string;
 	username: string;
@@ -2235,48 +2162,6 @@ export async function getAdminDashboardData(supabase: SupabaseClient<Database>):
 		postReports,
 		accountReports,
 	};
-}
-
-export async function getAdminReportById(
-	supabase: SupabaseClient<Database>,
-	reportId: string,
-): Promise<AdminReport | null> {
-	const { data } = await supabase
-		.from("reports")
-		.select(`
-			id,
-			reporter_id,
-			target_type,
-			target_id,
-			target_user_id,
-			reason,
-			details,
-			status,
-			created_at,
-			updated_at,
-			reporter:profiles!reports_reporter_id_fkey (
-				username,
-				display_name
-			),
-			target_user:profiles!reports_target_user_id_fkey (
-				username,
-				display_name
-			)
-		`)
-		.eq("id", reportId)
-		.single();
-
-	if (!data) return null;
-	const row = data as unknown as AdminReportRow;
-	const postContentById = await getReportedPostContentById(supabase, [row]);
-	const moderationByUserId = await getModerationByUserId(supabase, [row]);
-	const postData = postContentById.get(row.target_id) ?? null;
-	return toAdminReport(
-		row,
-		postData?.content ?? null,
-		postData?.hidden_by_admin ?? false,
-		row.target_user_id ? (moderationByUserId.get(row.target_user_id) ?? null) : null,
-	);
 }
 
 export async function getAdminReportsByTargetType(

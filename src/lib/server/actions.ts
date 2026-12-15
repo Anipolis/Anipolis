@@ -26,7 +26,6 @@ import type { AnimeExchangeShare, AnimeStatus, UserAnimeEntry } from "#lib/types
 import { eventScheduledAtIsoFromBroadcastInput } from "#lib/utils/event-time.ts";
 import { extractHashtags } from "#lib/utils/hashtag.ts";
 import { jstDateKey } from "#lib/utils/jst.ts";
-import { MIN_PASSWORD_LENGTH } from "#lib/utils/password-reset.ts";
 
 const MAX_POST_IMAGES = 4;
 /** 147 のトリガーが投稿の回数制限で返す SQLSTATE（PostgREST は HTTP 429 にする） */
@@ -1422,51 +1421,6 @@ export async function updateBroadcastNotificationSettings(
 		updated_at: new Date().toISOString(),
 	});
 	if (error) throw error;
-}
-
-export async function setPasswordAction(
-	request: Request,
-	supabase: SupabaseClient<Database>,
-	_userId: string,
-): Promise<{ success: true } | { error: string; field?: string }> {
-	const form = await request.formData();
-	const password = (form.get("password") as string | null) ?? "";
-	const confirm = (form.get("confirm") as string | null) ?? "";
-
-	if (password.length < MIN_PASSWORD_LENGTH) {
-		return {
-			error: `パスワードは${MIN_PASSWORD_LENGTH}文字以上で入力してください`,
-			field: "password",
-		};
-	}
-	if (password !== confirm) {
-		return {
-			error: "パスワードが一致しません",
-			field: "confirm",
-		};
-	}
-
-	const { error } = await supabase.auth.updateUser({ password });
-	if (error) {
-		return { error: "パスワードの設定に失敗しました" };
-	}
-
-	return { success: true };
-}
-
-export async function updateNotificationSettingsAction(
-	request: Request,
-	supabase: SupabaseClient<Database>,
-	userId: string,
-): Promise<void> {
-	const form = await request.formData();
-	const settings = {
-		notify_1min: form.get("notify_1min") === "on",
-		notify_5min: form.get("notify_5min") === "on",
-		notify_30min: form.get("notify_30min") === "on",
-	};
-
-	await updateBroadcastNotificationSettings(supabase, userId, settings);
 }
 
 const ONBOARDING_USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
