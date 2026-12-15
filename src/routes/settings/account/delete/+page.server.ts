@@ -53,12 +53,6 @@ export const actions: Actions = {
 
 		const result = await deleteAccount(user.id, { initiatedBy: "self" });
 		if (!result.ok) {
-			if (result.reason === "has_room_experiments") {
-				return fail(409, {
-					message:
-						"このアカウントに紐づく計測データが残っているため削除できませんでした。お問い合わせください",
-				});
-			}
 			return fail(500, { message: "退会処理に失敗しました。時間をおいて試すか、お問い合わせください" });
 		}
 

@@ -520,35 +520,18 @@ describe("deleteAccount", () => {
 		expect(admin.cleanups.has("fresh-user")).toBe(false);
 	});
 
-	it("外部キーで削除が止まった場合は原因が分かる理由を返す", async () => {
-		const admin = createAdminMock({
-			deleteUserError: { message: 'update or delete on table "users" violates foreign key constraint' },
-			existingUserIds: ["user-1"],
-		});
-		const result = await deleteAccount("user-1", { admin: admin.client });
-		expect(result).toEqual({ ok: false, reason: "has_room_experiments" });
-		// 削除できていないので監査行も残さない
-		expect(admin.inserted).toEqual([]);
-	});
-
-	it("その他の失敗は failed として返す", async () => {
+	it("削除できなかった場合は failed として返し、監査行も残さない", async () => {
 		const admin = createAdminMock({
 			deleteUserError: { message: "service unavailable" },
 			existingUserIds: ["user-1"],
 		});
 		const result = await deleteAccount("user-1", { admin: admin.client });
 		expect(result).toEqual({ ok: false, reason: "failed" });
+		expect(admin.inserted).toEqual([]);
 	});
 });
 
 describe("account deletion migration", () => {
-	it("連鎖削除を止めていた room_experiment_runs.created_by を SET NULL にする", () => {
-		expect(migration).toContain("ALTER COLUMN created_by DROP NOT NULL");
-		expect(migration).toMatch(
-			/ADD CONSTRAINT room_experiment_runs_created_by_fkey[\s\S]*?REFERENCES public\.profiles\(id\) ON DELETE SET NULL/,
-		);
-	});
-
 	it("退会の記録は個人を識別しない列だけを持つ", () => {
 		expect(migration).toContain("CREATE TABLE IF NOT EXISTS public.account_deletions");
 		expect(migration).toContain("ALTER TABLE public.account_deletions ENABLE ROW LEVEL SECURITY");
