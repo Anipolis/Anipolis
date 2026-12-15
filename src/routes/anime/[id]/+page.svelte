@@ -12,8 +12,9 @@ import BackLink from "#lib/components/BackLink.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import MyListModal from "#lib/components/MyListModal.svelte";
 import MyListStatusPopover from "#lib/components/MyListStatusPopover.svelte";
+import RoomMuteModal from "#lib/components/RoomMuteModal.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
-import ShareMenu from "#lib/components/ShareMenu.svelte";
+import ShareMenu, { type ShareMenuExtraItem } from "#lib/components/ShareMenu.svelte";
 import {
 	episodeRoomChipLabels,
 	episodeRoomEntryState,
@@ -253,11 +254,68 @@ const myListLabel = $derived.by(() => {
 let showUserListModal = $state(false);
 let recommendModalOpen = $state(false);
 let collectionModalOpen = $state(false);
+
+// 題名の右の「…」。ログイン中は、共有のほかに「ルームをミュート」を並べる（流れてくる前にミュートしておく入口）
+let roomMuteModalOpen = $state(false);
+let roomMuted = $state(untrack(() => data.roomMuted));
+let roomUnmuteNote = $state<"" | "done" | "failed">("");
+$effect(() => {
+	roomMuted = data.roomMuted;
+});
+
+// ミュートの画面を開いたときの作品。応答が返る前に別の作品へ移っていたら、移った先の表示には反映しない
+// （ページは作品の間で使い回される）
+let roomMuteAnimeId = "";
+function openRoomMute() {
+	roomMuteAnimeId = data.anime.id;
+	roomMuteModalOpen = true;
+}
+function onRoomMuted() {
+	if (data.anime.id === roomMuteAnimeId) roomMuted = true;
+}
+
+async function unmuteRoom() {
+	const animeId = data.anime.id;
+	let ok = false;
+	try {
+		const res = await fetch(`/api/mutes/rooms?kind=anime&id=${encodeURIComponent(animeId)}`, {
+			method: "DELETE",
+		});
+		ok = res.ok;
+	} catch {
+		ok = false;
+	}
+	if (data.anime.id !== animeId) return;
+	if (ok) roomMuted = false;
+	// 結果を項目の文字で見せる。メニューが閉じたあとで元の文字に戻す
+	roomUnmuteNote = ok ? "done" : "failed";
+	setTimeout(() => (roomUnmuteNote = ""), 1500);
+}
+
+const moreItems = $derived.by((): ShareMenuExtraItem[] => {
+	if (roomUnmuteNote === "done") {
+		return [{ icon: "i-lucide-check", label: "ミュートを解除しました", onSelect: () => {} }];
+	}
+	if (roomUnmuteNote === "failed") {
+		return [{ icon: "i-lucide-circle-alert", label: "解除できませんでした", onSelect: () => {} }];
+	}
+	if (roomMuted) {
+		return [{ icon: "i-lucide-volume-2", label: "ルームのミュートを解除", onSelect: unmuteRoom, linger: true }];
+	}
+	return [
+		{
+			icon: "i-lucide-volume-x",
+			label: "ルームをミュート",
+			onSelect: openRoomMute,
+		},
+	];
+});
 // 別の作品へ移ったら閉じる（ページが使い回されると、前の作品のチェック状態のまま新しい作品に保存してしまう）
 $effect(() => {
 	void data.anime.id;
 	untrack(() => {
 		collectionModalOpen = false;
+		roomMuteModalOpen = false;
 		myListStatusOpen = false;
 	});
 });
@@ -503,7 +561,12 @@ $effect(() => {
 						<p class="anime-title-en">{data.anime.title_en}</p>
 					{/if}
 				</div>
-				<ShareMenu title={data.anime.title} variant="icon" />
+				<!-- ログイン中は「…」にして、共有と「ルームをミュート」をまとめる。未ログインは共有だけなので、共有の記号のまま -->
+				{#if data.user}
+					<ShareMenu title={data.anime.title} variant="more" extraItems={moreItems} />
+				{:else}
+					<ShareMenu title={data.anime.title} variant="icon" />
+				{/if}
 			</div>
 			<!-- 押せない情報（放送状態・種別・話数・放送期間）は「·」で区切った文字にし、放送状態は色の点で示す。
 			     シーズン（一覧へのリンク）は放送期間の言い直しになるので、作品情報のタグの段に置く（#707） -->
@@ -1821,6 +1884,14 @@ $effect(() => {
 		onclose={() => {
 			myListStatusOpen = false;
 		}}
+	/>
+{/if}
+
+{#if roomMuteModalOpen && data.user}
+	<RoomMuteModal
+		target={{ kind: "anime", id: data.anime.id, title: data.anime.title }}
+		onclose={() => (roomMuteModalOpen = false)}
+		onmuted={onRoomMuted}
 	/>
 {/if}
 

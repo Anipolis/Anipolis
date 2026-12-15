@@ -801,3 +801,81 @@ describe("実況ルームの返信の続き（#325）", () => {
 		expect(target.querySelector(".post-footer .reaction-count-static")?.textContent).toBe("2");
 	});
 });
+
+describe("ルームのミュート（投稿の「…」）", () => {
+	function openMoreMenu(target: HTMLElement) {
+		target.querySelector<HTMLButtonElement>('[aria-label="その他の操作"]')?.click();
+	}
+	const muteItem = (target: HTMLElement) =>
+		[...target.querySelectorAll<HTMLButtonElement>(".post-kebab-item")].find(
+			(item) => item.textContent?.trim() === "このルームをミュート",
+		);
+
+	it("タイムラインのルームの投稿からミュートすると、同じルームの行をその場で隠す", async () => {
+		let sent: FormData | null = null;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+				sent = init?.body as FormData;
+				return Response.json({ ok: true, active: true });
+			}),
+		);
+		cleanup.push(async () => {
+			vi.unstubAllGlobals();
+		});
+		const target = document.body.appendChild(document.createElement("div"));
+		const other = document.body.appendChild(document.createElement("div"));
+		// 他人のルームの投稿（作品 42）を2件。片方からミュートすると、もう片方も隠れる
+		const first = mount(PostRow, { target, props: { post: fixturePost(2), currentUserId: "preview-user-0" } });
+		const second = mount(PostRow, {
+			target: other,
+			props: { post: fixturePost(4), currentUserId: "preview-user-0" },
+		});
+		cleanup.push(() => unmount(first));
+		cleanup.push(() => unmount(second));
+		await tick();
+		openMoreMenu(target);
+		await tick();
+		muteItem(target)?.click();
+		await tick();
+		expect(document.querySelector("#room-mute-modal-title")?.textContent).toBe("ルームをミュート");
+		[...document.querySelectorAll<HTMLButtonElement>(".room-mute-footer .btn-primary")]
+			.find((button) => button.textContent?.trim() === "ミュートする")
+			?.click();
+		await vi.waitFor(
+			() => expect(other.querySelector(".post-row")?.classList.contains("post-row--muted-away")).toBe(true),
+			{ timeout: 3000 },
+		);
+		expect(target.querySelector(".post-row")?.classList.contains("post-row--muted-away")).toBe(true);
+		const body = sent as FormData | null;
+		expect(body?.get("kind")).toBe("anime");
+		expect(body?.get("id")).toBe("42");
+		expect(body?.get("mode")).toBe("always");
+	});
+
+	it("ルームの中の投稿と自分の投稿には出さない", async () => {
+		const target = document.body.appendChild(document.createElement("div"));
+		const inRoom = mount(PostRow, {
+			target,
+			props: { post: fixturePost(2), currentUserId: "preview-user-0", insideRoom: true, defaultOpen: true },
+		});
+		cleanup.push(() => unmount(inRoom));
+		await tick();
+		openMoreMenu(target);
+		await tick();
+		expect(target.querySelector(".post-kebab-item")).not.toBeNull();
+		expect(muteItem(target)).toBeUndefined();
+
+		const own = document.body.appendChild(document.createElement("div"));
+		const ownRow = mount(PostRow, {
+			target: own,
+			props: { post: fixturePost(0), currentUserId: "preview-user-0" },
+		});
+		cleanup.push(() => unmount(ownRow));
+		await tick();
+		openMoreMenu(own);
+		await tick();
+		expect(own.querySelector(".post-kebab-item")).not.toBeNull();
+		expect(muteItem(own)).toBeUndefined();
+	});
+});

@@ -1808,12 +1808,10 @@ export async function removeAnimeMute(supabase: SupabaseClient<Database>, userId
 }
 
 /**
- * settings/mutes のイベントミュート追加フォームを処理する。
+ * イベントをミュートする（投稿の「…」から）。
  * イベントは再放送がないため one-shot（常にミュート＝そのイベントの投稿を恒久的に非表示）。
  */
-export async function updateEventMuteAction(request: Request, supabase: SupabaseClient<Database>, userId: string) {
-	const form = await request.formData();
-	const eventId = (form.get("event_id") as string | null)?.trim() ?? "";
+export async function upsertEventMute(supabase: SupabaseClient<Database>, userId: string, eventId: string) {
 	if (!eventId) return fail(400, { message: "イベントが見つかりません" });
 
 	const { error } = await supabase
