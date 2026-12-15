@@ -55,6 +55,7 @@ import type {
 	UserAnimeEntry,
 } from "#lib/types.ts";
 import { toPost } from "#lib/types.ts";
+import { isUnwatchedEpisodePost, unwatchedEpisodeCandidateAnimeIds } from "#lib/unwatched-episodes.ts";
 import { animeIsScheduledForRoomDate } from "#lib/utils/broadcast-room.ts";
 import { escapeIlikePattern } from "#lib/utils/search.ts";
 
@@ -456,6 +457,59 @@ function getMutedUserIdsCached(supabase: SupabaseClient<Database>, userId: strin
 	return entry.mutedUserIds;
 }
 
+// 222 の表と関数は、本番に流してから型ファイル（database.types.ts）を作り直す。それまでは形をここに書く
+type UnwatchedEpisodeClient = {
+	rpc(
+		fn: "get_unwatched_episode_limits",
+		args: { p_anime_ids: number[] },
+	): PromiseLike<{ data: { anime_id: number; watched_through: number }[] | null; error: PostgrestError | null }>;
+	from(table: "user_timeline_settings"): {
+		select(columns: "hide_unwatched_episodes"): {
+			eq(
+				column: "user_id",
+				value: string,
+			): {
+				maybeSingle(): PromiseLike<{
+					data: { hide_unwatched_episodes: boolean } | null;
+					error: PostgrestError | null;
+				}>;
+			};
+		};
+	};
+};
+
+/**
+ * まだ見ていない話数の実況を隠す設定（222）がオンのとき、渡した作品のうち対象の作品と
+ * 「ここまで見た」通算の話数を返す。設定がオフ・対象なし・取れなかったときは空（何も隠さない）
+ */
+async function getUnwatchedEpisodeLimits(
+	supabase: SupabaseClient<Database>,
+	animeIds: number[],
+): Promise<Map<string, number>> {
+	const limits = new Map<string, number>();
+	if (animeIds.length === 0) return limits;
+	const { data, error } = await (supabase as unknown as UnwatchedEpisodeClient).rpc("get_unwatched_episode_limits", {
+		p_anime_ids: animeIds,
+	});
+	if (error) {
+		logQueryFailure("getUnwatchedEpisodeLimits", error);
+		return limits;
+	}
+	for (const row of data ?? []) limits.set(String(row.anime_id), row.watched_through);
+	return limits;
+}
+
+/** まだ見ていない話数の実況を隠す設定（222）がオンか。行が無ければオフ */
+export async function getHideUnwatchedEpisodes(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
+	const { data, error } = await (supabase as unknown as UnwatchedEpisodeClient)
+		.from("user_timeline_settings")
+		.select("hide_unwatched_episodes")
+		.eq("user_id", userId)
+		.maybeSingle();
+	if (error) logQueryFailure("getHideUnwatchedEpisodes", error);
+	return data?.hide_unwatched_episodes ?? false;
+}
+
 /**
  * rawPost 配列に like_count / repost_count / reply_count / liked_by_me / reposted_by_me を付加して
  * Post[] に変換する共通ヘルパー。
@@ -545,13 +599,25 @@ export async function enrichPostsWithCounts(
 		}
 	}
 
-	const [mutedWords, mutedRoomAnimeIds, mutedEventIds, blockedUserIds, mutedUserIds] = await Promise.all([
-		mutedWordsPromise,
-		mutedRoomAnimeIdsPromise,
-		mutedEventIdsPromise,
-		blockedUserIdsPromise,
-		mutedUserIdsPromise,
-	]);
+	// まだ見ていない話数の実況（222）。入室中のルームと、自分のブックマーク・いいねの一覧では隠さない。
+	// 引用枠の中身も確かめるので、引用元を取ったあとに問い合わせる
+	const unwatchedLimitsPromise =
+		userId && !options.includeMutedRoomPosts && !options.includeMutedUsers
+			? getUnwatchedEpisodeLimits(
+					supabase,
+					unwatchedEpisodeCandidateAnimeIds([...rawPosts, ...quotedPostMap.values()], userId),
+				)
+			: Promise.resolve(new Map<string, number>());
+
+	const [mutedWords, mutedRoomAnimeIds, mutedEventIds, blockedUserIds, mutedUserIds, unwatchedLimits] =
+		await Promise.all([
+			mutedWordsPromise,
+			mutedRoomAnimeIdsPromise,
+			mutedEventIdsPromise,
+			blockedUserIdsPromise,
+			mutedUserIdsPromise,
+			unwatchedLimitsPromise,
+		]);
 	// キャッシュの Set は同じリクエストの他の一覧でも使うので、書き換えずに写して外す
 	const hiddenAuthorIds = options.showMutedUserId
 		? new Set([...mutedUserIds].filter((id) => id !== options.showMutedUserId))
@@ -562,6 +628,14 @@ export async function enrichPostsWithCounts(
 		for (const raw of rawPosts) {
 			const quoted = Array.isArray(raw.quoted_post) ? raw.quoted_post[0] : raw.quoted_post;
 			if (quoted && blockedUserIds.has(quoted.user_id)) raw.quoted_post = null;
+		}
+	}
+
+	// 引用先がまだ見ていない話数の実況なら、引用枠を落とす（引用した投稿の本文だけ残す）
+	if (unwatchedLimits.size > 0) {
+		for (const raw of rawPosts) {
+			const quoted = Array.isArray(raw.quoted_post) ? raw.quoted_post[0] : raw.quoted_post;
+			if (quoted && isUnwatchedEpisodePost(quoted, unwatchedLimits, userId)) raw.quoted_post = null;
 		}
 	}
 
@@ -578,7 +652,8 @@ export async function enrichPostsWithCounts(
 				post.anime_id != null &&
 				mutedRoomAnimeIds.has(String(post.anime_id))
 			) &&
-			!(post.event_id != null && mutedEventIds.has(String(post.event_id))),
+			!(post.event_id != null && mutedEventIds.has(String(post.event_id))) &&
+			!isUnwatchedEpisodePost(post, unwatchedLimits, userId),
 	);
 
 	if (visibleRawPosts.length === 0) return [];

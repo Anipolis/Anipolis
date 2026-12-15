@@ -3,6 +3,7 @@ import {
 	parsePositiveInt,
 	removeAnimeMuteAction,
 	removeEventMuteAction,
+	setHideUnwatchedEpisodesAction,
 	unmuteUserAction,
 	updateAnimeMuteAction,
 } from "#lib/server/actions.ts";
@@ -10,6 +11,7 @@ import {
 	getAnimeMuteCandidate,
 	getAnimeMutes,
 	getEventMutes,
+	getHideUnwatchedEpisodes,
 	getMutedProfiles,
 	getMutedWordRows,
 } from "#lib/server/queries.ts";
@@ -20,11 +22,12 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const { user } = await safeGetSession();
 	if (!user) redirectToLogin(url);
 
-	const [mutedWords, mutes, eventMutes, mutedUsers] = await Promise.all([
+	const [mutedWords, mutes, eventMutes, mutedUsers, hideUnwatchedEpisodes] = await Promise.all([
 		getMutedWordRows(supabase, user.id),
 		getAnimeMutes(supabase, user.id),
 		getEventMutes(supabase, user.id),
 		getMutedProfiles(supabase, user.id),
+		getHideUnwatchedEpisodes(supabase, user.id),
 	]);
 
 	const parsedAnimeId = parsePositiveInt(url.searchParams.get("anime_id"));
@@ -34,7 +37,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		virtualAnime = await getAnimeMuteCandidate(supabase, Number(stagedAnimeId));
 	}
 
-	return { mutedWords, mutes, eventMutes, mutedUsers, virtualAnime, stagedAnimeId };
+	return { mutedWords, mutes, eventMutes, mutedUsers, hideUnwatchedEpisodes, virtualAnime, stagedAnimeId };
 };
 
 export const actions: Actions = {
@@ -92,6 +95,12 @@ export const actions: Actions = {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { message: "ログインが必要です" });
 		return removeAnimeMuteAction(request, supabase, user.id);
+	},
+
+	setHideUnwatchedEpisodes: async ({ request, locals: { supabase, safeGetSession } }) => {
+		const { user } = await safeGetSession();
+		if (!user) return fail(401, { message: "ログインが必要です" });
+		return setHideUnwatchedEpisodesAction(request, supabase, user.id);
 	},
 
 	removeEventMute: async ({ request, locals: { supabase, safeGetSession } }) => {
