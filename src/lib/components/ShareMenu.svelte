@@ -1,3 +1,15 @@
+<script lang="ts" module>
+/** 「…」のメニュー（variant="more"）に、共有のほかに並べる操作 */
+export interface ShareMenuExtraItem {
+	/** 記号のクラス（i-lucide-…） */
+	icon: string;
+	label: string;
+	onSelect: () => void | Promise<void>;
+	/** true なら、終わったあと結果（label の変化）を少し見せてから閉じる。false は押したらすぐ閉じる */
+	linger?: boolean;
+}
+</script>
+
 <script lang="ts">
 import { canonicalUrl, shareText, toAbsoluteUrl, xIntentUrl } from "#lib/seo.ts";
 import { page } from "$app/state";
@@ -9,20 +21,24 @@ import { page } from "$app/state";
  * - url: 共有するページ。省略時は今のページ（クエリと # を除く）
  * - title: 共有文の題名（「… - Anipolis」の形にそろえる）
  * - variant: "button" は枠つきのボタン、"icon" は同じ記号だけの丸いボタン（名前は aria-label で伝える）。
+ *   "more" は「…」の丸いボタンで、共有のほかの操作（extraItems）も同じメニューに並べる。共有シートは「共有」の項目から開く。
  *   投稿の共有は、投稿の「…」メニュー（PostMoreMenu）が受け持つ
  */
+
 let {
 	url = null,
 	title,
 	label = "共有",
 	variant = "button",
 	placement = "below",
+	extraItems = [],
 }: {
 	url?: string | null;
 	title: string;
 	label?: string;
-	variant?: "button" | "icon";
+	variant?: "button" | "icon" | "more";
 	placement?: "below" | "above";
+	extraItems?: ShareMenuExtraItem[];
 } = $props();
 
 let open = $state(false);
@@ -42,8 +58,31 @@ function prefersNativeShare(): boolean {
 	);
 }
 
+// 「…」のメニューでは、指で操作する端末は「共有」の1項目にまとめる（投稿の「…」と同じ）
+const nativeShareItem = $derived(open && variant === "more" && prefersNativeShare());
+const triggerLabel = $derived(variant === "more" ? "その他の操作" : label);
+
+async function shareNatively() {
+	close();
+	try {
+		await navigator.share({ title: text, url: shareUrl });
+	} catch {
+		// 共有シートを閉じただけなら何もしない
+	}
+}
+
+async function runExtra(item: ShareMenuExtraItem) {
+	if (!item.linger) {
+		close();
+		void item.onSelect();
+		return;
+	}
+	await item.onSelect();
+	setTimeout(close, 1200);
+}
+
 async function handleClick() {
-	if (prefersNativeShare()) {
+	if (variant !== "more" && prefersNativeShare()) {
 		try {
 			await navigator.share({ title: text, url: shareUrl });
 			return;
@@ -85,39 +124,52 @@ function handleKeydown(event: KeyboardEvent) {
 <span class="share-menu">
 	<button
 		type="button"
-		class={variant === "icon"
-			? "btn btn-secondary share-menu-trigger share-menu-trigger--icon"
-			: "btn btn-secondary share-menu-trigger"}
+		class={variant === "button"
+			? "btn btn-secondary share-menu-trigger"
+			: "btn btn-secondary share-menu-trigger share-menu-trigger--icon"}
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label={variant === "button" ? undefined : label}
-		title={variant === "button" ? undefined : label}
+		aria-label={variant === "button" ? undefined : triggerLabel}
+		title={variant === "button" ? undefined : triggerLabel}
 		onclick={handleClick}
 	>
-		<span class="i-lucide-share-2" aria-hidden="true"></span>
+		<span class={variant === "more" ? "i-lucide-ellipsis" : "i-lucide-share-2"} aria-hidden="true"></span>
 		{#if variant === "button"}
 			{label}
 		{/if}
 	</button>
 
 	{#if open}
-		<button type="button" class="share-menu-backdrop" aria-label="共有メニューを閉じる" onclick={close}></button>
+		<button type="button" class="share-menu-backdrop" aria-label="メニューを閉じる" onclick={close}></button>
 		<div class="share-menu-dropdown" class:share-menu-dropdown--above={placement === "above"} role="menu">
-			<button type="button" class="share-menu-item" role="menuitem" onclick={copyLink}>
-				<span class={copied ? "i-lucide-check" : "i-lucide-link"} aria-hidden="true"></span>
-				{copied ? "コピーしました" : "リンクをコピー"}
-			</button>
-			<a
-				class="share-menu-item"
-				role="menuitem"
-				href={xIntentUrl(text, shareUrl)}
-				target="_blank"
-				rel="noopener noreferrer"
-				onclick={close}
-			>
-				<span class="i-lucide-forward" aria-hidden="true"></span>
-				X でポスト
-			</a>
+			{#if nativeShareItem}
+				<button type="button" class="share-menu-item" role="menuitem" onclick={shareNatively}>
+					<span class="i-lucide-share-2" aria-hidden="true"></span>
+					共有
+				</button>
+			{:else}
+				<button type="button" class="share-menu-item" role="menuitem" onclick={copyLink}>
+					<span class={copied ? "i-lucide-check" : "i-lucide-link"} aria-hidden="true"></span>
+					{copied ? "コピーしました" : "リンクをコピー"}
+				</button>
+				<a
+					class="share-menu-item"
+					role="menuitem"
+					href={xIntentUrl(text, shareUrl)}
+					target="_blank"
+					rel="noopener noreferrer"
+					onclick={close}
+				>
+					<span class="i-lucide-forward" aria-hidden="true"></span>
+					X でポスト
+				</a>
+			{/if}
+			{#each extraItems as item (item.icon)}
+				<button type="button" class="share-menu-item" role="menuitem" onclick={() => runExtra(item)}>
+					<span class={item.icon} aria-hidden="true"></span>
+					{item.label}
+				</button>
+			{/each}
 		</div>
 	{/if}
 </span>
@@ -195,6 +247,10 @@ function handleKeydown(event: KeyboardEvent) {
 .share-menu-item:hover,
 .share-menu-item:focus-visible {
 	background: var(--color-bg-hover);
+}
+
+.share-menu-item [class^="i-lucide"] {
+	flex-shrink: 0;
 }
 
 .share-menu-item + .share-menu-item {

@@ -348,8 +348,9 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 						ミュートしたルームの投稿を、タイムラインに表示しません。
 						<InfoTip label="ルームミュート">
 							<p>
-								期間は、ここで設定したときはその日から、カレンダーで設定したときは放送日から数えます。
+								タイムラインに流れてきたルームの投稿の「…」か、作品のページの「…」からミュートできます。
 							</p>
+							<p>期間は、設定した日から数えます。</p>
 							<p>「毎週繰り返す」にすると、毎週の放送日から同じ日数だけミュートします。</p>
 							<p>ルームの中ではミュート中も投稿が見え、通知も届きます。</p>
 						</InfoTip>
@@ -386,7 +387,9 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 					{/if}
 
 					{#if data.mutes.length === 0 && data.eventMutes.length === 0 && !data.virtualAnime}
-						<p class="mute-empty">ミュート中のルームはありません。</p>
+						<p class="mute-empty">
+							ミュート中のルームはありません。タイムラインに流れてきたルームの投稿の「…」か、作品のページの「…」からミュートできます。
+						</p>
 					{:else if data.mutes.length > 0}
 						<div class="mute-items-list">
 							{#each data.mutes as mute (mute.anime_id)}

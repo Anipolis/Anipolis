@@ -14,6 +14,7 @@ import PostReplies from "./post/PostReplies.svelte";
 import PostReplyForm from "./post/PostReplyForm.svelte";
 import PostText from "./post/PostText.svelte";
 import { PostController } from "./post/post-controller.svelte";
+import { isRoomMutedEventFor, ROOM_MUTED_EVENT } from "./post/room-mute.ts";
 import ReactionErrorNotice from "./ReactionErrorNotice.svelte";
 import UserAvatar from "./UserAvatar.svelte";
 
@@ -147,6 +148,18 @@ function toggleActions() {
 	if (expanded) onExpand?.();
 }
 
+// タイムラインの行は、この投稿のルームをミュートしたら、その場で隠す（読み直すと一覧から外れている）。
+// ルームの中ではミュート中も投稿が見えるので隠さない
+let mutedAway = $state(false);
+$effect(() => {
+	if (insideRoom) return;
+	const hide = (event: Event) => {
+		if (isRoomMutedEventFor(event, post)) mutedAway = true;
+	};
+	window.addEventListener(ROOM_MUTED_EVENT, hide);
+	return () => window.removeEventListener(ROOM_MUTED_EVENT, hide);
+});
+
 function handleKeydown(event: KeyboardEvent) {
 	// 返信を書いている途中の Esc では閉じない
 	if (event.key === "Escape" && !(event.target instanceof HTMLTextAreaElement)) showActions = false;
@@ -160,6 +173,7 @@ function handleKeydown(event: KeyboardEvent) {
 <!-- biome-ignore lint/a11y/useKeyWithClickEvents: 行内のボタンで操作できるため、行全体のクリックは補助 -->
 <article
 	class="post-row"
+	class:post-row--muted-away={mutedAway}
 	class:post-row--room={insideRoom}
 	class:post-row--join-previous={joinPrevious}
 	class:post-row--join-next={joinNext}
@@ -218,7 +232,13 @@ function handleKeydown(event: KeyboardEvent) {
 			{/if}
 			{#if menuInHead}
 				<!-- ブックマーク・共有・削除／通報は「…」のメニューにまとめる -->
-				<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" direction="down" />
+				<PostMoreMenu
+					{controller}
+					url={permalink}
+					title="{displayName}の投稿"
+					direction="down"
+					canMuteRoom={!insideRoom}
+				/>
 			{/if}
 		</div>
 	{/if}
@@ -261,7 +281,7 @@ function handleKeydown(event: KeyboardEvent) {
 					<div class="post-row-actions-end">{@render actionsEnd()}</div>
 				{/if}
 				{#if !menuInHead}
-					<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" />
+					<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" canMuteRoom={!insideRoom} />
 				{/if}
 			</div>
 		{/if}
@@ -297,6 +317,11 @@ function handleKeydown(event: KeyboardEvent) {
 </article>
 
 <style>
+/* ミュートしたルームの投稿。行ごと消す */
+.post-row.post-row--muted-away {
+	display: none;
+}
+
 .post-row {
 	--post-row-pad-x: 12px;
 	--post-row-avatar: 28px;
