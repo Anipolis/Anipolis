@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import { trackFormChanges } from "#lib/actions/trackFormChanges.ts";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
+import ToggleSwitch from "#lib/components/ToggleSwitch.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import type { AnimeMute, EventMute } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
@@ -12,6 +13,22 @@ import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
+
+// ルーム tab: まだ見ていない話数の実況を隠す（222）。切り替えたらすぐ保存し、読み直した値にそろえる
+let hideUnwatched = $state(untrack(() => data.hideUnwatchedEpisodes));
+let hideUnwatchedSaving = $state(false);
+$effect(() => {
+	hideUnwatched = data.hideUnwatchedEpisodes;
+});
+const hideUnwatchedSubmit: SubmitFunction = () => {
+	hideUnwatchedSaving = true;
+	return async ({ update }) => {
+		await update({ reset: false });
+		hideUnwatchedSaving = false;
+		// 失敗したらサーバーの値へ巻き戻す（エラーは上の枠に出る）
+		hideUnwatched = data.hideUnwatchedEpisodes;
+	};
+};
 
 // ワード tab
 let word = $state("");
@@ -297,6 +314,36 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 				{/if}
 
 				<section class="settings-section">
+					<form
+						method="POST"
+						action="?/setHideUnwatchedEpisodes"
+						use:enhance={hideUnwatchedSubmit}
+						class="unwatched-toggle"
+					>
+						<span class="unwatched-toggle-text">
+							<span class="with-info-tip">
+								<strong>まだ見ていない話数の実況を隠す</strong>
+								<InfoTip label="まだ見ていない話数の実況を隠す">
+									<p>
+										マイリストの話数の記録より先の話数ルームの投稿を、タイムラインに表示しません。見た話数を記録すると表示されます。
+									</p>
+									<p>対象は、マイリストで「視聴中」「視聴予定」「中断」にしている作品です。</p>
+									<p>ルームの中では、これまでどおり投稿が見えます。自分の投稿は隠れません。</p>
+								</InfoTip>
+							</span>
+							<small>ネタバレを避けたいときに。作品ごとの設定は要りません。</small>
+						</span>
+						<ToggleSwitch
+							name="hide_unwatched_episodes"
+							bind:checked={hideUnwatched}
+							disabled={hideUnwatchedSaving}
+							label="まだ見ていない話数の実況を隠す"
+							onchange={(event) => (event.currentTarget as HTMLInputElement).form?.requestSubmit()}
+						/>
+					</form>
+				</section>
+
+				<section class="settings-section">
 					<div class="settings-section-desc">
 						ミュートしたルームの投稿を、タイムラインに表示しません。
 						<InfoTip label="ルームミュート">
@@ -417,6 +464,23 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 </div>
 
 <style>
+/* 鍵アカウントのスイッチ（PrivacyToggles）と同じ並び */
+.unwatched-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+.unwatched-toggle-text strong,
+.unwatched-toggle-text small {
+	display: block;
+}
+.unwatched-toggle-text small {
+	margin-top: 2px;
+	color: var(--color-text-muted);
+	font-size: 0.82rem;
+}
+
 .mute-user {
 	display: flex;
 	align-items: center;

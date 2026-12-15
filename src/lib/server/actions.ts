@@ -1826,6 +1826,30 @@ export async function updateEventMuteAction(request: Request, supabase: Supabase
 	return { eventMuteSuccess: true };
 }
 
+/** settings/mutes の「まだ見ていない話数の実況を隠す」（222）を切り替える */
+export async function setHideUnwatchedEpisodesAction(
+	request: Request,
+	supabase: SupabaseClient<Database>,
+	userId: string,
+) {
+	const form = await request.formData();
+	const record = {
+		user_id: userId,
+		hide_unwatched_episodes: form.get("hide_unwatched_episodes") === "on",
+		updated_at: new Date().toISOString(),
+	};
+	// 222 の表は、本番に流してから型ファイルを作り直す。それまでは形をここに書く
+	const table = supabase.from("user_timeline_settings" as never) as unknown as {
+		upsert: (value: typeof record, options: { onConflict: string }) => PromiseLike<{ error: unknown }>;
+	};
+	const { error } = await table.upsert(record, { onConflict: "user_id" });
+	if (error) {
+		console.error("timeline settings upsert error:", error);
+		return fail(500, { message: "設定を保存できませんでした" });
+	}
+	return { timelineSettingsSuccess: true };
+}
+
 /** settings/mutes のイベントミュート解除フォームを処理する */
 export async function removeEventMuteAction(request: Request, supabase: SupabaseClient<Database>, userId: string) {
 	const form = await request.formData();
