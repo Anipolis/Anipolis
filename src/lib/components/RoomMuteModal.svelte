@@ -39,8 +39,8 @@ async function submit() {
 			done = true;
 			// 「ミュートしました」を見せてから閉じる
 			setTimeout(() => {
-				onclose();
 				onmuted?.(body.active !== false);
+				onclose();
 			}, 900);
 		}
 	} catch {

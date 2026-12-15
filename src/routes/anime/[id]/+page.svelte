@@ -263,16 +263,29 @@ $effect(() => {
 	roomMuted = data.roomMuted;
 });
 
+// ミュートの画面を開いたときの作品。応答が返る前に別の作品へ移っていたら、移った先の表示には反映しない
+// （ページは作品の間で使い回される）
+let roomMuteAnimeId = "";
+function openRoomMute() {
+	roomMuteAnimeId = data.anime.id;
+	roomMuteModalOpen = true;
+}
+function onRoomMuted() {
+	if (data.anime.id === roomMuteAnimeId) roomMuted = true;
+}
+
 async function unmuteRoom() {
+	const animeId = data.anime.id;
 	let ok = false;
 	try {
-		const res = await fetch(`/api/mutes/rooms?kind=anime&id=${encodeURIComponent(data.anime.id)}`, {
+		const res = await fetch(`/api/mutes/rooms?kind=anime&id=${encodeURIComponent(animeId)}`, {
 			method: "DELETE",
 		});
 		ok = res.ok;
 	} catch {
 		ok = false;
 	}
+	if (data.anime.id !== animeId) return;
 	if (ok) roomMuted = false;
 	// 結果を項目の文字で見せる。メニューが閉じたあとで元の文字に戻す
 	roomUnmuteNote = ok ? "done" : "failed";
@@ -293,9 +306,7 @@ const moreItems = $derived.by((): ShareMenuExtraItem[] => {
 		{
 			icon: "i-lucide-volume-x",
 			label: "ルームをミュート",
-			onSelect: () => {
-				roomMuteModalOpen = true;
-			},
+			onSelect: openRoomMute,
 		},
 	];
 });
@@ -1880,7 +1891,7 @@ $effect(() => {
 	<RoomMuteModal
 		target={{ kind: "anime", id: data.anime.id, title: data.anime.title }}
 		onclose={() => (roomMuteModalOpen = false)}
-		onmuted={() => (roomMuted = true)}
+		onmuted={onRoomMuted}
 	/>
 {/if}
 
