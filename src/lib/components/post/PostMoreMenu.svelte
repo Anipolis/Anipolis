@@ -5,6 +5,7 @@ import { visibleBounds } from "#lib/utils/visible-bounds.ts";
 import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import type { PostController } from "./post-controller.svelte";
+import { announceRoomMuted, requestRoomMute } from "./room-mute.ts";
 
 /**
  * 投稿の「…」メニュー。使う回数の少ない操作（ブックマーク・共有・削除／通報）をまとめ、
@@ -66,6 +67,22 @@ function toggle() {
 function close() {
 	open = false;
 	copied = false;
+	muteNote = "";
+}
+
+// 「このルームをミュート」は押したらすぐミュートする（確認は出さない。相手には伝わらず、設定のミュート設定で解除できる）。
+// 結果を項目の文字で見せてから閉じ、ミュートできていたら画面に出ている同じルームの投稿を隠す
+let muteNote = $state<"" | "sending" | "done" | "failed">("");
+async function muteRoom() {
+	const target = controller.roomMuteTarget;
+	if (!target || muteNote) return;
+	muteNote = "sending";
+	const ok = await requestRoomMute(target);
+	muteNote = ok ? "done" : "failed";
+	setTimeout(() => {
+		close();
+		if (ok) announceRoomMuted(target);
+	}, 900);
 }
 
 async function share() {
@@ -200,17 +217,19 @@ function handleKeydown(event: KeyboardEvent) {
 				</button>
 			{:else if controller.isLoggedIn}
 				{#if canMuteRoom && controller.roomMuteTarget}
-					<button
-						type="button"
-						class="post-kebab-item"
-						role="menuitem"
-						onclick={() => {
-							close();
-							controller.roomMuteModalOpen = true;
-						}}
-					>
-						<span class="i-lucide-volume-x" aria-hidden="true"></span>
-						{controller.roomMuteTarget.kind === "event" ? "このイベントをミュート" : "このルームをミュート"}
+					<button type="button" class="post-kebab-item" role="menuitem" onclick={muteRoom}>
+						{#if muteNote === "done"}
+							<span class="i-lucide-check" aria-hidden="true"></span>
+							ミュートしました
+						{:else if muteNote === "failed"}
+							<span class="i-lucide-circle-alert" aria-hidden="true"></span>
+							ミュートできませんでした
+						{:else}
+							<span class="i-lucide-volume-x" aria-hidden="true"></span>
+							{controller.roomMuteTarget.kind === "event"
+								? "このイベントをミュート"
+								: "このルームをミュート"}
+						{/if}
 					</button>
 				{/if}
 				<button

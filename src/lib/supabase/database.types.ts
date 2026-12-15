@@ -3923,6 +3923,33 @@ export type Database = {
 					},
 				];
 			};
+			user_timeline_settings: {
+				Row: {
+					hide_unwatched_episodes: boolean;
+					updated_at: string;
+					user_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					hide_unwatched_episodes?: boolean;
+					updated_at?: string;
+					user_id: string;
+				};
+				Update: {
+					hide_unwatched_episodes?: boolean;
+					updated_at?: string;
+					user_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "user_timeline_settings_user_id_fkey";
+						columns: ["user_id"];
+						isOneToOne: true;
+						referencedRelation: "profiles";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 		};
 		Views: {
 			anime_list_genre_ranked: {
@@ -4475,6 +4502,13 @@ export type Database = {
 				Returns: {
 					name: string;
 					post_count: number;
+				}[];
+			};
+			get_unwatched_episode_limits: {
+				Args: { p_anime_ids: number[] };
+				Returns: {
+					anime_id: number;
+					watched_through: number;
 				}[];
 			};
 			has_beta_write_access: {

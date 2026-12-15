@@ -1,13 +1,11 @@
 import type { Post } from "#lib/types.ts";
 
 /**
- * タイムラインに流れてきたルームの投稿から、そのルームをミュートする（投稿の「…」）。
+ * タイムラインに流れてきたルームの投稿から、そのルームをミュートする（投稿の「…」）。作品詳細の「…」からも同じ。
+ * 押したらすぐ、解除するまで常にミュート（期間は選ばせない。ネタバレ防止は「まだ見ていない話数の実況を隠す」が受け持つ）。
  * ミュートが隠すのは、作品のルーム（放送枠・話数ルーム）とイベントの投稿だけ。作品を引用しただけの投稿は対象にならない
  */
 export type RoomMuteTarget = { kind: "anime" | "event"; id: string; title: string };
-
-/** 作品のルームのミュートの期間。always = 常に、after3 = 毎週、放送日から3日間 */
-export type RoomMuteMode = "always" | "after3";
 
 export const ROOM_MUTED_EVENT = "anipolis:room-muted";
 
@@ -30,4 +28,27 @@ export function isRoomMutedEventFor(event: Event, post: Post): boolean {
 	const detail = (event as CustomEvent<{ kind?: string; id?: string }>).detail;
 	const target = getRoomMuteTarget(post);
 	return !!target && !!detail && detail.kind === target.kind && detail.id === target.id;
+}
+
+/** ルームをミュートする。できたら true */
+export async function requestRoomMute(target: Pick<RoomMuteTarget, "kind" | "id">): Promise<boolean> {
+	try {
+		const fd = new FormData();
+		fd.append("kind", target.kind);
+		fd.append("id", target.id);
+		const res = await fetch("/api/mutes/rooms", { method: "POST", body: fd });
+		return res.ok;
+	} catch {
+		return false;
+	}
+}
+
+/** 作品のルームのミュートを解除する。できたら true */
+export async function requestRoomUnmute(animeId: string): Promise<boolean> {
+	try {
+		const res = await fetch(`/api/mutes/rooms?kind=anime&id=${encodeURIComponent(animeId)}`, { method: "DELETE" });
+		return res.ok;
+	} catch {
+		return false;
+	}
 }

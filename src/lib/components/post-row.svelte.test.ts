@@ -817,7 +817,7 @@ describe("ルームのミュート（投稿の「…」）", () => {
 			"fetch",
 			vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
 				sent = init?.body as FormData;
-				return Response.json({ ok: true, active: true });
+				return Response.json({ ok: true });
 			}),
 		);
 		cleanup.push(async () => {
@@ -838,10 +838,10 @@ describe("ルームのミュート（投稿の「…」）", () => {
 		await tick();
 		muteItem(target)?.click();
 		await tick();
-		expect(document.querySelector("#room-mute-modal-title")?.textContent).toBe("ルームをミュート");
-		[...document.querySelectorAll<HTMLButtonElement>(".room-mute-footer .btn-primary")]
-			.find((button) => button.textContent?.trim() === "ミュートする")
-			?.click();
+		// 確認は出さず、押したらすぐ送る。結果は項目の文字で見せる
+		await vi.waitFor(() =>
+			expect(target.querySelector(".post-more-menu")?.textContent).toContain("ミュートしました"),
+		);
 		await vi.waitFor(
 			() => expect(other.querySelector(".post-row")?.classList.contains("post-row--muted-away")).toBe(true),
 			{ timeout: 3000 },
@@ -850,7 +850,7 @@ describe("ルームのミュート（投稿の「…」）", () => {
 		const body = sent as FormData | null;
 		expect(body?.get("kind")).toBe("anime");
 		expect(body?.get("id")).toBe("42");
-		expect(body?.get("mode")).toBe("always");
+		expect(body?.has("mode")).toBe(false);
 	});
 
 	it("ルームの中の投稿と自分の投稿には出さない", async () => {

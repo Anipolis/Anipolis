@@ -56,9 +56,6 @@ export class PostController {
 	reportSubmitting = $state(false);
 	reportMessage = $state("");
 
-	/** タイムラインに流れてきたルームの投稿から、そのルームをミュートする画面 */
-	roomMuteModalOpen = $state(false);
-
 	openReactionType = $state<ReactionType | null>(null);
 	reactionUsers = $state<ReactionUser[]>([]);
 	reactionUsersLoading = $state(false);
@@ -131,7 +128,6 @@ export class PostController {
 			this.quoteModalOpen ||
 			this.repostsModalOpen ||
 			this.reportModalOpen ||
-			this.roomMuteModalOpen ||
 			!!this.lightboxUrl
 		);
 	}
@@ -142,7 +138,6 @@ export class PostController {
 		this.deleteModalOpen = false;
 		this.exchangeModalOpen = false;
 		this.reportModalOpen = false;
-		this.roomMuteModalOpen = false;
 		this.openReactionType = null;
 	}
 

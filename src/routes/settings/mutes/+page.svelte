@@ -1,11 +1,10 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import { trackFormChanges } from "#lib/actions/trackFormChanges.ts";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
 import ToggleSwitch from "#lib/components/ToggleSwitch.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import type { AnimeMute, EventMute } from "#lib/types.ts";
+import type { EventMute } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 import { goto } from "$app/navigation";
@@ -43,54 +42,7 @@ const muteSubmit: SubmitFunction = () => {
 	};
 };
 
-// アニメ tab
-const stagedAnimeId = $derived(data.stagedAnimeId ?? null);
-const wordTabHref = $derived(
-	stagedAnimeId ? `/settings/mutes?tab=word&anime_id=${encodeURIComponent(stagedAnimeId)}` : "/settings/mutes",
-);
-const animeTabHref = $derived(
-	stagedAnimeId
-		? `/settings/mutes?tab=anime&anime_id=${encodeURIComponent(stagedAnimeId)}`
-		: "/settings/mutes?tab=anime",
-);
-let editingAnimeId = $state<string | null>(untrack(() => data.stagedAnimeId ?? null));
-let pendingMuteType = $state<Record<string, "period" | "always">>({});
-
-function getMuteType(animeId: string, mute: AnimeMute | null): "period" | "always" {
-	return pendingMuteType[animeId] ?? mute?.mute_type ?? "period";
-}
-
-function muteStatusLabel(mute: AnimeMute): string {
-	if (mute.mute_type === "always") return "常にミュート中";
-	const days = mute.period_days ?? 3;
-	return mute.is_repeat ? `放送後${days}日間（毎週）` : `放送後${days}日間`;
-}
-
-// 開いている設定（一度に1つ）を、今のミュートから変えたか。新しく設定するときは変えなくても保存できる
-let muteFormChanged = $state(false);
-
-function toggleEdit(animeId: string) {
-	editingAnimeId = editingAnimeId === animeId ? null : animeId;
-	// 開くのは一度に1つなので、閉じる・切り替えるときは保存していない選択を捨てる
-	// （残すと開き直したときにそれが基準になり、変更なしと見なされて保存できない）
-	pendingMuteType = {};
-}
-
-const updateSubmit: SubmitFunction = ({ formData }) => {
-	const animeId = formData.get("anime_id") as string;
-	return async ({ result, update }) => {
-		await update({ reset: false });
-		if (result.type === "failure") {
-			editingAnimeId = animeId;
-			return;
-		}
-		editingAnimeId = null;
-		const { [animeId]: _removed, ...rest } = pendingMuteType;
-		pendingMuteType = rest;
-		await goto("/settings/mutes?tab=anime", { invalidateAll: true, replaceState: true });
-	};
-};
-
+// ルーム tab。ミュートは解除するまで効く（日数を選ぶミュートは 223 でやめた）
 const removeSubmit: SubmitFunction = () => {
 	return async ({ result, update }) => {
 		await update({ reset: false });
@@ -116,70 +68,11 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 	if (tab === "anime") return "anime";
 	if (tab === "account") return "account";
 	if (tab === "word") return "word";
-	if (stagedAnimeId) return "anime";
 	return "word";
 });
 </script>
 
 <svelte:head><title>ミュート設定 - Anipolis</title></svelte:head>
-
-{#snippet muteForm(_animeId: string, _mute: AnimeMute | null)}
-	{@const currentMuteType = getMuteType(_animeId, _mute)}
-	<form
-		method="POST"
-		action="?/updateAnimeMute"
-		use:enhance={updateSubmit}
-		use:trackFormChanges={(changed) => (muteFormChanged = changed)}
-		class="mute-accordion-form"
-	>
-		<input type="hidden" name="anime_id" value={_animeId}>
-		<div class="mute-type-row">
-			<label class="mute-type-label">
-				<input
-					type="radio"
-					name="mute_type"
-					value="period"
-					checked={currentMuteType === "period"}
-					onchange={() => {
-						pendingMuteType = { ...pendingMuteType, [_animeId]: "period" };
-					}}
-				>
-				<span>期間指定</span>
-			</label>
-			<label class="mute-type-label">
-				<input
-					type="radio"
-					name="mute_type"
-					value="always"
-					checked={currentMuteType === "always"}
-					onchange={() => {
-						pendingMuteType = { ...pendingMuteType, [_animeId]: "always" };
-					}}
-				>
-				<span>常にミュート</span>
-			</label>
-		</div>
-		{#if currentMuteType === "period"}
-			<div class="mute-period-row">
-				<label class="mute-period-label" for="period-days-{_animeId}">ミュート期間</label>
-				<select id="period-days-{_animeId}" name="period_days" class="field-input mute-select">
-					{#each [1, 2, 3, 4, 5, 6, 7] as days}
-						<option value={days} selected={(_mute?.period_days ?? 3) === days}>{days}日</option>
-					{/each}
-				</select>
-				<label class="mute-repeat-check">
-					<input type="checkbox" name="is_repeat" checked={_mute?.is_repeat ?? true}>
-					毎週繰り返す
-				</label>
-			</div>
-		{/if}
-		<div class="mute-accordion-actions">
-			<button type="submit" class="btn btn-primary btn-sm" disabled={_mute !== null && !muteFormChanged}>
-				保存
-			</button>
-		</div>
-	</form>
-{/snippet}
 
 <div class="page-container" style="justify-content: center;">
 	<div style="flex: 0 1 640px; min-width: 0;">
@@ -191,14 +84,14 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 
 			<nav class="mute-tabs" aria-label="ミュート種別">
 				<a
-					href={wordTabHref}
+					href="/settings/mutes"
 					class="mute-tab"
 					class:active={activeTab === "word"}
 					aria-current={activeTab === "word" ? "page" : undefined}
 					>ワード</a
 				>
 				<a
-					href={animeTabHref}
+					href="/settings/mutes?tab=anime"
 					class="mute-tab"
 					class:active={activeTab === "anime"}
 					aria-current={activeTab === "anime" ? "page" : undefined}
@@ -350,43 +243,13 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 							<p>
 								タイムラインに流れてきたルームの投稿の「…」か、作品のページの「…」からミュートできます。
 							</p>
-							<p>期間は、設定した日から数えます。</p>
-							<p>「毎週繰り返す」にすると、毎週の放送日から同じ日数だけミュートします。</p>
+							<p>解除するまで、そのルームの投稿は表示されません。</p>
+							<p>ネタバレを避けたいだけなら、上の「まだ見ていない話数の実況を隠す」が向いています。</p>
 							<p>ルームの中ではミュート中も投稿が見え、通知も届きます。</p>
 						</InfoTip>
 					</div>
 
-					{#if data.virtualAnime}
-						{@const v = data.virtualAnime}
-						<div class="mute-item mute-item--virtual">
-							<div class="mute-row">
-								{#if v.cover_url}
-									<img
-										src={coverThumbSrc(v.cover_url)}
-										{@attach coverThumbFallback(v.cover_url)}
-										alt={v.title}
-										class="mute-cover"
-									>
-								{:else}
-									<div class="mute-cover mute-cover--placeholder"></div>
-								{/if}
-								<div class="mute-meta">
-									<span class="mute-title">{v.title}</span>
-									<span class="mute-status mute-status--none">未設定</span>
-								</div>
-								<div class="mute-item-actions">
-									<button type="button" class="btn btn-ghost btn-sm" onclick={() => toggleEdit(v.id)}>
-										{editingAnimeId === v.id ? "閉じる" : "設定する"}
-									</button>
-								</div>
-							</div>
-							{#if editingAnimeId === v.id}
-								{@render muteForm(v.id, null)}
-							{/if}
-						</div>
-					{/if}
-
-					{#if data.mutes.length === 0 && data.eventMutes.length === 0 && !data.virtualAnime}
+					{#if data.mutes.length === 0 && data.eventMutes.length === 0}
 						<p class="mute-empty">
 							ミュート中のルームはありません。タイムラインに流れてきたルームの投稿の「…」か、作品のページの「…」からミュートできます。
 						</p>
@@ -407,16 +270,8 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 										{/if}
 										<div class="mute-meta">
 											<span class="mute-title">{mute.anime_title}</span>
-											<span class="mute-status">{muteStatusLabel(mute)}</span>
 										</div>
 										<div class="mute-item-actions">
-											<button
-												type="button"
-												class="btn btn-ghost btn-sm"
-												onclick={() => toggleEdit(mute.anime_id)}
-											>
-												{editingAnimeId === mute.anime_id ? "閉じる" : "編集"}
-											</button>
 											<form
 												method="POST"
 												action="?/removeAnimeMute"
@@ -428,9 +283,6 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 											</form>
 										</div>
 									</div>
-									{#if editingAnimeId === mute.anime_id}
-										{@render muteForm(mute.anime_id, mute)}
-									{/if}
 								</div>
 							{/each}
 						</div>
@@ -569,10 +421,6 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 	background: var(--color-surface);
 	overflow: hidden;
 }
-.mute-item--virtual {
-	border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-	background: color-mix(in srgb, var(--color-accent) 4%, var(--color-surface));
-}
 .mute-row {
 	display: flex;
 	align-items: center;
@@ -611,72 +459,11 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 	font-size: 0.74rem;
 	color: var(--color-accent);
 }
-.mute-status--none {
-	color: color-mix(in srgb, var(--color-text) 72%, transparent);
-}
 .mute-item-actions {
 	display: flex;
 	align-items: center;
 	gap: 6px;
 	flex-shrink: 0;
-}
-.mute-accordion-form {
-	border-top: 1px solid var(--color-border);
-	padding: 14px;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-}
-.mute-type-row {
-	display: flex;
-	gap: 20px;
-}
-.mute-type-label {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	font-size: 0.82rem;
-	font-weight: 600;
-	color: var(--color-text);
-	cursor: pointer;
-}
-.mute-type-label input {
-	width: 15px;
-	height: 15px;
-	accent-color: var(--color-accent);
-}
-.mute-period-row {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	flex-wrap: wrap;
-}
-.mute-period-label {
-	font-size: 0.78rem;
-	color: color-mix(in srgb, var(--color-text) 72%, transparent);
-	white-space: nowrap;
-}
-.mute-select {
-	padding: 5px 8px;
-	min-width: 80px;
-}
-.mute-repeat-check {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-	font-size: 0.78rem;
-	color: color-mix(in srgb, var(--color-text) 72%, transparent);
-	cursor: pointer;
-	white-space: nowrap;
-}
-.mute-repeat-check input {
-	width: 14px;
-	height: 14px;
-	accent-color: var(--color-accent);
-}
-.mute-accordion-actions {
-	display: flex;
-	justify-content: flex-end;
 }
 @media (max-width: 500px) {
 	.mute-item-actions {
