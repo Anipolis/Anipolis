@@ -119,12 +119,6 @@ export async function recordAccountStorageCleanup(admin: SupabaseClient<Database
 	return !error;
 }
 
-/** 退会をやめた（auth ユーザーが残っている）ときに記録を外す */
-export async function cancelAccountStorageCleanup(admin: SupabaseClient<Database>, userId: string): Promise<void> {
-	const { error } = await admin.from("account_storage_cleanups").delete().eq("user_id", userId);
-	if (error) console.error("account storage cleanup: cancel failed:", error);
-}
-
 /**
  * auth ユーザーがまだ存在するか。true = 存在する / false = 存在しない（404）/ null = 確かめられない。
  * 退会の結果が曖昧なとき（削除のエラーが通信の失敗だった等）と、やり直しの前に使う。

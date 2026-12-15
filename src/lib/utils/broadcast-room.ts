@@ -1,8 +1,6 @@
 import type { Anime, BroadcastRoomOverride } from "#lib/types.ts";
 import { dateKeyToUtcMidnight, jstWallClockToDate } from "./jst";
 
-export type BroadcastRoomOverridesByAnimeId = Record<string, BroadcastRoomOverride[]>;
-
 interface BroadcastScheduleBounds {
 	aired_from: string | null;
 	aired_to: string | null;

@@ -221,5 +221,3 @@ export function createSaveQueue<T>(options: SaveQueueOptions<T>) {
 		},
 	};
 }
-
-export type SaveQueue<T> = ReturnType<typeof createSaveQueue<T>>;

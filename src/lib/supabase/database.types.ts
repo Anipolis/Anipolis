@@ -702,7 +702,7 @@ export type Database = {
 					created_at?: string;
 					id?: string;
 					is_repeat?: boolean;
-					mute_type: string;
+					mute_type?: string;
 					muted_until?: string | null;
 					period_days?: number | null;
 					updated_at?: string;
