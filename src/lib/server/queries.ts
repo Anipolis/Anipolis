@@ -582,11 +582,6 @@ export async function enrichPostsWithCounts(
 	const mutedUserIdsPromise = options.includeMutedUsers
 		? Promise.resolve(new Set<string>())
 		: getMutedUserIdsCached(supabase, userId);
-	// まだ見ていない話数の実況（222）。入室中のルームと、自分のブックマーク・いいねの一覧では隠さない
-	const unwatchedLimitsPromise =
-		userId && !options.includeMutedRoomPosts && !options.includeMutedUsers
-			? getUnwatchedEpisodeLimits(supabase, unwatchedEpisodeCandidateAnimeIds(rawPosts, userId))
-			: Promise.resolve(new Map<string, number>());
 
 	const quotedPostIds = [...new Set(rawPosts.map((p) => p.quoted_post_id).filter(Boolean))] as string[];
 	const quotedPostMap = new Map<string, QuotedPostRawFields>();
@@ -603,6 +598,16 @@ export async function enrichPostsWithCounts(
 			if (quotedPost) raw.quoted_post = [quotedPost];
 		}
 	}
+
+	// まだ見ていない話数の実況（222）。入室中のルームと、自分のブックマーク・いいねの一覧では隠さない。
+	// 引用枠の中身も確かめるので、引用元を取ったあとに問い合わせる
+	const unwatchedLimitsPromise =
+		userId && !options.includeMutedRoomPosts && !options.includeMutedUsers
+			? getUnwatchedEpisodeLimits(
+					supabase,
+					unwatchedEpisodeCandidateAnimeIds([...rawPosts, ...quotedPostMap.values()], userId),
+				)
+			: Promise.resolve(new Map<string, number>());
 
 	const [mutedWords, mutedRoomAnimeIds, mutedEventIds, blockedUserIds, mutedUserIds, unwatchedLimits] =
 		await Promise.all([
@@ -623,6 +628,14 @@ export async function enrichPostsWithCounts(
 		for (const raw of rawPosts) {
 			const quoted = Array.isArray(raw.quoted_post) ? raw.quoted_post[0] : raw.quoted_post;
 			if (quoted && blockedUserIds.has(quoted.user_id)) raw.quoted_post = null;
+		}
+	}
+
+	// 引用先がまだ見ていない話数の実況なら、引用枠を落とす（引用した投稿の本文だけ残す）
+	if (unwatchedLimits.size > 0) {
+		for (const raw of rawPosts) {
+			const quoted = Array.isArray(raw.quoted_post) ? raw.quoted_post[0] : raw.quoted_post;
+			if (quoted && isUnwatchedEpisodePost(quoted, unwatchedLimits, userId)) raw.quoted_post = null;
 		}
 	}
 

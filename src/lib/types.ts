@@ -399,6 +399,15 @@ export interface AnimeExchangeItem {
 	received_subjective_tags: string[];
 }
 
+/** 投稿が属する話数ルーム・特番ルーム（POST_EPISODE_ROOM_SELECT に対応） */
+export interface RawEpisodeRoom {
+	kind: string;
+	episode_number: number | null;
+	special_key: string | null;
+	label: string | null;
+	merged_into?: string | null;
+}
+
 // ----------------------------------------------------------------
 // Supabase のネストクエリ結果の共通 raw 形 (POSTS_SELECT に対応)
 export interface RawPost {
@@ -413,22 +422,7 @@ export interface RawPost {
 	event_id?: string | null;
 	broadcast_room_session_id?: string | null;
 	episode_room_id?: string | null;
-	episode_room?:
-		| {
-				kind: string;
-				episode_number: number | null;
-				special_key: string | null;
-				label: string | null;
-				merged_into?: string | null;
-		  }
-		| {
-				kind: string;
-				episode_number: number | null;
-				special_key: string | null;
-				label: string | null;
-				merged_into?: string | null;
-		  }[]
-		| null;
+	episode_room?: RawEpisodeRoom | RawEpisodeRoom[] | null;
 	broadcast_room_session?:
 		| { room_date: string; room_kind?: "episode" | "global" | null; room_key?: string | null }
 		| { room_date: string; room_kind?: "episode" | "global" | null; room_key?: string | null }[]
@@ -471,6 +465,8 @@ export interface RawPost {
 				image_urls?: string[] | null;
 				anime_id?: string | number | null;
 				anime?: { id: string | number; title: string } | { id: string | number; title: string }[] | null;
+				/** 引用元が話数ルームの投稿か（まだ見ていない話数の実況は、引用枠にも出さない。222） */
+				episode_room?: RawEpisodeRoom | RawEpisodeRoom[] | null;
 				quoted_post_id?: string | null;
 				profiles: {
 					username: string;

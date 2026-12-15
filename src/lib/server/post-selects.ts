@@ -32,7 +32,8 @@ export const POST_CW_ANIME_SELECT = "cw_anime:anime!posts_cw_anime_id_fkey ( id,
 /**
  * 引用枠に出す引用元の SELECT（enrichPostsWithCounts が別クエリで取る。自己参照の JOIN は使わない）。
  * CW も引き継ぎ、引用枠で本文・画像がそのまま出ないようにする（#319）。
- * 画像と作品名は引用枠に出す（#290）。作品は名前だけでよいので、カード用の列は取らない
+ * 画像と作品名は引用枠に出す（#290）。作品は名前だけでよいので、カード用の列は取らない。
+ * 話数ルームは、まだ見ていない話数の実況を引用枠に出さないために取る（222）
  */
 export const QUOTED_POST_SELECT = [
 	"id",
@@ -45,6 +46,7 @@ export const QUOTED_POST_SELECT = [
 	"cw_anime_id",
 	POST_CW_ANIME_SELECT,
 	"anime:anime!posts_anime_id_fkey ( id, title )",
+	POST_EPISODE_ROOM_SELECT,
 	POST_AUTHOR_SELECT,
 ].join(", ");
 // 見えないコレクション（非公開にした・鍵の相手）は RLS で null になり、カードの代わりに「見られません」を出す
