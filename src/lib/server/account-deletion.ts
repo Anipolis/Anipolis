@@ -56,9 +56,7 @@ export function checkDeletionGate(input: {
 	return { ok: true, needsPassword: false };
 }
 
-export type DeleteAccountResult =
-	| { ok: true; removedFiles: number }
-	| { ok: false; reason: "has_room_experiments" | "failed" };
+export type DeleteAccountResult = { ok: true; removedFiles: number } | { ok: false; reason: "failed" };
 
 /** 退会のたびに、前の退会で消し残したファイルをやり直す件数（退会の応答を遅くしすぎない範囲） */
 const RETRY_PENDING_CLEANUPS_PER_DELETION = 3;
@@ -104,9 +102,6 @@ export async function deleteAccount(
 			// 削除されていない。ファイルには触れない。記録は外さない（同じ利用者の退会が並行していて、
 			// もう一方が削除を完了する場合に、その後始末の手がかりを消さないように。#388 Codex）。
 			// 残った記録は、やり直しの処理が auth ユーザーの存在を確かめて後ろへ回すだけで、ファイルは消さない
-			// room_experiment_runs.created_by の RESTRICT は 142 で SET NULL に変えたが、
-			// 未適用の環境では外部キー違反でここに来る。原因が伝わる形で返す。
-			if (/foreign key|violates/i.test(deleteError.message)) return { ok: false, reason: "has_room_experiments" };
 			return { ok: false, reason: "failed" };
 		}
 		// auth ユーザーは消えている（エラーは応答だけの失敗）。退会は完了しているので続ける
