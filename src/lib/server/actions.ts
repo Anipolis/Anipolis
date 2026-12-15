@@ -22,7 +22,7 @@ import { logWriteFailure } from "#lib/server/query-failure.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
 import { MULTIPART_OVERHEAD_BYTES, readFormDataWithLimit, validateImageBuffer } from "#lib/server/upload.ts";
 import type { Database, Json } from "#lib/supabase/database.types.ts";
-import type { AnimeExchangeShare, AnimeStatus, BroadcastRoomMuteDuration, UserAnimeEntry } from "#lib/types.ts";
+import type { AnimeExchangeShare, AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import { eventScheduledAtIsoFromBroadcastInput } from "#lib/utils/event-time.ts";
 import { extractHashtags } from "#lib/utils/hashtag.ts";
 import { jstDateKey } from "#lib/utils/jst.ts";
@@ -1665,72 +1665,6 @@ export async function completeProfileSetupAction(
 	return { success: true };
 }
 
-export async function upsertBroadcastRoomMute(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-	animeId: string,
-	roomDate: string,
-	duration: BroadcastRoomMuteDuration,
-	repeatWeekly = false,
-) {
-	if (!animeId || Number.isNaN(Number(animeId))) return fail(400, { message: "アニメが見つかりません" });
-
-	const { data: sessions } = await supabase.rpc("ensure_broadcast_room_session", {
-		p_anime_id: Number(animeId),
-		p_room_date: roomDate,
-	});
-	const session = sessions?.[0];
-	if (!session) return fail(404, { message: "放送ルームが見つかりません" });
-	if (repeatWeekly && duration === "event_end") {
-		return fail(400, { message: "毎週繰り返す場合は、1日から7日のミュート期間を選択してください" });
-	}
-
-	const now = new Date();
-	const mutedUntil =
-		duration === "event_end"
-			? new Date(session.posting_closes_at)
-			: new Date(
-					(repeatWeekly
-						? new Date(session.scheduled_at).getTime()
-						: Math.max(now.getTime(), new Date(session.scheduled_at).getTime())) +
-						duration * 24 * 60 * 60 * 1000,
-				);
-	if (!repeatWeekly && mutedUntil <= now) {
-		return fail(400, { message: "終了済みのルームは「イベント終了まで」に設定できません" });
-	}
-
-	const roomMute = {
-		user_id: userId,
-		anime_id: Number(animeId),
-		room_date: roomDate,
-		room_session_id: session.id,
-		duration_days: duration === "event_end" ? null : duration,
-		mute_until_event_end: duration === "event_end",
-		repeat_weekly: repeatWeekly,
-		muted_until: mutedUntil.toISOString(),
-		updated_at: now.toISOString(),
-	};
-	const roomMutesTable = supabase.from("broadcast_room_mutes") as unknown as {
-		upsert: (value: typeof roomMute, options: { onConflict: string }) => PromiseLike<{ error: unknown }>;
-	};
-	const { error } = await roomMutesTable.upsert(roomMute, { onConflict: "user_id,anime_id" });
-	if (error) {
-		console.error("broadcast room mute upsert error:", error);
-		return fail(500, { message: "ルームのミュート設定に失敗しました" });
-	}
-	return { roomMuteSuccess: true };
-}
-
-export async function removeBroadcastRoomMute(supabase: SupabaseClient<Database>, userId: string, animeId: string) {
-	const { error } = await supabase
-		.from("broadcast_room_mutes")
-		.delete()
-		.eq("user_id", userId)
-		.eq("anime_id", Number(animeId));
-	if (error) return fail(500, { message: "ルームのミュート解除に失敗しました" });
-	return { roomMuteSuccess: true };
-}
-
 /** 文字列を正の整数に正規化する。整数でない・0以下・桁あふれは null を返す。 */
 export function parsePositiveInt(value: string | null): number | null {
 	if (value == null) return null;
@@ -1751,7 +1685,7 @@ export async function removeAnimeMuteAction(request: Request, supabase: Supabase
 /**
  * 作品のルームをミュートする（投稿・作品詳細の「…」）。期間は選ばせず、解除するまで常にミュート。
  * ネタバレ防止は「まだ見ていない話数の実況を隠す」（222）が受け持つ。
- * 以前に日数を選んでミュートしていた行（mute_type = period）は、解除するかミュートし直すまでそのまま効く
+ * 日数を選ぶミュートは 223 でやめた。mute_type などの列は本番の画面が新しくなってから落とす（それまでは値を入れておく）
  */
 export async function muteAnimeRoom(supabase: SupabaseClient<Database>, userId: string, animeId: string) {
 	if (!animeId || Number.isNaN(Number(animeId))) return fail(400, { message: "アニメが見つかりません" });

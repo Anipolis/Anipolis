@@ -1,6 +1,5 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { isActivityStatus, type MylistActivity } from "#lib/activity.ts";
-import { isRepeatMuteActive } from "#lib/anime-mute-schedule.ts";
 import { groupGenreFilters, translateAnimeGenres } from "#lib/anime-vocabulary.ts";
 import { computeBroadcastStatus } from "#lib/broadcast-status.ts";
 import { type CollectionKind, type CollectionMembership, isCollectionKind } from "#lib/collections.ts";
@@ -37,7 +36,6 @@ import type {
 	AnimeRelation,
 	AnimeResourceLink,
 	AnimeStatus,
-	BroadcastRoomMute,
 	BroadcastRoomOverride,
 	BroadcastRoomSession,
 	BroadcastStatus,
@@ -768,40 +766,6 @@ export async function isUsernameAvailable(supabase: SupabaseClient<Database>, us
 	if (!error) return data === true;
 	console.error("isUsernameAvailable error:", error);
 	return (await getProfileIdByUsername(supabase, username)) === null;
-}
-
-export async function getActiveBroadcastRoomMuteAnimeIds(
-	supabase: SupabaseClient<Database>,
-	userId: string | null,
-): Promise<Set<string>> {
-	if (!userId) return new Set();
-	const { data } = await supabase
-		.from("broadcast_room_mutes")
-		.select("anime_id, duration_days, repeat_weekly, muted_until")
-		.eq("user_id", userId);
-	const now = Date.now();
-	const weekMs = 7 * 24 * 60 * 60 * 1000;
-	return new Set(
-		(
-			(data ?? []) as unknown as {
-				anime_id: number;
-				duration_days: number | null;
-				repeat_weekly: boolean;
-				muted_until: string;
-			}[]
-		)
-			.filter((row) => {
-				const mutedUntil = new Date(row.muted_until).getTime();
-				if (!row.repeat_weekly || row.duration_days == null) return mutedUntil > now;
-				const durationMs = row.duration_days * 24 * 60 * 60 * 1000;
-				if (now < mutedUntil - durationMs) return false;
-				if (now < mutedUntil) return true;
-				const elapsedSinceFirstWindow = now - mutedUntil;
-				const currentWeekOffset = elapsedSinceFirstWindow % weekMs;
-				return currentWeekOffset >= weekMs - durationMs;
-			})
-			.map((row) => String(row.anime_id)),
-	);
 }
 
 /** 引用枠に出せる画像の上限（投稿に付けられる枚数と同じ） */
@@ -5148,103 +5112,15 @@ export async function getOverrideAnimeIdsInRange(
 	return [...new Set(((data ?? []) as Record<string, unknown>[]).map((row) => Number(row["anime_id"])))];
 }
 
-export async function getBroadcastRoomMutes(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-): Promise<BroadcastRoomMute[]> {
-	type BroadcastRoomMuteRow = {
-		anime_id: number;
-		room_session_id: string;
-		session: { room_date: string } | { room_date: string }[];
-		anime: { title: string; cover_url: string | null } | null;
-		duration_days: number | null;
-		mute_until_event_end: boolean;
-		repeat_weekly: boolean;
-		muted_until: string;
-		created_at: string;
-		updated_at: string;
-	};
-
-	const { data } = await supabase
-		.from("broadcast_room_mutes")
-		.select(
-			"anime_id, room_session_id, session:broadcast_room_sessions!broadcast_room_mutes_room_session_id_fkey ( room_date ), anime:anime!broadcast_room_mutes_anime_id_fkey ( title, cover_url ), duration_days, mute_until_event_end, repeat_weekly, muted_until, created_at, updated_at",
-		)
-		.eq("user_id", userId)
-		.order("muted_until", { ascending: false });
-	const rows = (data ?? []) as unknown as BroadcastRoomMuteRow[];
-
-	return rows.map((row) => {
-		const duration =
-			row.mute_until_event_end || row.duration_days == null
-				? "event_end"
-				: (Math.min(7, Math.max(1, row.duration_days)) as 1 | 2 | 3 | 4 | 5 | 6 | 7);
-		return {
-			anime_id: String(row.anime_id),
-			anime_title: row.anime?.title ?? "不明なアニメ",
-			anime_cover_url: row.anime?.cover_url ?? null,
-			room_session_id: row.room_session_id,
-			room_date: (Array.isArray(row.session) ? row.session[0]?.room_date : row.session?.room_date) ?? "",
-			duration,
-			repeat_weekly: row.repeat_weekly,
-			muted_until: row.muted_until,
-			created_at: row.created_at,
-			updated_at: row.updated_at,
-		};
-	});
-}
-
-type AnimeMuteRow = {
-	anime_id: number;
-	mute_type: string;
-	period_days: number | null;
-	is_repeat: boolean;
-	muted_until: string | null;
-};
-
-function isVisibleAnimeMute(row: AnimeMuteRow, now = Date.now()): boolean {
-	if (row.mute_type === "always") return true;
-	if (row.mute_type !== "period") return false;
-	if (row.is_repeat) return true;
-	return row.muted_until != null && new Date(row.muted_until).getTime() > now;
-}
-
+/** ミュートしている作品の ID。作品のルームのミュートは解除するまで効く（期間の指定は 223 でやめた） */
 export async function getActiveAnimeMuteIds(
 	supabase: SupabaseClient<Database>,
 	userId: string | null,
 ): Promise<Set<string>> {
 	if (!userId) return new Set();
-	type ActiveMuteRow = AnimeMuteRow & { anime: { id: number; broadcast_day: number | null } | null };
-	const { data, error } = await supabase
-		.from("anime_mutes")
-		.select(
-			"anime_id, mute_type, period_days, is_repeat, muted_until, anime:anime!anime_mutes_anime_id_fkey ( id, broadcast_day )",
-		)
-		.eq("user_id", userId);
+	const { data, error } = await supabase.from("anime_mutes").select("anime_id").eq("user_id", userId);
 	if (error) logQueryFailure("getActiveAnimeMuteIds", error);
-	const rows = (data ?? []) as ActiveMuteRow[];
-	if (rows.length === 0) return new Set();
-
-	const now = Date.now();
-	const activeIds = new Set<string>();
-
-	for (const row of rows) {
-		if (row.mute_type === "always") {
-			activeIds.add(String(row.anime_id));
-		} else if (row.mute_type === "period") {
-			if (!row.is_repeat) {
-				if (row.muted_until && new Date(row.muted_until).getTime() > now) {
-					activeIds.add(String(row.anime_id));
-				}
-			} else if (row.period_days != null && row.anime?.broadcast_day != null) {
-				// 曜日は JST の放送日（午前4時境界）で決める（#326）
-				if (isRepeatMuteActive(row.anime.broadcast_day, row.period_days, now))
-					activeIds.add(String(row.anime_id));
-			}
-		}
-	}
-
-	return activeIds;
+	return new Set((data ?? []).map((row) => String(row.anime_id)));
 }
 
 /**
@@ -5261,34 +5137,28 @@ export async function getMutedEventIds(
 }
 
 export async function getAnimeMutes(supabase: SupabaseClient<Database>, userId: string): Promise<AnimeMute[]> {
-	type Row = AnimeMuteRow & {
+	type Row = {
 		id: string;
+		anime_id: number;
 		created_at: string;
 		anime: { title: string; cover_url: string | null } | null;
 	};
 	const { data } = await supabase
 		.from("anime_mutes")
-		.select(
-			"id, anime_id, mute_type, period_days, is_repeat, muted_until, created_at, anime:anime!anime_mutes_anime_id_fkey ( title, cover_url )",
-		)
+		.select("id, anime_id, created_at, anime:anime!anime_mutes_anime_id_fkey ( title, cover_url )")
 		.eq("user_id", userId)
 		.order("created_at", { ascending: false });
-	const rows = ((data ?? []) as Row[]).filter((row) => isVisibleAnimeMute(row));
 
-	return rows.map((row) => ({
+	return ((data ?? []) as Row[]).map((row) => ({
 		id: row.id,
 		anime_id: String(row.anime_id),
 		anime_title: row.anime?.title ?? "不明なアニメ",
 		anime_cover_url: row.anime?.cover_url ?? null,
-		mute_type: row.mute_type as "period" | "always",
-		period_days: row.period_days,
-		is_repeat: row.is_repeat,
-		muted_until: row.muted_until,
 		created_at: row.created_at,
 	}));
 }
 
-/** この作品のルームをミュートする設定があるか（期限の切れた1回だけのミュートは数えない）。作品詳細の「…」に使う */
+/** この作品のルームをミュートしているか。作品詳細の「…」に使う */
 export async function hasAnimeMute(
 	supabase: SupabaseClient<Database>,
 	userId: string,
@@ -5296,12 +5166,12 @@ export async function hasAnimeMute(
 ): Promise<boolean> {
 	const { data, error } = await supabase
 		.from("anime_mutes")
-		.select("mute_type, period_days, is_repeat, muted_until")
+		.select("id")
 		.eq("user_id", userId)
 		.eq("anime_id", animeId)
 		.maybeSingle();
 	if (error) logQueryFailure("hasAnimeMute", error);
-	return data != null && isVisibleAnimeMute(data as AnimeMuteRow);
+	return data != null;
 }
 
 /** settings/mutes のイベントミュート一覧を取得する（イベントタイトル・開始日時を JOIN で付加） */
@@ -5329,20 +5199,6 @@ export async function getEventMutes(supabase: SupabaseClient<Database>, userId: 
 		event_scheduled_at: row.event?.scheduled_at ?? "",
 		event_is_cancelled: row.event?.is_cancelled ?? false,
 	}));
-}
-
-export async function isEventMuted(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-	eventId: string,
-): Promise<boolean> {
-	const { data } = await supabase
-		.from("event_mutes")
-		.select("id")
-		.eq("user_id", userId)
-		.eq("event_id", eventId)
-		.maybeSingle();
-	return data !== null;
 }
 
 /**

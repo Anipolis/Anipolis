@@ -4,7 +4,7 @@ import InfoTip from "#lib/components/InfoTip.svelte";
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
 import ToggleSwitch from "#lib/components/ToggleSwitch.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
-import type { AnimeMute, EventMute } from "#lib/types.ts";
+import type { EventMute } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 import { goto } from "$app/navigation";
@@ -42,13 +42,7 @@ const muteSubmit: SubmitFunction = () => {
 	};
 };
 
-// ルーム tab。今のミュートは「常に」だけ。以前に日数を選んでミュートした分は、その期間を添えて出す
-function legacyPeriodLabel(mute: AnimeMute): string | null {
-	if (mute.mute_type === "always") return null;
-	const days = mute.period_days ?? 3;
-	return mute.is_repeat ? `放送後${days}日間（毎週）だけミュート` : `放送後${days}日間だけミュート`;
-}
-
+// ルーム tab。ミュートは解除するまで効く（日数を選ぶミュートは 223 でやめた）
 const removeSubmit: SubmitFunction = () => {
 	return async ({ result, update }) => {
 		await update({ reset: false });
@@ -262,7 +256,6 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 					{:else if data.mutes.length > 0}
 						<div class="mute-items-list">
 							{#each data.mutes as mute (mute.anime_id)}
-								{@const periodLabel = legacyPeriodLabel(mute)}
 								<div class="mute-item">
 									<div class="mute-row">
 										{#if mute.anime_cover_url}
@@ -277,9 +270,6 @@ const activeTab = $derived.by((): "word" | "anime" | "account" => {
 										{/if}
 										<div class="mute-meta">
 											<span class="mute-title">{mute.anime_title}</span>
-											{#if periodLabel}
-												<span class="mute-status">{periodLabel}</span>
-											{/if}
 										</div>
 										<div class="mute-item-actions">
 											<form

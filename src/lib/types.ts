@@ -696,32 +696,11 @@ export interface BroadcastNotificationSettings {
 	notify_30min: boolean;
 }
 
-export type BroadcastRoomMuteDuration = 1 | 2 | 3 | 4 | 5 | 6 | 7 | "event_end";
-
-export interface BroadcastRoomMute {
-	anime_id: string;
-	anime_title: string;
-	anime_cover_url: string | null;
-	room_session_id: string;
-	room_date: string;
-	duration: BroadcastRoomMuteDuration;
-	repeat_weekly: boolean;
-	muted_until: string;
-	created_at: string;
-	updated_at: string;
-}
-
-export type AnimeMuteType = "period" | "always";
-
 export interface AnimeMute {
 	id: string;
 	anime_id: string;
 	anime_title: string;
 	anime_cover_url: string | null;
-	mute_type: AnimeMuteType;
-	period_days: number | null;
-	is_repeat: boolean;
-	muted_until: string | null;
 	created_at: string;
 }
 
