@@ -457,27 +457,6 @@ function getMutedUserIdsCached(supabase: SupabaseClient<Database>, userId: strin
 	return entry.mutedUserIds;
 }
 
-// 222 の表と関数は、本番に流してから型ファイル（database.types.ts）を作り直す。それまでは形をここに書く
-type UnwatchedEpisodeClient = {
-	rpc(
-		fn: "get_unwatched_episode_limits",
-		args: { p_anime_ids: number[] },
-	): PromiseLike<{ data: { anime_id: number; watched_through: number }[] | null; error: PostgrestError | null }>;
-	from(table: "user_timeline_settings"): {
-		select(columns: "hide_unwatched_episodes"): {
-			eq(
-				column: "user_id",
-				value: string,
-			): {
-				maybeSingle(): PromiseLike<{
-					data: { hide_unwatched_episodes: boolean } | null;
-					error: PostgrestError | null;
-				}>;
-			};
-		};
-	};
-};
-
 /**
  * まだ見ていない話数の実況を隠す設定（222）がオンのとき、渡した作品のうち対象の作品と
  * 「ここまで見た」通算の話数を返す。設定がオフ・対象なし・取れなかったときは空（何も隠さない）
@@ -488,7 +467,7 @@ async function getUnwatchedEpisodeLimits(
 ): Promise<Map<string, number>> {
 	const limits = new Map<string, number>();
 	if (animeIds.length === 0) return limits;
-	const { data, error } = await (supabase as unknown as UnwatchedEpisodeClient).rpc("get_unwatched_episode_limits", {
+	const { data, error } = await supabase.rpc("get_unwatched_episode_limits", {
 		p_anime_ids: animeIds,
 	});
 	if (error) {
@@ -501,7 +480,7 @@ async function getUnwatchedEpisodeLimits(
 
 /** まだ見ていない話数の実況を隠す設定（222）がオンか。行が無ければオフ */
 export async function getHideUnwatchedEpisodes(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
-	const { data, error } = await (supabase as unknown as UnwatchedEpisodeClient)
+	const { data, error } = await supabase
 		.from("user_timeline_settings")
 		.select("hide_unwatched_episodes")
 		.eq("user_id", userId)
@@ -5323,12 +5302,6 @@ export async function hasAnimeMute(
 		.maybeSingle();
 	if (error) logQueryFailure("hasAnimeMute", error);
 	return data != null && isVisibleAnimeMute(data as AnimeMuteRow);
-}
-
-export async function getAnimeMuteCandidate(supabase: SupabaseClient<Database>, animeId: number) {
-	const { data } = await supabase.from("anime").select("id, title, cover_url").eq("id", animeId).maybeSingle();
-	if (!data) return null;
-	return { id: String(data.id), title: data.title, cover_url: data.cover_url ?? null };
 }
 
 /** settings/mutes のイベントミュート一覧を取得する（イベントタイトル・開始日時を JOIN で付加） */

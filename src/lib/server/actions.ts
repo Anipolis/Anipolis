@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { error, fail } from "@sveltejs/kit";
-import { computeMutedUntil } from "#lib/anime-mute-schedule.ts";
 import {
 	MAX_EXCHANGE_SUBJECTIVE_TAGS,
 	toExchangeSubjectiveTags,
@@ -1741,24 +1740,6 @@ export function parsePositiveInt(value: string | null): number | null {
 	return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
-/** settings/mutes のアニメミュート更新フォームを処理する（パース・検証・upsert を所有） */
-export async function updateAnimeMuteAction(request: Request, supabase: SupabaseClient<Database>, userId: string) {
-	const form = await request.formData();
-	const animeId = (form.get("anime_id") as string | null)?.trim() ?? "";
-	const muteType = form.get("mute_type") as string | null;
-	if (!animeId || (muteType !== "period" && muteType !== "always")) {
-		return fail(400, { message: "入力内容を確認してください" });
-	}
-	const periodDays =
-		muteType === "period" ? parsePositiveInt((form.get("period_days") as string | null) ?? "3") : null;
-	if (muteType === "period" && (periodDays == null || periodDays < 1 || periodDays > 7)) {
-		return fail(400, { message: "ミュート期間を選択してください（1〜7日）" });
-	}
-	const isRepeat = form.get("is_repeat") === "on";
-
-	return upsertAnimeMute(supabase, userId, String(animeId), muteType, periodDays, isRepeat, null);
-}
-
 /** settings/mutes のアニメミュート解除フォームを処理する（パース・検証・削除を所有） */
 export async function removeAnimeMuteAction(request: Request, supabase: SupabaseClient<Database>, userId: string) {
 	const form = await request.formData();
@@ -1767,30 +1748,21 @@ export async function removeAnimeMuteAction(request: Request, supabase: Supabase
 	return removeAnimeMute(supabase, userId, String(animeId));
 }
 
-export async function upsertAnimeMute(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-	animeId: string,
-	muteType: "period" | "always",
-	periodDays: number | null,
-	isRepeat: boolean,
-	roomDate: string | null,
-) {
+/**
+ * 作品のルームをミュートする（投稿・作品詳細の「…」）。期間は選ばせず、解除するまで常にミュート。
+ * ネタバレ防止は「まだ見ていない話数の実況を隠す」（222）が受け持つ。
+ * 以前に日数を選んでミュートしていた行（mute_type = period）は、解除するかミュートし直すまでそのまま効く
+ */
+export async function muteAnimeRoom(supabase: SupabaseClient<Database>, userId: string, animeId: string) {
 	if (!animeId || Number.isNaN(Number(animeId))) return fail(400, { message: "アニメが見つかりません" });
-
-	let mutedUntil: string | null = null;
-	if (muteType === "period" && periodDays != null && !isRepeat) {
-		// 起点はルームの放送日の始まり（JST 04:00）。サーバーの時刻帯に依存させない（#326）
-		mutedUntil = computeMutedUntil(roomDate, periodDays).toISOString();
-	}
 
 	const record = {
 		user_id: userId,
 		anime_id: Number(animeId),
-		mute_type: muteType,
-		period_days: muteType === "period" ? periodDays : null,
-		is_repeat: isRepeat,
-		muted_until: mutedUntil,
+		mute_type: "always",
+		period_days: null,
+		is_repeat: false,
+		muted_until: null,
 		updated_at: new Date().toISOString(),
 	};
 	const { error } = await supabase.from("anime_mutes").upsert(record, { onConflict: "user_id,anime_id" });
@@ -1836,11 +1808,7 @@ export async function setHideUnwatchedEpisodesAction(
 		hide_unwatched_episodes: form.get("hide_unwatched_episodes") === "on",
 		updated_at: new Date().toISOString(),
 	};
-	// 222 の表は、本番に流してから型ファイルを作り直す。それまでは形をここに書く
-	const table = supabase.from("user_timeline_settings" as never) as unknown as {
-		upsert: (value: typeof record, options: { onConflict: string }) => PromiseLike<{ error: unknown }>;
-	};
-	const { error } = await table.upsert(record, { onConflict: "user_id" });
+	const { error } = await supabase.from("user_timeline_settings").upsert(record, { onConflict: "user_id" });
 	if (error) {
 		console.error("timeline settings upsert error:", error);
 		return fail(500, { message: "設定を保存できませんでした" });
