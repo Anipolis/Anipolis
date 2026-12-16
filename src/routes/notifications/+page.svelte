@@ -36,6 +36,11 @@ $effect(() => {
 	});
 });
 
+/** 相手が書いた投稿を指す通知か（返信・メンション）。いいね・リポストは自分の投稿を指す */
+function isTheirPost(type: string): boolean {
+	return type === "reply" || type === "mention";
+}
+
 function notificationLabel(type: string): string {
 	if (type === "like") return "があなたの投稿にいいねしました";
 	if (type === "repost") return "があなたの投稿をリポストしました";
@@ -87,7 +92,7 @@ function notificationLabel(type: string): string {
 									<span class="sr-only">未読</span>
 								{/if}
 								<p class="notification-text">アニメトレードがマッチしました</p>
-								<a href="/exchange" class="notification-anime-preview">
+								<a href="/exchange" class="notification-anime-preview notification-main-link">
 									{#if notif.exchange_anime_cover_url}
 										<img
 											src={coverThumbSrc(notif.exchange_anime_cover_url)}
@@ -125,7 +130,10 @@ function notificationLabel(type: string): string {
 									があなたのアクティビティにいいねしました
 								</p>
 								{#if notif.activity_anime_id}
-									<a href="/anime/{notif.activity_anime_id}" class="notification-anime-preview">
+									<a
+										href="/anime/{notif.activity_anime_id}"
+										class="notification-anime-preview notification-main-link"
+									>
 										{#if notif.activity_anime_cover_url}
 											<img
 												src={coverThumbSrc(notif.activity_anime_cover_url)}
@@ -158,7 +166,11 @@ function notificationLabel(type: string): string {
 									<span class="sr-only">未読</span>
 								{/if}
 								<p class="notification-text">
-									<a href="/profile/{notif.actor_username}" class="notification-actor">
+									<a
+										href="/profile/{notif.actor_username}"
+										class="notification-actor"
+										class:notification-main-link={notif.type === "follow"}
+									>
 										{notif.actor_display_name ?? notif.actor_username}
 									</a>
 									{notificationLabel(notif.type)}
@@ -167,8 +179,10 @@ function notificationLabel(type: string): string {
 									<!-- 本文なし（画像・作品引用のみ等）でも post_id があれば投稿へ移動できるようにする -->
 									<a
 										href={postPreview.href}
-										class="notification-post-preview"
+										class="notification-post-preview notification-main-link"
 										class:notification-post-preview--placeholder={postPreview.placeholder}
+										class:notification-post-preview--theirs={isTheirPost(notif.type) &&
+											!postPreview.placeholder}
 									>
 										{postPreview.text}
 									</a>
@@ -178,7 +192,11 @@ function notificationLabel(type: string): string {
 									</span>
 								{/if}
 								{#if notif.type === "anime_recommendation" && notif.recommendation_anime_id}
-									<a href="/anime/{notif.recommendation_anime_id}" class="notification-anime-preview">
+									<a
+										href="/anime/{notif.recommendation_anime_id}"
+										class="notification-anime-preview"
+										class:notification-main-link={postPreview?.kind !== "link"}
+									>
 										{#if notif.recommendation_anime_cover_url}
 											<img
 												src={coverThumbSrc(notif.recommendation_anime_cover_url)}
@@ -190,7 +208,12 @@ function notificationLabel(type: string): string {
 									</a>
 								{/if}
 								{#if notif.type === "follow_request"}
-									<a href="/settings/follow-requests" class="notification-action-link">申請を確認</a>
+									<a
+										href="/settings/follow-requests"
+										class="notification-action-link notification-main-link"
+									>
+										申請を確認
+									</a>
 								{/if}
 								<span class="notification-time">{formatRelativeTime(notif.created_at)}</span>
 							</div>
@@ -257,14 +280,47 @@ function notificationLabel(type: string): string {
 }
 
 .notification-item {
+	/* 押せる範囲と重ねたときの地の色を、文字の左右へはみ出させる幅 */
+	--row-bleed: 12px;
+	position: relative;
+	isolation: isolate;
 	display: flex;
 	gap: 12px;
 	padding: 14px 0;
 	border-bottom: 1px solid var(--color-border);
 }
 
+/* 行の全体を押せるようにする（タイムラインの行と同じ）。行き先のリンク（投稿・作品など）の押せる範囲を
+   行いっぱいに広げる。リンクは本物の <a> のままなので、キーボード・新しいタブで開く操作もそのまま使える */
+.notification-main-link::after {
+	content: "";
+	position: absolute;
+	inset: 0 calc(-1 * var(--row-bleed));
+	z-index: 0;
+}
+
+.notification-main-link:focus-visible {
+	outline: none;
+}
+
+.notification-main-link:focus-visible::after {
+	outline: 2px solid var(--color-accent);
+	outline-offset: -2px;
+}
+
+/* 重ねたときは、文字に下線を引かず、行の地の色を変える */
+.notification-item:has(.notification-main-link):hover::before {
+	content: "";
+	position: absolute;
+	inset: 0 calc(-1 * var(--row-bleed));
+	z-index: -1;
+	background: var(--color-surface-hover);
+}
+
 /* 未読の行は、ホバーと同じ灰色で背景を敷く（青は操作の色なので使わない）。中身の位置は変えない */
 .notification-item--unread {
+	/* すでに左右へ広げているので、押せる範囲はこの行のままでよい */
+	--row-bleed: 0px;
 	margin: 0 -12px;
 	padding-inline: 12px;
 	background: var(--hover-bg);
@@ -284,7 +340,10 @@ function notificationLabel(type: string): string {
 	border: 0;
 }
 
+/* プロフィールへのリンクは、行いっぱいのリンクより手前に出す */
 .notification-avatar {
+	position: relative;
+	z-index: 1;
 	flex-shrink: 0;
 }
 
@@ -308,9 +367,11 @@ function notificationLabel(type: string): string {
 	min-width: 0;
 }
 
+/* 太さはタイムラインの行（PostRow）と同じ: 太字は名前だけ、ほかの文字は普通の太さ（サイトの基本は 500） */
 .notification-text {
 	margin: 0;
 	font-size: 14px;
+	font-weight: 400;
 	color: var(--color-text);
 	line-height: 1.4;
 }
@@ -321,13 +382,19 @@ function notificationLabel(type: string): string {
 	text-decoration: none;
 }
 
-.notification-actor:hover {
+.notification-actor:not(.notification-main-link) {
+	position: relative;
+	z-index: 1;
+}
+
+.notification-actor:not(.notification-main-link):hover {
 	text-decoration: underline;
 }
 
 .notification-post-preview {
 	display: block;
 	font-size: 13px;
+	font-weight: 400;
 	color: var(--color-text-muted);
 	text-decoration: none;
 	white-space: nowrap;
@@ -335,8 +402,18 @@ function notificationLabel(type: string): string {
 	text-overflow: ellipsis;
 }
 
-.notification-post-preview:hover {
-	text-decoration: underline;
+/* 返信・メンションは相手が書いた本文が用件なので、タイムラインの本文と同じ大きさ・行間・色・太さで
+   2行まで読ませる。いいね・リポストは「どの投稿に対してか」の手がかりなので、薄い色の1行のまま */
+.notification-post-preview--theirs {
+	display: -webkit-box;
+	font-size: 15px;
+	line-height: 1.6;
+	color: var(--color-text);
+	white-space: normal;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 }
 
 /* 本文なし投稿の文脈ラベル（「画像の投稿」等）は本文抜粋と区別して斜体にする */
@@ -349,10 +426,6 @@ function notificationLabel(type: string): string {
 	font-style: italic;
 	opacity: 0.7;
 	cursor: default;
-}
-
-.notification-post-preview--deleted:hover {
-	text-decoration: none;
 }
 
 .notification-anime-preview {
@@ -412,10 +485,7 @@ function notificationLabel(type: string): string {
 	text-decoration: none;
 }
 
-.notification-action-link:hover {
-	text-decoration: underline;
-}
-
+/* 時刻はタイムラインの行（.post-row-time）と同じ */
 .notification-time {
 	font-size: 12px;
 	color: var(--color-text-muted);
