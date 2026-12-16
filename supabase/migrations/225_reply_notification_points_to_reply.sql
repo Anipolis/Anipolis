@@ -71,24 +71,18 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- 3. 過去の返信の通知を、返信の投稿へ付け替える。
---    通知は返信と同じトランザクションで作られるので created_at が一致する。
---    同じ人が同じ投稿に何度も返信していても、いちばん近い時刻の返信を選べば1対1になる。
+--    通知は返信と同じトランザクションで作られるので、created_at が返信と一致する。
+--    一致する返信だけを相手にする（同じ人が同じ投稿に何度も返信して一部を消している場合に、
+--    消えた返信の通知を別の返信へ付け替えないため）。
 UPDATE public.notifications n
-   SET post_id = (
-           SELECT r.id
-             FROM public.posts r
-            WHERE r.parent_id = n.post_id
-              AND r.user_id = n.actor_id
-            ORDER BY abs(extract(epoch FROM (r.created_at - n.created_at))), r.id
-            LIMIT 1
-       )
+   SET post_id = r.id
+  FROM public.posts r
  WHERE n.type = 'reply'
-   AND EXISTS (
-           SELECT 1 FROM public.posts r
-            WHERE r.parent_id = n.post_id AND r.user_id = n.actor_id
-       );
+   AND r.parent_id = n.post_id
+   AND r.user_id = n.actor_id
+   AND r.created_at = n.created_at;
 
---    付け替えられなかった分（返信がもう消されている）は消す。今後は返信を消すと通知も消えるので、それにそろえる
+--    付け替えられなかった分（返信がもう消されている・時刻の一致する返信が無い）は消す。今後は返信を消すと通知も消えるので、それにそろえる
 DELETE FROM public.notifications n
  WHERE n.type = 'reply'
    AND NOT EXISTS (
