@@ -1,4 +1,5 @@
 <script lang="ts">
+import CloseButton from "#lib/components/CloseButton.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { type RoomReminder, roomReminderStatus, roomReminderTime, roomReminderToastKey } from "#lib/room-reminders.ts";
 
@@ -117,14 +118,9 @@ $effect(() => () => {
 						</span>
 					</span>
 				</a>
-				<button
-					type="button"
-					class="room-reminder-toast-close"
-					aria-label="お知らせを閉じる"
-					onclick={() => dismiss(toast.id)}
-				>
-					<span class="i-lucide-x" aria-hidden="true"></span>
-				</button>
+				<span class="room-reminder-toast-close">
+					<CloseButton label="お知らせを閉じる" onclick={() => dismiss(toast.id)} />
+				</span>
 			</div>
 		{/each}
 	</div>
@@ -213,22 +209,8 @@ $effect(() => () => {
 }
 .room-reminder-toast-close {
 	position: absolute;
-	top: 0;
-	right: 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 36px;
-	height: 36px;
-	padding: 0;
-	border: none;
-	background: transparent;
-	color: var(--color-text-muted);
-	font-size: 16px;
-	cursor: pointer;
-}
-.room-reminder-toast-close:hover {
-	color: var(--color-text);
+	top: 2px;
+	right: 2px;
 }
 @keyframes room-reminder-in {
 	from {

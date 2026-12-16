@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Session } from "@supabase/supabase-js";
+import CloseButton from "#lib/components/CloseButton.svelte";
 import { visibleLiveRoomCards } from "#lib/live-rooms.ts";
 import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
@@ -295,23 +296,7 @@ function isActive(path: string): boolean {
 				<span>Anipolis</span>
 			</a>
 		{/if}
-		<!-- svelte-ignore a11y_consider_explicit_label -->
-		<button type="button" class="mobile-drawer-close" onclick={closeDrawer} aria-label="メニューを閉じる">
-			<svg
-				width="22"
-				height="22"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<line x1="18" y1="6" x2="6" y2="18" />
-				<line x1="6" y1="6" x2="18" y2="18" />
-			</svg>
-		</button>
+		<CloseButton label="メニューを閉じる" onclick={closeDrawer} />
 	</div>
 
 	{#if !minimal}
@@ -1195,17 +1180,6 @@ function isActive(path: string): boolean {
 	text-decoration: none;
 	font-size: 16px;
 	font-weight: 700;
-}
-
-.mobile-drawer-close {
-	background: none;
-	border: none;
-	cursor: pointer;
-	color: var(--color-text-muted);
-	padding: 6px;
-	border-radius: var(--radius-sm);
-	display: flex;
-	align-items: center;
 }
 
 .mobile-drawer-nav {

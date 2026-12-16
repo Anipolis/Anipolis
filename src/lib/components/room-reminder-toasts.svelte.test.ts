@@ -49,7 +49,7 @@ it("一度に出すのは3件までで、はみ出した分は前のが消えて
 	// まだ出していない4件目は、表示済みにしない
 	expect(JSON.parse(localStorage.getItem("anipolis:room-reminder-toasts") ?? "[]")).toHaveLength(3);
 
-	target.querySelector<HTMLButtonElement>(".room-reminder-toast-close")?.click();
+	target.querySelector<HTMLButtonElement>(".room-reminder-toast-close button")?.click();
 	flushSync();
 	expect(titles()).toEqual(["番組2", "番組3", "番組4"]);
 });

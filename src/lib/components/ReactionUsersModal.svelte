@@ -1,5 +1,6 @@
 <script lang="ts">
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
 import type { ReactionUser } from "#lib/types.ts";
 
@@ -19,12 +20,7 @@ let { title, users, loading, errorMessage, onclose }: Props = $props();
 
 <Modal {onclose} labelledby="reaction-users-title">
 	<div class="reaction-users-card">
-		<header class="reaction-users-header">
-			<strong id="reaction-users-title">{title}</strong>
-			<button type="button" class="reaction-users-close" aria-label="閉じる" onclick={onclose}>
-				<span class="i-lucide-x" aria-hidden="true"></span>
-			</button>
-		</header>
+		<ModalHeader id="reaction-users-title" {title} {onclose} />
 		<div class="reaction-users-panel">
 			{#if loading}
 				<p class="reaction-users-status">読み込み中...</p>
@@ -64,30 +60,6 @@ let { title, users, loading, errorMessage, onclose }: Props = $props();
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 	/* 行（article）の中に置かれるので、行の指の形のカーソルを引き継がない */
 	cursor: auto;
-}
-.reaction-users-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 8px 8px 8px 16px;
-	border-bottom: 1px solid var(--color-border);
-	color: var(--color-text);
-	font-size: 15px;
-}
-.reaction-users-close {
-	display: grid;
-	place-items: center;
-	width: 40px;
-	height: 40px;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-.reaction-users-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
 }
 .reaction-users-panel {
 	min-height: 160px;

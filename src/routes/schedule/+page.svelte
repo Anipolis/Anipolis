@@ -4,6 +4,7 @@ import { scrollEdgeFade } from "#lib/actions/scrollableTabs.ts";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { roomReminderStatus, roomReminderTime } from "#lib/room-reminders.ts";
@@ -696,17 +697,14 @@ function currentEpisodeForSlot(
 {#if showEventDialog && data.isAdmin}
 	<Modal onclose={() => (showEventDialog = false)} labelledby="event-dialog-title">
 		<div class="event-dialog">
-			<header class="dialog-header">
-				<h2 id="event-dialog-title">イベント作成</h2>
-				<button
-					type="button"
-					class="dialog-close"
-					aria-label="閉じる"
-					onclick={() => (showEventDialog = false)}
-				>
-					<span class="i-lucide-x" aria-hidden="true"></span>
-				</button>
-			</header>
+			<div class="dialog-header">
+				<ModalHeader
+					id="event-dialog-title"
+					title="イベント作成"
+					onclose={() => (showEventDialog = false)}
+					inset
+				/>
+			</div>
 
 			{#if form && "message" in form}
 				<p class="form-error" role="alert">{form.message}</p>
@@ -1325,28 +1323,7 @@ function currentEpisodeForSlot(
 	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
 }
 .dialog-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
 	margin-bottom: 12px;
-}
-.dialog-header h2 {
-	font-size: 1rem;
-	margin: 0;
-}
-.dialog-close {
-	width: 34px;
-	height: 34px;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: var(--radius-xs);
-	color: var(--color-text-muted);
-}
-.dialog-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
 }
 .event-form {
 	display: flex;

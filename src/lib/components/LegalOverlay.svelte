@@ -1,6 +1,7 @@
 <script lang="ts">
 import LegalBody from "./LegalBody.svelte";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 /**
  * ログイン画面の上に重ねて出す規約・ポリシー（shallow routing）。
@@ -40,12 +41,7 @@ $effect(() => {
 <!-- Esc・背景のクリックは Modal が受けて閉じる -->
 <Modal {onclose} labelledby="legal-overlay-title">
 	<div class="legal-overlay">
-		<div class="legal-overlay-header">
-			<h2 id="legal-overlay-title">{title}</h2>
-			<button type="button" class="legal-overlay-close" onclick={onclose} aria-label="閉じて入力画面に戻る">
-				<span class="i-lucide-x" aria-hidden="true"></span>
-			</button>
-		</div>
+		<ModalHeader id="legal-overlay-title" {title} {onclose} closeLabel="閉じて入力画面に戻る" />
 		<div class="legal-overlay-body" bind:this={body}>
 			<LegalBody {html} />
 		</div>
@@ -67,45 +63,6 @@ $effect(() => {
 	background: var(--color-surface);
 	box-shadow: 0 24px 64px rgb(0 0 0 / 0.34);
 	color: var(--color-text);
-}
-
-.legal-overlay-header {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 12px;
-	padding: 14px 16px 14px 22px;
-	border-bottom: 1px solid var(--color-border);
-}
-
-.legal-overlay-header h2 {
-	flex: 1;
-	margin: 0;
-	font-size: 1.05rem;
-	font-weight: 700;
-}
-
-.legal-overlay-close {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: 36px;
-	height: 36px;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-
-.legal-overlay-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
-}
-
-.legal-overlay-close [class^="i-lucide"] {
-	width: 20px;
-	height: 20px;
 }
 
 .legal-overlay-body {

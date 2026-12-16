@@ -20,6 +20,7 @@ import {
 	episodeRoomPath,
 	formatAiringTime,
 } from "#lib/episode-room.ts";
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import { installRoomKeyboardTracking } from "#lib/room-keyboard.ts";
 import { roomStatus, roomTimerLabel } from "#lib/room-timer.ts";
 import { type RoomVisit, startRoomVisit } from "#lib/room-visit-analytics.ts";
@@ -37,13 +38,6 @@ import { invalidateAll } from "$app/navigation";
 let { data, form, headerActions }: { data: LiveRoomData; form: LiveRoomActionData; headerActions?: Snippet } = $props();
 
 // 右の列のカバーの横に置く、作品への操作（マイリスト・コレクション）
-const myListStatusLabels: Record<AnimeStatus, string> = {
-	plan_to_watch: "視聴予定",
-	watching: "視聴中",
-	completed: "完了",
-	on_hold: "中断",
-	dropped: "断念",
-};
 let myListModalOpen = $state(false);
 let collectionModalOpen = $state(false);
 // 保存した内容と、投稿で進んだ話数をここで持つ（ルームでは重いのでページを読み直さない）
@@ -67,7 +61,7 @@ function handleRoomProgress(progress: number) {
 	savedMyList = { animeId: String(data.anime.id), entry: { ...userEntry, progress } };
 }
 const myListLabel = $derived(
-	userEntry ? `マイリスト: ${myListStatusLabels[userEntry.status as AnimeStatus]}` : "マイリストに追加",
+	userEntry ? `マイリスト: ${ANIME_STATUS_LABELS[userEntry.status as AnimeStatus]}` : "マイリストに追加",
 );
 
 type PostOrder = "oldest" | "newest";

@@ -8,6 +8,7 @@ import type { OpenBroadcastRoomSummary } from "#lib/types.ts";
 import { createSearchGate } from "#lib/utils/search-gate.ts";
 import AnimeRow from "./AnimeRow.svelte";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 /**
  * 投稿に付けるルームを選ぶ。上に放送中の話（近道）、下で作品を探して話数・特番・作品ルームを選ぶ。
@@ -141,17 +142,15 @@ function selectLobby(anime: AnimeResult, sessionId: string) {
 
 <Modal {onclose} labelledby="composer-room-picker-title">
 	<div class="anime-search-modal room-picker">
-		<div class="anime-search-header">
-			{#if pickedAnime}
-				<button type="button" class="anime-search-close" onclick={backToSearch} aria-label="作品の検索に戻る">
-					<span class="i-lucide-arrow-left" aria-hidden="true"></span>
-				</button>
-			{/if}
-			<span class="anime-search-title room-picker-title" id="composer-room-picker-title">
-				{pickedAnime ? pickedAnime.title : "ルームを選択"}
-			</span>
-			<button type="button" class="anime-search-close" onclick={onclose} aria-label="閉じる">✕</button>
-		</div>
+		<ModalHeader id="composer-room-picker-title" title={pickedAnime ? pickedAnime.title : "ルームを選択"} {onclose}>
+			{#snippet leading()}
+				{#if pickedAnime}
+					<button type="button" class="room-picker-back" onclick={backToSearch} aria-label="作品の検索に戻る">
+						<span class="i-lucide-arrow-left" aria-hidden="true"></span>
+					</button>
+				{/if}
+			{/snippet}
+		</ModalHeader>
 
 		{#if pickedAnime}
 			{@const anime = pickedAnime}
@@ -247,12 +246,28 @@ function selectLobby(anime: AnimeResult, sessionId: string) {
 .room-picker {
 	min-height: min(420px, 80vh);
 }
-.room-picker-title {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+/* 「×」（CloseButton）と同じ大きさ・形 */
+.room-picker-back {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	margin-left: -8px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+.room-picker-back:hover {
+	background: var(--color-surface-hover);
+	color: var(--color-text);
+}
+.room-picker-back .i-lucide-arrow-left {
+	width: 20px;
+	height: 20px;
 }
 .room-picker-section {
 	margin: 4px 6px 2px;

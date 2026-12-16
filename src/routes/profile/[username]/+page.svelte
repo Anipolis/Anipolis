@@ -6,6 +6,7 @@ import AnimeStatusSection from "#lib/components/AnimeStatusSection.svelte";
 import FavoriteAnimeShelf from "#lib/components/FavoriteAnimeShelf.svelte";
 import ImageCropper from "#lib/components/ImageCropper.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
 import MylistSortSelect from "#lib/components/MylistSortSelect.svelte";
 import MylistStatusTabs from "#lib/components/MylistStatusTabs.svelte";
@@ -25,9 +26,10 @@ import {
 	parseMylistTab,
 	sortMylist,
 } from "#lib/mylist/sort.ts";
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import { crawlerSafeImage } from "#lib/seo.ts";
 import { timelineCursorHref } from "#lib/timeline-cursor.ts";
-import type { Anime, AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
+import type { Anime, UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
@@ -414,14 +416,6 @@ function handleKebabKeydown(event: KeyboardEvent) {
 	if (showKebabMenu && event.key === "Escape") showKebabMenu = false;
 }
 
-const statusLabel: Record<AnimeStatus, string> = {
-	watching: "視聴中",
-	completed: "完了",
-	plan_to_watch: "視聴予定",
-	on_hold: "中断",
-	dropped: "断念",
-};
-
 const animeList = $derived((data.animeList ?? []) as Anime[]);
 
 // マイリストのタブで開いているステータスと並び順（URL の ?status= と ?sort=。切り替えは MylistStatusTabs と MylistSortSelect が URL に残す）
@@ -466,7 +460,7 @@ function listButtonFor(anime: Anime) {
 	const status = myEntryOf(anime)?.status;
 	return {
 		status,
-		label: status ? `自分のマイリスト: ${statusLabel[status]}` : "自分のマイリストに追加",
+		label: status ? `自分のマイリスト: ${ANIME_STATUS_LABELS[status]}` : "自分のマイリストに追加",
 		expanded: quickEdit?.isOpenFor(anime.id) ?? false,
 		onclick: (e: MouseEvent) => quickEdit?.open(e, anime),
 	};
@@ -682,17 +676,11 @@ function listButtonFor(anime: Anime) {
 		{#if showUserReportModal}
 			<Modal onclose={() => (showUserReportModal = false)} labelledby="user-report-title">
 				<div class="report-modal-card">
-					<div class="report-modal-header">
-						<span id="user-report-title" class="report-modal-title">@{profile.username} を通報</span>
-						<button
-							type="button"
-							class="report-modal-close"
-							aria-label="閉じる"
-							onclick={() => (showUserReportModal = false)}
-						>
-							×
-						</button>
-					</div>
+					<ModalHeader
+						id="user-report-title"
+						title="@{profile.username} を通報"
+						onclose={() => (showUserReportModal = false)}
+					/>
 					<div class="report-modal-body">
 						<label class="report-field">
 							<span>理由</span>
@@ -753,18 +741,12 @@ function listButtonFor(anime: Anime) {
 				labelledby="profile-edit-title"
 			>
 				<div class="profile-edit-modal-card">
-					<div class="profile-edit-modal-header">
-						<span id="profile-edit-title" class="profile-edit-modal-title">プロフィールを編集</span>
-						<button
-							type="button"
-							class="profile-edit-modal-close"
-							aria-label="閉じる"
-							disabled={profileSubmitting}
-							onclick={closeProfileEditModal}
-						>
-							×
-						</button>
-					</div>
+					<ModalHeader
+						id="profile-edit-title"
+						title="プロフィールを編集"
+						onclose={closeProfileEditModal}
+						closeDisabled={profileSubmitting}
+					/>
 
 					<form
 						class="profile-edit-modal-form"
@@ -1348,43 +1330,13 @@ function listButtonFor(anime: Anime) {
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
 }
 
-.report-modal-header,
 .report-modal-footer {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
 	padding: 12px 14px;
-	border-bottom: 1px solid var(--color-border, var(--border, #334155));
-}
-
-.report-modal-footer {
-	justify-content: flex-end;
 	border-top: 1px solid var(--color-border, var(--border, #334155));
-	border-bottom: 0;
-}
-
-.report-modal-title {
-	font-size: 15px;
-	font-weight: 800;
-}
-
-.report-modal-close {
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--color-text-muted, var(--fg-muted, #94a3b8));
-	cursor: pointer;
-	font-size: 20px;
-	line-height: 1;
-}
-
-.report-modal-close:hover {
-	background: var(--color-border, var(--border, #334155));
-	color: var(--color-text, var(--fg, #e2e8f0));
 }
 
 .report-modal-body {
@@ -1437,49 +1389,14 @@ function listButtonFor(anime: Anime) {
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
 }
 
-.profile-edit-modal-header,
 .profile-edit-modal-footer {
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
 	padding: 12px 14px;
-	border-bottom: 1px solid var(--color-border, var(--border, #334155));
-}
-
-.profile-edit-modal-footer {
-	justify-content: flex-end;
 	border-top: 1px solid var(--color-border, var(--border, #334155));
-	border-bottom: 0;
-}
-
-.profile-edit-modal-title {
-	font-size: 15px;
-	font-weight: 800;
-}
-
-.profile-edit-modal-close {
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--color-text-muted, var(--fg-muted, #94a3b8));
-	cursor: pointer;
-	font-size: 20px;
-	line-height: 1;
-}
-
-.profile-edit-modal-close:hover:not(:disabled) {
-	background: var(--color-border, var(--border, #334155));
-	color: var(--color-text, var(--fg, #e2e8f0));
-}
-
-.profile-edit-modal-close:disabled {
-	cursor: not-allowed;
-	opacity: 0.55;
 }
 
 .profile-edit-modal-form {

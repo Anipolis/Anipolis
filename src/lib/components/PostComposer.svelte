@@ -32,6 +32,7 @@ import AnimeRow from "./AnimeRow.svelte";
 import CollectionShareCard from "./CollectionShareCard.svelte";
 import ComposerRoomPicker from "./ComposerRoomPicker.svelte";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 import { classifyComposerSubmitResult } from "./post-composer-submit";
 import UserAvatar from "./UserAvatar.svelte";
 
@@ -935,12 +936,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 {#if animeSearchOpen}
 	<Modal onclose={closeAnimeSearch} labelledby="composer-anime-search-title">
 		<div class="anime-search-modal">
-			<div class="anime-search-header">
-				<span class="anime-search-title" id="composer-anime-search-title">アニメを選択</span>
-				<button type="button" class="anime-search-close" onclick={closeAnimeSearch} aria-label="閉じる">
-					✕
-				</button>
-			</div>
+			<ModalHeader id="composer-anime-search-title" title="アニメを選択" onclose={closeAnimeSearch} />
 			<input
 				type="search"
 				class="anime-search-input"
@@ -973,10 +969,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 {#if cwSearchOpen}
 	<Modal onclose={closeCwSearch} labelledby="composer-cw-search-title">
 		<div class="anime-search-modal">
-			<div class="anime-search-header">
-				<span class="anime-search-title" id="composer-cw-search-title">ネタバレ作品を選択</span>
-				<button type="button" class="anime-search-close" onclick={closeCwSearch} aria-label="閉じる">✕</button>
-			</div>
+			<ModalHeader id="composer-cw-search-title" title="ネタバレ作品を選択" onclose={closeCwSearch} />
 			<input
 				type="search"
 				class="anime-search-input"

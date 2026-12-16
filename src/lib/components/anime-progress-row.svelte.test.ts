@@ -10,14 +10,6 @@ afterEach(async () => {
 	cleanup = null;
 });
 
-const statusLabel: Record<AnimeStatus, string> = {
-	watching: "視聴中",
-	completed: "完了",
-	plan_to_watch: "視聴予定",
-	on_hold: "中断",
-	dropped: "断念",
-};
-
 function renderRow(status: AnimeStatus = "plan_to_watch", progress = 0) {
 	const target = document.createElement("div");
 	document.body.appendChild(target);
@@ -34,7 +26,6 @@ function renderRow(status: AnimeStatus = "plan_to_watch", progress = 0) {
 				season: "2026-fall",
 			} as Anime,
 			entry: { status, score: "", progress },
-			statusLabel,
 			onAutoSave,
 			onRetry: () => {},
 			onOpenDetail: () => {},

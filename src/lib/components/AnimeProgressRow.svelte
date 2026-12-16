@@ -4,6 +4,7 @@ import { animeCardMeta } from "#lib/anime-labels.ts";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { changeProgress } from "#lib/mylist/progress.ts";
 import type { RowSaveState } from "#lib/mylist/save-queue.ts";
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import { parseEpisodeCount } from "#lib/syobocal-episodes.ts";
 import type { Anime, AnimeStatus } from "#lib/types.ts";
 
@@ -16,7 +17,6 @@ type EntryState = { status: AnimeStatus; score: string; progress: number };
 let {
 	anime,
 	entry,
-	statusLabel,
 	saveState,
 	onAutoSave,
 	onRetry,
@@ -24,7 +24,6 @@ let {
 }: {
 	anime: Anime;
 	entry: EntryState;
-	statusLabel: Record<AnimeStatus, string>;
 	/** 自動保存の状態。未編集なら undefined */
 	saveState?: RowSaveState<EntryState> | undefined;
 	onAutoSave: (updatedFields: Partial<EntryState>) => void;
@@ -35,7 +34,7 @@ let {
 
 const saveStatus = $derived(saveState?.status ?? "idle");
 const episodeTotal = $derived(parseEpisodeCount(anime.episode_count));
-const meta = $derived([animeCardMeta(anime), statusLabel[entry.status]].filter(Boolean).join("・"));
+const meta = $derived([animeCardMeta(anime), ANIME_STATUS_LABELS[entry.status]].filter(Boolean).join("・"));
 
 // 話数に連動してステータスが変わったら、保存の知らせで伝える
 let changedStatus = $state<AnimeStatus | null>(null);
@@ -93,7 +92,7 @@ function handleProgressKeydown(event: KeyboardEvent & { currentTarget: HTMLInput
 					<span>保存中…</span>
 				{:else if saveStatus === "saved"}
 					<span class="i-lucide-check" aria-hidden="true"></span>
-					<span>{changedStatus ? `${statusLabel[changedStatus]}にしました` : "保存しました"}</span>
+					<span>{changedStatus ? `${ANIME_STATUS_LABELS[changedStatus]}にしました` : "保存しました"}</span>
 				{:else if saveStatus === "failed"}
 					<span class="i-lucide-triangle-alert" aria-hidden="true"></span>
 					<span>{saveState?.error ?? "保存できませんでした"}</span>

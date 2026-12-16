@@ -2905,38 +2905,6 @@ textarea {
 	box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
 }
 
-.exchange-result-modal-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 14px 16px;
-	border-bottom: 1px solid var(--color-border);
-}
-
-.exchange-result-modal-title {
-	color: var(--color-text);
-	font-size: 15px;
-	font-weight: 800;
-}
-
-.exchange-result-modal-close {
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	border-radius: var(--radius-sm);
-	color: var(--color-text-muted);
-	transition:
-		background 0.15s,
-		color 0.15s;
-}
-
-.exchange-result-modal-close:hover {
-	background: var(--color-bg-hover);
-	color: var(--color-text);
-}
-
 .exchange-result-modal-body {
 	max-height: calc(100vh - 158px);
 	overflow: auto;
@@ -3035,36 +3003,6 @@ textarea {
 	flex-direction: column;
 	overflow: hidden;
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
-}
-.anime-search-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 14px 16px 10px;
-	border-bottom: 1px solid var(--color-border);
-}
-.anime-search-title {
-	font-size: 15px;
-	font-weight: 700;
-	color: var(--color-text);
-}
-.anime-search-close {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	min-width: 32px;
-	height: 32px;
-	background: none;
-	border: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-	font-size: 16px;
-	padding: 2px 6px;
-	border-radius: var(--radius-sm);
-}
-.anime-search-close:hover {
-	color: var(--color-text);
-	background: var(--color-hover);
 }
 .anime-search-input {
 	margin: 10px 12px;
@@ -3225,35 +3163,6 @@ form + .repost-menu-item {
 	border-radius: var(--radius);
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 	overflow: hidden;
-}
-
-.quote-modal-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 14px 16px;
-	border-bottom: 1px solid var(--color-border, #313244);
-}
-
-.quote-modal-title {
-	font-weight: 700;
-	font-size: 15px;
-	color: var(--color-text, #cdd6f4);
-}
-
-.quote-modal-close {
-	background: none;
-	border: none;
-	color: var(--color-text-muted);
-	font-size: 16px;
-	cursor: pointer;
-	padding: 4px 8px;
-	border-radius: var(--radius-xs);
-	transition: background 0.12s;
-}
-
-.quote-modal-close:hover {
-	background: var(--color-bg-hover, #313244);
 }
 
 .quote-modal-body {

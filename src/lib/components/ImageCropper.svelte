@@ -13,6 +13,7 @@ import {
 	zoomTo,
 } from "#lib/image-crop.ts";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 /**
  * 画像の使う範囲を選ぶ画面。アイコン（初期設定・プロフィールの編集）とヘッダー画像（プロフィールの編集）で共用。
@@ -183,10 +184,7 @@ async function confirmCrop(): Promise<void> {
 <Modal onclose={cancel} labelledby="cropper-title">
 	<div class="cropper" class:cropper--wide={isHeader}>
 		<div class="cropper-header">
-			<h2 id="cropper-title">{title}</h2>
-			<button type="button" class="cropper-close" onclick={cancel} aria-label="閉じる">
-				<span class="i-lucide-x" aria-hidden="true"></span>
-			</button>
+			<ModalHeader id="cropper-title" {title} onclose={cancel} inset />
 		</div>
 
 		{#if loadFailed}
@@ -268,39 +266,7 @@ async function confirmCrop(): Promise<void> {
 }
 
 .cropper-header {
-	display: flex;
-	align-items: center;
 	align-self: stretch;
-	gap: 8px;
-}
-
-.cropper-header h2 {
-	flex: 1;
-	margin: 0;
-	font-size: 1rem;
-	font-weight: 700;
-}
-
-.cropper-close {
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-
-.cropper-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
-}
-
-.cropper-close [class^="i-lucide"] {
-	width: 18px;
-	height: 18px;
 }
 
 .cropper-stage {

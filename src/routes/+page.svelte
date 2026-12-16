@@ -5,6 +5,7 @@ import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
 import LiveRoomsStrip from "#lib/components/LiveRoomsStrip.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostComposer from "#lib/components/PostComposer.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
@@ -341,23 +342,7 @@ $effect(() => {
 	<Modal onclose={closeModal} labelledby="compose-modal-title">
 		<div class="compose-modal">
 			<div class="compose-modal-header">
-				<h2 class="compose-modal-title" id="compose-modal-title">投稿する</h2>
-				<button type="button" class="compose-modal-close" onclick={closeModal} aria-label="閉じる">
-					<svg
-						width="20"
-						height="20"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<line x1="18" y1="6" x2="6" y2="18" />
-						<line x1="6" y1="6" x2="18" y2="18" />
-					</svg>
-				</button>
+				<ModalHeader id="compose-modal-title" title="投稿する" onclose={closeModal} />
 			</div>
 			<div class="compose-modal-body">
 				{#if pageExtras.value}
@@ -478,30 +463,10 @@ $effect(() => {
 	overscroll-behavior: contain;
 }
 
+/* スマホでは画面いっぱいに開くので、上の切り欠きのぶんだけ下げる */
 .compose-modal-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: calc(14px + env(safe-area-inset-top)) 16px 10px;
-	border-bottom: 1px solid var(--color-border);
 	flex-shrink: 0;
-}
-
-.compose-modal-title {
-	margin: 0;
-	font-size: 15px;
-	font-weight: 600;
-}
-
-.compose-modal-close {
-	background: none;
-	border: none;
-	cursor: pointer;
-	color: var(--color-text-muted);
-	padding: 4px;
-	display: flex;
-	align-items: center;
-	border-radius: var(--radius-sm);
+	padding-top: env(safe-area-inset-top);
 }
 
 .compose-modal-body {

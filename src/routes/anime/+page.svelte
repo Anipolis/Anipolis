@@ -10,9 +10,11 @@ import AnimeCard from "#lib/components/AnimeCard.svelte";
 import AnimeRegisterForm from "#lib/components/AnimeRegisterForm.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import { createDebouncedCommit } from "#lib/debounced-commit.ts";
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import { isSamePageRefresh } from "#lib/navigation-skeleton.ts";
 import type { ActiveAnimeSeasonChip, AnimeListItem, AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import { beforeNavigate, goto } from "$app/navigation";
@@ -47,14 +49,6 @@ type AnimeFilterState = {
 };
 
 const SEASON_CHIPS: ActiveSeasonChip[] = ["冬", "春", "夏", "秋"];
-
-const statusLabels: Record<AnimeStatus, string> = {
-	watching: "視聴中",
-	completed: "完了",
-	plan_to_watch: "視聴予定",
-	dropped: "断念",
-	on_hold: "中断",
-};
 
 let quickEdit = $state<MyListQuickEdit>();
 // マイリストに保存した作品の新しい状態。保存のたびに読み込み直すと人気順などでカードが動くので、
@@ -744,7 +738,7 @@ $effect(() => {
 								? {
 										status: entryStatus,
 										label: entryStatus
-											? `マイリスト: ${statusLabels[entryStatus]}`
+											? `マイリスト: ${ANIME_STATUS_LABELS[entryStatus]}`
 											: "マイリストに追加",
 										expanded: quickEdit?.isOpenFor(anime.id) ?? false,
 										onclick: (e) => quickEdit?.open(e, anime),
@@ -832,24 +826,9 @@ $effect(() => {
 	{/if}
 
 	{#if filterSheetOpen}
-		<Modal onclose={closeFilterSheet} label="フィルター">
+		<Modal onclose={closeFilterSheet} labelledby="filter-sheet-title">
 			<div class="filter-sheet">
-				<div class="filter-sheet-header">
-					<span class="filter-sheet-title">フィルター</span>
-					<button type="button" class="filter-sheet-close" onclick={closeFilterSheet} aria-label="閉じる">
-						<svg
-							width="20"
-							height="20"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							aria-hidden="true"
-						>
-							<path d="M18 6L6 18M6 6l12 12" />
-						</svg>
-					</button>
-				</div>
+				<ModalHeader id="filter-sheet-title" title="フィルター" onclose={closeFilterSheet} />
 
 				<div class="filter-sheet-body">
 					{#each ANIME_GENRE_GROUPS as group, index (group.key)}
@@ -1547,37 +1526,6 @@ $effect(() => {
 	to {
 		transform: translateY(0);
 	}
-}
-.filter-sheet-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 14px 16px 12px;
-	border-bottom: 1px solid var(--border);
-	flex-shrink: 0;
-}
-.filter-sheet-title {
-	font-size: 1rem;
-	font-weight: 700;
-	color: var(--text);
-}
-.filter-sheet-close {
-	padding: 4px;
-	border: none;
-	background: none;
-	color: var(--text-muted);
-	cursor: pointer;
-	border-radius: var(--radius-xs);
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	transition:
-		background 0.12s,
-		color 0.12s;
-}
-.filter-sheet-close:hover {
-	background: var(--hover-bg);
-	color: var(--text);
 }
 .filter-sheet-body {
 	overflow-y: auto;

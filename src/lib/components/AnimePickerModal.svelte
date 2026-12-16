@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import { type AnimePick, animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "./AnimeRow.svelte";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 /**
  * 作品を検索して選び、並べ替えて保存する画面（ベスト作品・コレクションで共用）。
@@ -163,13 +164,9 @@ async function save() {
 			clearQuery();
 		}}
 	>
-		<div class="picker-header">
-			<span id="anime-picker-title" class="picker-heading">
-				{title}
-				<span class="picker-count">{picks.length} / {max}</span>
-			</span>
-			<button type="button" class="picker-close" aria-label="閉じる" disabled={saving} onclick={close}>×</button>
-		</div>
+		<ModalHeader id="anime-picker-title" {title} onclose={close} closeDisabled={saving}>
+			<span class="picker-count">{picks.length} / {max}</span>
+		</ModalHeader>
 
 		<div class="picker-search">
 			<label for="anime-picker-search" class="sr-only">作品を検索</label>
@@ -307,49 +304,17 @@ async function save() {
 	background: var(--color-surface);
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
 }
-.picker-header,
 .picker-footer {
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
 	padding: 12px 14px;
-	border-bottom: 1px solid var(--color-border);
-}
-.picker-footer {
-	justify-content: flex-end;
 	border-top: 1px solid var(--color-border);
-	border-bottom: 0;
-}
-.picker-heading {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	font-size: 15px;
-	font-weight: 800;
 }
 .picker-count {
-	color: var(--color-text-muted);
-	font-size: 13px;
-	font-weight: 600;
 	font-variant-numeric: tabular-nums;
-}
-.picker-close {
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--color-text-muted);
-	cursor: pointer;
-	font-size: 20px;
-	line-height: 1;
-}
-.picker-close:hover:not(:disabled) {
-	background: var(--color-border);
-	color: var(--color-text);
 }
 .picker-search {
 	position: relative;
