@@ -2,7 +2,8 @@
 import { tick, untrack } from "svelte";
 import MyListRemoveConfirm from "#lib/components/MyListRemoveConfirm.svelte";
 import { savedEntryFromResult } from "#lib/mylist/entry-from-form.ts";
-import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
+import { ANIME_STATUS_OPTIONS } from "#lib/mylist/status.ts";
+import type { UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
@@ -44,13 +45,7 @@ let {
 	field = "status",
 }: Props = $props();
 
-const statusOptions: { value: AnimeStatus; label: string }[] = [
-	{ value: "plan_to_watch", label: "視聴予定" },
-	{ value: "watching", label: "視聴中" },
-	{ value: "completed", label: "完了" },
-	{ value: "on_hold", label: "中断" },
-	{ value: "dropped", label: "断念" },
-];
+const statusOptions = ANIME_STATUS_OPTIONS;
 
 // スコアは高い順に並べ、最後に「なし」（スコアを外す）
 const scoreOptions = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];

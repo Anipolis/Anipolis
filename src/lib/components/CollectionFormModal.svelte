@@ -12,6 +12,7 @@ import {
 import type { SubmitFunction } from "$app/forms";
 import { applyAction, enhance } from "$app/forms";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 /**
  * コレクションを作る・題名などを直す画面（#515）。送り先はページのフォームアクション。
@@ -117,20 +118,12 @@ const handleDelete: SubmitFunction = ({ cancel }) => {
 
 <Modal {onclose} dismissible={!submitting} labelledby="collection-form-title">
 	<div class="collection-form-card">
-		<div class="collection-form-header">
-			<span id="collection-form-title" class="collection-form-heading">
-				{mode === "create" ? "コレクションを作る" : "コレクションを編集"}
-			</span>
-			<button
-				type="button"
-				class="collection-form-close"
-				aria-label="閉じる"
-				disabled={submitting}
-				onclick={close}
-			>
-				×
-			</button>
-		</div>
+		<ModalHeader
+			id="collection-form-title"
+			title={mode === "create" ? "コレクションを作る" : "コレクションを編集"}
+			onclose={close}
+			closeDisabled={submitting}
+		/>
 
 		<form method="POST" {action} use:enhance={handleSubmit} class="collection-form">
 			<div class="collection-form-body">
@@ -287,43 +280,16 @@ const handleDelete: SubmitFunction = ({ cancel }) => {
 	background: var(--color-surface);
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
 }
-.collection-form-header,
 .collection-form-footer {
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
 	gap: 8px;
 	padding: 12px 14px;
-}
-.collection-form-header {
-	justify-content: space-between;
-	border-bottom: 1px solid var(--color-border);
-}
-.collection-form-footer {
 	border-top: 1px solid var(--color-border);
 }
 .collection-form-spacer {
 	flex: 1;
-}
-.collection-form-heading {
-	font-size: 15px;
-	font-weight: 800;
-}
-.collection-form-close {
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--color-text-muted);
-	cursor: pointer;
-	font-size: 20px;
-	line-height: 1;
-}
-.collection-form-close:hover:not(:disabled) {
-	background: var(--color-border);
-	color: var(--color-text);
 }
 .collection-form {
 	display: flex;

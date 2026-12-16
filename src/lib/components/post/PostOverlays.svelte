@@ -2,6 +2,7 @@
 import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
 import { postImageFallback } from "#lib/post-image-fallback.ts";
@@ -66,17 +67,12 @@ function stopRowClick(event: MouseEvent) {
 			labelledby="quote-modal-title"
 		>
 			<div class="quote-modal-card">
-				<div class="quote-modal-header">
-					<span id="quote-modal-title" class="quote-modal-title">引用リポスト</span>
-					<button
-						type="button"
-						class="quote-modal-close"
-						aria-label="閉じる"
-						onclick={() => controller.closeQuoteModal()}
-					>
-						✕
-					</button>
-				</div>
+				<ModalHeader
+					id="quote-modal-title"
+					title="引用リポスト"
+					onclose={() => controller.closeQuoteModal()}
+					closeDisabled={controller.quoteSubmitting}
+				/>
 				<div class="quote-modal-body">
 					<textarea
 						class="quote-modal-textarea"
@@ -157,17 +153,11 @@ function stopRowClick(event: MouseEvent) {
 	{#if controller.exchangeModalOpen && post.exchange_share}
 		<Modal onclose={() => (controller.exchangeModalOpen = false)} labelledby="exchange-result-modal-title">
 			<div class="exchange-result-modal-card">
-				<div class="exchange-result-modal-header">
-					<span id="exchange-result-modal-title" class="exchange-result-modal-title">トレード結果</span>
-					<button
-						type="button"
-						class="exchange-result-modal-close"
-						aria-label="閉じる"
-						onclick={() => (controller.exchangeModalOpen = false)}
-					>
-						✕
-					</button>
-				</div>
+				<ModalHeader
+					id="exchange-result-modal-title"
+					title="トレード結果"
+					onclose={() => (controller.exchangeModalOpen = false)}
+				/>
 				<div class="exchange-result-modal-body">
 					<AnimeExchangeResult
 						offeredAnime={post.exchange_share.offered_anime}
@@ -210,17 +200,12 @@ function stopRowClick(event: MouseEvent) {
 			labelledby="report-modal-title"
 		>
 			<div class="report-modal-card">
-				<div class="report-modal-header">
-					<span id="report-modal-title" class="report-modal-title">投稿を通報</span>
-					<button
-						type="button"
-						class="report-modal-close"
-						aria-label="閉じる"
-						onclick={() => (controller.reportModalOpen = false)}
-					>
-						✕
-					</button>
-				</div>
+				<ModalHeader
+					id="report-modal-title"
+					title="投稿を通報"
+					onclose={() => (controller.reportModalOpen = false)}
+					closeDisabled={controller.reportSubmitting}
+				/>
 				<div class="report-modal-body">
 					<label class="report-field">
 						<span>理由</span>
@@ -321,10 +306,10 @@ function stopRowClick(event: MouseEvent) {
 	padding: 16px 16px 0;
 }
 
-.delete-modal-title,
-.report-modal-title {
-	font-size: 15px;
-	font-weight: 800;
+/* 見出しの大きさ・太さは ModalHeader と同じ */
+.delete-modal-title {
+	font-size: var(--text-md);
+	font-weight: 700;
 }
 
 .delete-modal-body {
@@ -346,34 +331,13 @@ function stopRowClick(event: MouseEvent) {
 	border-top: 1px solid var(--color-border);
 }
 
-.report-modal-header,
 .report-modal-footer {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
 	padding: 14px 16px;
-	border-bottom: 1px solid var(--color-border);
-}
-
-.report-modal-footer {
-	justify-content: flex-end;
 	border-top: 1px solid var(--color-border);
-	border-bottom: 0;
-}
-
-.report-modal-close {
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	border-radius: var(--radius-sm);
-	color: var(--color-text-muted);
-}
-
-.report-modal-close:hover {
-	background: var(--color-bg-hover);
-	color: var(--color-text);
 }
 
 .report-modal-body {

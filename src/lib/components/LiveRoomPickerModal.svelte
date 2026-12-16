@@ -4,6 +4,7 @@ import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { LiveRoomCard } from "#lib/types.ts";
 import AnimeRow from "./AnimeRow.svelte";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 type Props = {
 	open: boolean;
@@ -16,13 +17,10 @@ let { open, rooms, loadError = false, onclose }: Props = $props();
 </script>
 
 {#if open}
-	<Modal {onclose} label="ライブ実況ルームを選択">
+	<Modal {onclose} labelledby="live-room-picker-title">
 		<div class="anime-search-modal live-room-picker-modal">
-			<div class="anime-search-header">
-				<span class="anime-search-title">ライブ実況ルームを選択</span>
-				<button type="button" class="anime-search-close" onclick={onclose} aria-label="閉じる">
-					<span class="i-lucide-x" aria-hidden="true"></span>
-				</button>
+			<div class="live-room-picker-header">
+				<ModalHeader id="live-room-picker-title" title="ライブ実況ルームを選択" {onclose} />
 			</div>
 			<div class="anime-search-results">
 				{#if rooms === null}
@@ -56,7 +54,7 @@ let { open, rooms, loadError = false, onclose }: Props = $props();
 	box-shadow: 0 24px 80px rgba(0, 0, 0, 0.56);
 }
 
-.live-room-picker-modal .anime-search-header,
+.live-room-picker-header,
 .live-room-picker-modal .anime-search-results {
 	background: var(--color-surface);
 }

@@ -1,3 +1,4 @@
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { Anime, AnimeStatus } from "#lib/types.ts";
 
 /** マイリストのタブ。全部を並べる「すべて」と、ステータスごと。URL の ?status= に入れる値 */
@@ -9,14 +10,7 @@ export const MYLIST_TAB_ORDER: readonly MylistTab[] = ["all", ...MYLIST_STATUS_O
 
 export const DEFAULT_MYLIST_TAB: MylistTab = "all";
 
-export const MYLIST_TAB_LABELS: Record<MylistTab, string> = {
-	all: "すべて",
-	watching: "視聴中",
-	completed: "完了",
-	plan_to_watch: "視聴予定",
-	on_hold: "中断",
-	dropped: "断念",
-};
+export const MYLIST_TAB_LABELS: Record<MylistTab, string> = { all: "すべて", ...ANIME_STATUS_LABELS };
 
 export function parseMylistTab(value: string | null | undefined): MylistTab {
 	return MYLIST_TAB_ORDER.find((tab) => tab === value) ?? DEFAULT_MYLIST_TAB;

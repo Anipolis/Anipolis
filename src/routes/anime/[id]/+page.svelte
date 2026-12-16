@@ -10,6 +10,7 @@ import AnimePosterTile from "#lib/components/AnimePosterTile.svelte";
 import AnimeRegisterForm from "#lib/components/AnimeRegisterForm.svelte";
 import BackLink from "#lib/components/BackLink.svelte";
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import MyListModal from "#lib/components/MyListModal.svelte";
 import MyListStatusPopover from "#lib/components/MyListStatusPopover.svelte";
 import { requestRoomMute, requestRoomUnmute } from "#lib/components/post/room-mute.ts";
@@ -21,6 +22,7 @@ import {
 	formatAiringTime,
 	isEpisodeRoomEntryLive,
 } from "#lib/episode-room.ts";
+import { ANIME_STATUS_COLORS, ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import {
 	type BroadcastOverrideKind,
@@ -106,20 +108,6 @@ const broadcastLabels: Record<string, string> = {
 	upcoming: "放送予定",
 	finished: "放送終了",
 	unknown: "未定",
-};
-const listedUserStatusColors: Record<string, string> = {
-	watching: "var(--status-watching)",
-	completed: "var(--status-completed)",
-	plan_to_watch: "var(--watch-status-plan)",
-	on_hold: "var(--status-on-hold)",
-	dropped: "var(--status-dropped)",
-};
-const listedUserStatusLabels: Record<string, string> = {
-	watching: "視聴中",
-	completed: "完了",
-	plan_to_watch: "視聴予定",
-	on_hold: "中断",
-	dropped: "断念",
 };
 
 function getAnimeListHref() {
@@ -219,13 +207,6 @@ let myListModalOpen = $state(false);
 let myListStatusOpen = $state(false);
 let myListStatusAnchor = $state<HTMLElement | null>(null);
 // マイリストのボタンは、アニメ一覧のカードと同じく登録したかどうかを形と色で示す
-const myListStatusLabels: Record<AnimeStatus, string> = {
-	plan_to_watch: "視聴予定",
-	watching: "視聴中",
-	completed: "完了",
-	on_hold: "中断",
-	dropped: "断念",
-};
 // 保存の応答が来たら、マイリストのボタンと登録者数をすぐ変える（ページの読み直しは裏で待つ）
 let savedMyList = $state.raw<{
 	animeId: typeof data.anime.id;
@@ -249,7 +230,7 @@ function handleMyListSaved(entry: UserAnimeEntry | null, savedAnimeId: string) {
 }
 const myListLabel = $derived.by(() => {
 	const status = userEntry?.status as AnimeStatus | undefined;
-	return status ? `マイリスト: ${myListStatusLabels[status]}` : "マイリストに追加";
+	return status ? `マイリスト: ${ANIME_STATUS_LABELS[status]}` : "マイリストに追加";
 });
 let showUserListModal = $state(false);
 let recommendModalOpen = $state(false);
@@ -824,7 +805,7 @@ $effect(() => {
 						>
 							<span class="mylist-split-label" aria-hidden="true">
 								{#if userEntry}
-									{myListStatusLabels[userEntry.status as AnimeStatus]}
+									{ANIME_STATUS_LABELS[userEntry.status as AnimeStatus]}
 								{:else}
 									<!-- スマホの細い列では「マイリストに追加」が入らないので短くする -->
 									<span class="mylist-label-long">マイリストに追加</span>
@@ -1813,17 +1794,16 @@ $effect(() => {
 {#if showUserListModal}
 	<Modal onclose={() => (showUserListModal = false)} labelledby="user-list-modal-title">
 		<div class="user-list-modal">
-			<header class="user-list-modal-header">
-				<h2 id="user-list-modal-title">リスト登録中のユーザー <span>({data.listedUsers.length}人)</span></h2>
-				<button
-					type="button"
-					class="user-list-modal-close"
-					onclick={() => (showUserListModal = false)}
-					aria-label="閉じる"
+			<div class="user-list-modal-header">
+				<ModalHeader
+					id="user-list-modal-title"
+					title="リスト登録中のユーザー"
+					onclose={() => (showUserListModal = false)}
+					inset
 				>
-					<span class="i-lucide-x" aria-hidden="true"></span>
-				</button>
-			</header>
+					{data.listedUsers.length}人
+				</ModalHeader>
+			</div>
 
 			<div class="listed-users-list">
 				{#each data.listedUsers as u (u.user_id)}
@@ -1838,8 +1818,8 @@ $effect(() => {
 							{/if}
 							<span
 								class="listed-user-status-dot"
-								style="background: {listedUserStatusColors[u.status] ?? "var(--fg-muted)"};"
-								title={listedUserStatusLabels[u.status] ?? u.status}
+								style="background: {ANIME_STATUS_COLORS[u.status] ?? "var(--fg-muted)"};"
+								title={ANIME_STATUS_LABELS[u.status] ?? u.status}
 							></span>
 						</div>
 						<div class="listed-user-details">
@@ -1889,17 +1869,15 @@ $effect(() => {
 		labelledby="recommend-modal-title"
 	>
 		<div class="user-list-modal recommend-modal">
-			<header class="user-list-modal-header">
-				<h2 id="recommend-modal-title">この作品を推薦する</h2>
-				<button
-					type="button"
-					class="user-list-modal-close"
-					onclick={() => (recommendModalOpen = false)}
-					aria-label="閉じる"
-				>
-					<span class="i-lucide-x" aria-hidden="true"></span>
-				</button>
-			</header>
+			<div class="user-list-modal-header">
+				<ModalHeader
+					id="recommend-modal-title"
+					title="この作品を推薦する"
+					onclose={() => (recommendModalOpen = false)}
+					closeDisabled={recommendSubmitting}
+					inset
+				/>
+			</div>
 
 			{#if recommendFormMessage || recommendError}
 				<p class="form-error">{recommendError || recommendFormMessage}</p>
@@ -3219,46 +3197,7 @@ $effect(() => {
 	width: 100%;
 }
 .user-list-modal-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 16px;
 	margin-bottom: 20px;
-}
-.user-list-modal-header h2 {
-	margin: 0;
-	font-size: var(--text-md);
-	font-weight: 700;
-}
-.user-list-modal-header h2 span {
-	color: var(--text-muted);
-	font-weight: 500;
-}
-.user-list-modal-close {
-	display: grid;
-	place-items: center;
-	width: 34px;
-	height: 34px;
-	flex-shrink: 0;
-	padding: 0;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--text-muted);
-	cursor: pointer;
-}
-.user-list-modal-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--text);
-}
-.user-list-modal-close:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-.user-list-modal-close :global(.i-lucide-x) {
-	width: 20px;
-	height: 20px;
 }
 .listed-users-list {
 	display: flex;

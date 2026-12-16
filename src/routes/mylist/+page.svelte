@@ -22,6 +22,7 @@ import {
 	parseMylistTab,
 	sortMylist,
 } from "#lib/mylist/sort.ts";
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { Anime, AnimeStatus } from "#lib/types.ts";
 import type { ActionResult } from "$app/forms";
 import { deserialize } from "$app/forms";
@@ -30,14 +31,6 @@ import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
-
-const statusLabel: Record<AnimeStatus, string> = {
-	watching: "視聴中",
-	completed: "完了",
-	plan_to_watch: "視聴予定",
-	on_hold: "中断",
-	dropped: "断念",
-};
 
 let viewMode = $state<"list" | "progress">("list");
 
@@ -77,7 +70,7 @@ function listButtonFor(anime: Anime) {
 	const status = anime.user_entry?.status;
 	return {
 		status,
-		label: status ? `マイリスト: ${statusLabel[status]}` : "マイリストに追加",
+		label: status ? `マイリスト: ${ANIME_STATUS_LABELS[status]}` : "マイリストに追加",
 		expanded: quickEdit?.isOpenFor(anime.id) ?? false,
 		onclick: (e: MouseEvent) => quickEdit?.open(e, anime),
 	};
@@ -349,7 +342,6 @@ $effect(() => {
 									<AnimeProgressRow
 										{anime}
 										entry={editRow.entry}
-										{statusLabel}
 										saveState={saveStates[anime.id]}
 										onAutoSave={(updatedFields) => handleAutoSave(anime.id, updatedFields)}
 										onRetry={() => retryAutoSave(anime.id)}

@@ -5,6 +5,7 @@ import { eventBroadcastDateInputValue, eventBroadcastTimeInputValue } from "#lib
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 type EventSettingsEventData = Pick<
 	Event,
@@ -76,12 +77,7 @@ const handleCancelSubmit: SubmitFunction = () => {
 {#if open}
 	<Modal {onclose} labelledby="event-settings-modal-title">
 		<div class="modal-card">
-			<header class="modal-header">
-				<h2 id="event-settings-modal-title">イベント設定</h2>
-				<button type="button" class="modal-close" aria-label="閉じる" onclick={() => onclose()}>
-					<span class="i-lucide-x" aria-hidden="true"></span>
-				</button>
-			</header>
+			<ModalHeader id="event-settings-modal-title" title="イベント設定" onclose={() => onclose()} />
 
 			<div class="modal-body">
 				{#if canManage}
@@ -236,31 +232,6 @@ const handleCancelSubmit: SubmitFunction = () => {
 	background: var(--color-bg);
 	color: var(--color-text);
 	box-shadow: 0 24px 80px rgb(0 0 0 / 48%);
-}
-.modal-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 18px 20px;
-	border-bottom: 1px solid var(--color-border);
-}
-.modal-header h2 {
-	margin: 0;
-	font-size: 1.1rem;
-	letter-spacing: 0.01em;
-}
-.modal-close {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border: 0;
-	background: transparent;
-	color: var(--color-text-muted);
-	cursor: pointer;
-	padding: 4px;
-}
-.modal-close:hover {
-	color: var(--color-text);
 }
 .modal-body {
 	padding: 4px 20px 20px;

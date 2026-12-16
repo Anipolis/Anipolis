@@ -1,5 +1,6 @@
 <script lang="ts">
 import Modal from "#lib/components/Modal.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import type { Post, ReactionUser } from "#lib/types.ts";
@@ -57,12 +58,9 @@ $effect(() => {
 
 <Modal {onclose} labelledby="post-reposts-title">
 	<div class="post-reposts-card">
-		<header class="post-reposts-header">
-			<strong id="post-reposts-title">リポストした人</strong>
-			<button type="button" class="post-reposts-close" aria-label="閉じる" onclick={onclose}>
-				<span class="i-lucide-x" aria-hidden="true"></span>
-			</button>
-		</header>
+		<div class="post-reposts-header">
+			<ModalHeader id="post-reposts-title" title="リポストした人" {onclose} inset />
+		</div>
 		<div class="post-reposts-tabs" role="tablist" aria-label="リポストの種類">
 			<button
 				type="button"
@@ -142,28 +140,9 @@ $effect(() => {
 	/* 行（article）の中に置かれるので、行の指の形のカーソルを引き継がない */
 	cursor: auto;
 }
+/* 下の線はタブの行が引くので、見出しには付けない */
 .post-reposts-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding: 8px 8px 8px 16px;
-	color: var(--color-text);
-	font-size: 15px;
-}
-.post-reposts-close {
-	display: grid;
-	place-items: center;
-	width: 40px;
-	height: 40px;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-.post-reposts-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
+	padding: 12px 12px 4px 16px;
 }
 /* 同じ画面の中で一覧を切り替えるタブ: 選択中は本文の色と青い下線 */
 .post-reposts-tabs {

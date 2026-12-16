@@ -3,6 +3,7 @@ import Modal from "#lib/components/Modal.svelte";
 import MyListRemoveConfirm from "#lib/components/MyListRemoveConfirm.svelte";
 import { MYLIST_NOTE_MAX_LENGTH } from "#lib/mylist/entry-details.ts";
 import { savedEntryFromResult } from "#lib/mylist/entry-from-form.ts";
+import { ANIME_STATUS_OPTIONS } from "#lib/mylist/status.ts";
 import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import { jstDateKey } from "#lib/utils/jst.ts";
 import type { SubmitFunction } from "$app/forms";
@@ -37,13 +38,7 @@ let {
 	onclose,
 }: Props = $props();
 
-const statusOptions: { value: AnimeStatus; label: string }[] = [
-	{ value: "plan_to_watch", label: "視聴予定" },
-	{ value: "watching", label: "視聴中" },
-	{ value: "completed", label: "完了" },
-	{ value: "on_hold", label: "中断" },
-	{ value: "dropped", label: "断念" },
-];
+const statusOptions = ANIME_STATUS_OPTIONS;
 
 // 未登録の作品は、どの視聴ステータスも選んでいない状態で開く（「視聴予定」が選ばれていると、
 // 視聴予定に分類した作品なのか、まだ分類していないのかが分からないため）

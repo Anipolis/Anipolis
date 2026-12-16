@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import CloseButton from "#lib/components/CloseButton.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import type { FollowSuggestion } from "#lib/types.ts";
 
@@ -67,9 +68,7 @@ function dismiss(): void {
 	<section class="welcome-card" aria-labelledby="welcome-card-title">
 		<div class="welcome-card-header">
 			<h2 id="welcome-card-title">Anipolisへようこそ</h2>
-			<button type="button" class="welcome-card-close" onclick={dismiss} aria-label="案内を閉じる">
-				<span class="i-lucide-x" aria-hidden="true"></span>
-			</button>
+			<CloseButton label="案内を閉じる" onclick={dismiss} />
 		</div>
 		{#if hasActions}
 			<div class="welcome-card-actions">
@@ -126,28 +125,6 @@ function dismiss(): void {
 	margin: 0;
 	font-size: 1rem;
 	font-weight: 700;
-}
-
-.welcome-card-close {
-	display: grid;
-	place-items: center;
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-
-.welcome-card-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
-}
-
-.welcome-card-close [class^="i-lucide"] {
-	width: 18px;
-	height: 18px;
 }
 
 .welcome-card-actions {

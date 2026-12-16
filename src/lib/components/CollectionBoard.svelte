@@ -11,6 +11,7 @@ import {
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import CollectionSearch from "./CollectionSearch.svelte";
 import Modal from "./Modal.svelte";
+import ModalHeader from "./ModalHeader.svelte";
 
 /**
  * 自分のコレクションの編集面（詳細ページ）。切り替えなしで、いつでも動かせる。
@@ -619,15 +620,15 @@ function onWindowKeyDown(event: KeyboardEvent) {
 				closeTierDialog();
 			}}
 		>
-			<div class="tier-dialog-header">
-				<span
-					class="tier-dialog-swatch"
-					style:background-color={collectionTierColor(tier)}
-					aria-hidden="true"
-				></span>
-				<span id="tier-dialog-title" class="tier-dialog-heading">段の設定</span>
-				<button type="button" class="tier-dialog-close" aria-label="閉じる" onclick={closeTierDialog}>×</button>
-			</div>
+			<ModalHeader id="tier-dialog-title" title="段の設定" onclose={closeTierDialog}>
+				{#snippet leading()}
+					<span
+						class="tier-dialog-swatch"
+						style:background-color={collectionTierColor(tier)}
+						aria-hidden="true"
+					></span>
+				{/snippet}
+			</ModalHeader>
 			<div class="tier-dialog-body">
 				<div class="field">
 					<label for="tier-dialog-name" class="field-label">名前</label>
@@ -793,43 +794,17 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	background: var(--color-surface);
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
 }
-.tier-dialog-header,
 .tier-dialog-footer {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	padding: 12px 14px;
-}
-.tier-dialog-header {
-	border-bottom: 1px solid var(--color-border);
-}
-.tier-dialog-footer {
 	border-top: 1px solid var(--color-border);
 }
 .tier-dialog-swatch {
 	width: 14px;
 	height: 14px;
 	border-radius: var(--radius-xs);
-}
-.tier-dialog-heading {
-	flex: 1;
-	font-size: 15px;
-	font-weight: 800;
-}
-.tier-dialog-close {
-	width: 32px;
-	height: 32px;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--color-text-muted);
-	font-size: 20px;
-	cursor: pointer;
-}
-.tier-dialog-close:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
 }
 .tier-dialog-body {
 	display: flex;
