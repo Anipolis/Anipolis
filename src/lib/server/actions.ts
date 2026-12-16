@@ -1035,11 +1035,15 @@ export async function toggleFollowAction(request: Request, supabase: SupabaseCli
 /**
  * 人の一覧の「フォローする」ボタン用。押した人が見ていた状態（want）に合わせる。
  * 一覧は開いたときの状態を出しているので、切り替え（toggle）のままだと、別の画面でもうフォローしていた相手を
- * 「フォローする」で外してしまう。すでに望みどおりなら何も変えずに今の状態を返す。申請中の相手への申請も取り消さない
+ * 「フォローする」で外してしまう。すでに望みどおりなら何も変えずに今の状態を返す。申請中の相手への申請も取り消さない。
+ * 書き込みも「足す」か「消す」のどちらかだけにする（確認のあとに別の画面の操作が挟まっても、逆の操作をしない）
  */
 export async function setFollow(supabase: SupabaseClient<Database>, userId: string, targetId: string, want: boolean) {
 	if (!targetId) return fail(400, { message: "ユーザーIDが不正です" });
 	if (targetId === userId) return fail(400, { message: "自分自身をフォローできません" });
+
+	const moderationFailure = await ensureAccountCanWrite(supabase, userId);
+	if (moderationFailure) return moderationFailure;
 
 	const [follow, request] = await Promise.all([
 		supabase
@@ -1059,10 +1063,44 @@ export async function setFollow(supabase: SupabaseClient<Database>, userId: stri
 
 	const followed = follow.data != null;
 	const pending = request.data != null;
-	if (want ? followed || pending : !followed) {
+	if (want === followed) {
 		return { followed, requestStatus: !followed && pending ? ("pending" as const) : ("none" as const) };
 	}
-	return toggleFollow(supabase, userId, targetId);
+
+	if (!want) {
+		// 消すだけ。もう消えていても結果は同じ
+		const { error } = await supabase
+			.from("follows")
+			.delete()
+			.eq("follower_id", userId)
+			.eq("following_id", targetId);
+		if (error) return fail(500, { message: "フォロー解除に失敗しました" });
+		return { followed: false, requestStatus: "none" as const };
+	}
+
+	const blockFailure = await ensureNotBlocked(supabase, userId, targetId);
+	if (blockFailure) return blockFailure;
+
+	const { data: target } = await supabase.from("profiles").select("id, is_private").eq("id", targetId).maybeSingle();
+	if (!target) return fail(404, { message: "ユーザーが見つかりません" });
+
+	// 足すだけ。確認のあとに別の画面で同じ操作が済んでいたら（一意制約 23505）、できているものとして返す
+	if (target.is_private) {
+		if (pending) return { followed: false, requestStatus: "pending" as const };
+		const { error } = await supabase.from("follow_requests").insert({ requester_id: userId, target_id: targetId });
+		if (error && error.code !== "23505") return fail(403, { message: "フォロー申請を送信できませんでした" });
+		return { followed: false, requestStatus: "pending" as const };
+	}
+	// 鍵を外した相手に申請が残っていたら片づける
+	if (pending) {
+		logWriteFailure(
+			"setFollow clear request before follow",
+			await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId),
+		);
+	}
+	const { error } = await supabase.from("follows").insert({ follower_id: userId, following_id: targetId });
+	if (error && error.code !== "23505") return fail(403, { message: "フォローできませんでした" });
+	return { followed: true, requestStatus: "none" as const };
 }
 
 async function toggleFollow(supabase: SupabaseClient<Database>, userId: string, targetId: string) {
