@@ -367,16 +367,17 @@ function notificationLabel(type: string): string {
 	min-width: 0;
 }
 
+/* 太さはタイムラインの行（PostRow）と同じ: 太字は名前だけ、ほかの文字は普通の太さ（サイトの基本は 500） */
 .notification-text {
 	margin: 0;
 	font-size: 14px;
+	font-weight: 400;
 	color: var(--color-text);
 	line-height: 1.4;
 }
 
-/* 名前の太さはタイムラインの行（.post-username）と同じ */
 .notification-actor {
-	font-weight: 600;
+	font-weight: 700;
 	color: var(--color-text);
 	text-decoration: none;
 }
@@ -393,6 +394,7 @@ function notificationLabel(type: string): string {
 .notification-post-preview {
 	display: block;
 	font-size: 13px;
+	font-weight: 400;
 	color: var(--color-text-muted);
 	text-decoration: none;
 	white-space: nowrap;
@@ -400,12 +402,12 @@ function notificationLabel(type: string): string {
 	text-overflow: ellipsis;
 }
 
-/* 返信・メンションは相手が書いた本文が用件なので、タイムラインの本文（.post-content）と同じ大きさ・行間・色で
+/* 返信・メンションは相手が書いた本文が用件なので、タイムラインの本文と同じ大きさ・行間・色・太さで
    2行まで読ませる。いいね・リポストは「どの投稿に対してか」の手がかりなので、薄い色の1行のまま */
 .notification-post-preview--theirs {
 	display: -webkit-box;
 	font-size: 15px;
-	line-height: 1.7;
+	line-height: 1.6;
 	color: var(--color-text);
 	white-space: normal;
 	overflow-wrap: anywhere;
@@ -483,9 +485,9 @@ function notificationLabel(type: string): string {
 	text-decoration: none;
 }
 
-/* 時刻はタイムラインの行（.post-time）と同じ */
+/* 時刻はタイムラインの行（.post-row-time）と同じ */
 .notification-time {
-	font-size: 13px;
+	font-size: 12px;
 	color: var(--color-text-muted);
 }
 </style>
