@@ -108,13 +108,6 @@ const broadcastLabels: Record<string, string> = {
 	finished: "放送終了",
 	unknown: "未定",
 };
-const listedUserStatusColors: Record<string, string> = {
-	watching: "var(--status-watching)",
-	completed: "var(--status-completed)",
-	plan_to_watch: "var(--watch-status-plan)",
-	on_hold: "var(--status-on-hold)",
-	dropped: "var(--status-dropped)",
-};
 const listedUserStatusLabels: Record<string, string> = {
 	watching: "視聴中",
 	completed: "完了",
@@ -1839,14 +1832,7 @@ $effect(() => {
 						followState={u.follow_state}
 					>
 						{#snippet meta()}
-							<span class="listed-user-status">
-								<span
-									class="listed-user-status-dot"
-									style="background: {listedUserStatusColors[u.status] ?? "var(--fg-muted)"};"
-									aria-hidden="true"
-								></span>
-								{listedUserStatusLabels[u.status] ?? u.status}
-							</span>
+							<span>{listedUserStatusLabels[u.status] ?? u.status}</span>
 							{#if u.score != null && u.score > 0}
 								<span class="listed-user-score">★ {u.score}</span>
 							{/if}
@@ -3267,17 +3253,6 @@ $effect(() => {
 	max-height: min(480px, 60vh);
 	margin: 0 -12px;
 	overflow-y: auto;
-}
-.listed-user-status {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-}
-.listed-user-status-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	corner-shape: round;
 }
 .listed-user-score {
 	color: var(--status-score);
