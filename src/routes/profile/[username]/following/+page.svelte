@@ -1,6 +1,6 @@
 <script lang="ts">
-import UserAvatar from "#lib/components/UserAvatar.svelte";
 import UserCardSkeleton from "#lib/components/UserCardSkeleton.svelte";
+import UserRow from "#lib/components/UserRow.svelte";
 import { timelineCursorHref } from "#lib/timeline-cursor.ts";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
@@ -55,21 +55,7 @@ const displayName = $derived(profile.display_name ?? profile.username);
 			{:else}
 				<div class="user-list">
 					{#each list.users as user (user.id)}
-						<a href="/profile/{user.username}" class="user-card">
-							<UserAvatar
-								src={user.avatar_url}
-								username={user.username}
-								displayName={user.display_name}
-								size="md"
-							/>
-							<div class="user-info">
-								<div class="user-display-name">{user.display_name ?? user.username}</div>
-								<div class="user-username">@{user.username}</div>
-								{#if user.bio}
-									<p class="user-bio">{user.bio}</p>
-								{/if}
-							</div>
-						</a>
+						<UserRow {user} followState={user.follow_state} />
 					{/each}
 				</div>
 				{#if list.nextCursor}
@@ -125,38 +111,6 @@ const displayName = $derived(profile.display_name ?? profile.username);
 	flex-direction: column;
 }
 
-.user-card {
-	display: flex;
-	align-items: flex-start;
-	gap: 12px;
-	padding: 14px 4px;
-	border-bottom: 1px solid var(--color-border);
-	text-decoration: none;
-	color: inherit;
-	transition: background 0.12s;
-}
-
-.user-card:hover {
-	background: color-mix(in srgb, var(--color-text) 4%, transparent);
-}
-
-.user-info {
-	flex: 1;
-	min-width: 0;
-}
-
-.user-display-name {
-	font-size: 0.95rem;
-	font-weight: 700;
-	color: var(--color-text);
-}
-
-.user-username {
-	font-size: 0.82rem;
-	color: var(--color-text-muted);
-	margin-bottom: 4px;
-}
-
 /* プロフィールの一覧の「さらに読み込む」と同じ見た目 */
 .load-more-btn {
 	display: block;
@@ -171,16 +125,5 @@ const displayName = $derived(profile.display_name ?? profile.username);
 
 .load-more-btn:hover {
 	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-}
-
-.user-bio {
-	font-size: 0.85rem;
-	color: var(--color-text-muted);
-	margin: 0;
-	display: -webkit-box;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
 }
 </style>

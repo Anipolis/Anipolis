@@ -16,12 +16,3 @@ export const ANIME_STATUS_LABELS: Record<AnimeStatus, string> = {
 export const ANIME_STATUS_OPTIONS: readonly { value: AnimeStatus; label: string }[] = (
 	["plan_to_watch", "watching", "completed", "on_hold", "dropped"] as const
 ).map((value) => ({ value, label: ANIME_STATUS_LABELS[value] }));
-
-/** 視聴ステータスの色（`src/app.css` の変数） */
-export const ANIME_STATUS_COLORS: Record<AnimeStatus, string> = {
-	plan_to_watch: "var(--watch-status-plan)",
-	watching: "var(--status-watching)",
-	completed: "var(--status-completed)",
-	on_hold: "var(--status-on-hold)",
-	dropped: "var(--status-dropped)",
-};

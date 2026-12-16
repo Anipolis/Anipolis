@@ -22,13 +22,16 @@ function fakeSupabase(anime: TableResult, overrides: Record<string, TableResult>
 		anime,
 		posts: { data: [{ id: "p1", content: "", anime_id: 17644 }], error: null },
 		profiles: { data: [], error: null },
+		// ユーザーの行の「フォローする」ボタンの状態
+		follows: { data: [], error: null },
+		follow_requests: { data: [], error: null },
 		...overrides,
 	};
 	const from = vi.fn((table: string) => {
 		const result = results[table];
 		if (!result) throw new Error(`unexpected table: ${table}`);
 		const chain = Object.assign(Promise.resolve(result), {}) as Promise<unknown> & Record<string, unknown>;
-		for (const method of ["select", "or", "ilike", "eq", "order", "limit", "range"]) {
+		for (const method of ["select", "or", "ilike", "eq", "in", "order", "limit", "range"]) {
 			chain[method] = (...args: unknown[]) => {
 				calls.push({ table, method, args });
 				return chain;
@@ -108,7 +111,8 @@ describe("search page load: failures are not shown as empty results（#262）", 
 		expect(data["postsFailed"]).toBe(true);
 		expect(data["usersFailed"]).toBe(false);
 		expect(data.posts).toEqual([]);
-		expect(data["users"]).toHaveLength(1);
+		// 行には「フォローする」ボタンの状態が付く（フォローしていない相手は none）
+		expect(data["users"]).toEqual([expect.objectContaining({ id: "u1", follow_state: "none" })]);
 	});
 
 	it("ユーザーの検索だけ失敗したら、投稿は出し、ユーザーは失敗として返す", async () => {

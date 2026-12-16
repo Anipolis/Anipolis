@@ -16,13 +16,14 @@ import MyListStatusPopover from "#lib/components/MyListStatusPopover.svelte";
 import { requestRoomMute, requestRoomUnmute } from "#lib/components/post/room-mute.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu, { type ShareMenuExtraItem } from "#lib/components/ShareMenu.svelte";
+import UserRow from "#lib/components/UserRow.svelte";
 import {
 	episodeRoomChipLabels,
 	episodeRoomEntryState,
 	formatAiringTime,
 	isEpisodeRoomEntryLive,
 } from "#lib/episode-room.ts";
-import { ANIME_STATUS_COLORS, ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
+import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import {
 	type BroadcastOverrideKind,
@@ -1807,29 +1808,23 @@ $effect(() => {
 
 			<div class="listed-users-list">
 				{#each data.listedUsers as u (u.user_id)}
-					<a href="/profile/{u.username}" class="listed-user-card">
-						<div class="listed-user-avatar">
-							{#if u.avatar_url}
-								<img src={u.avatar_url} alt="{u.display_name ?? u.username}のアバター">
-							{:else}
-								<div class="listed-user-avatar-fallback">
-									{(u.display_name ?? u.username).charAt(0).toUpperCase()}
-								</div>
+					<UserRow
+						user={{
+							id: u.user_id,
+							username: u.username,
+							display_name: u.display_name,
+							avatar_url: u.avatar_url,
+							bio: u.bio,
+						}}
+						followState={u.follow_state}
+					>
+						{#snippet meta()}
+							<span>{ANIME_STATUS_LABELS[u.status] ?? u.status}</span>
+							{#if u.score != null && u.score > 0}
+								<span class="listed-user-score">★ {u.score}</span>
 							{/if}
-							<span
-								class="listed-user-status-dot"
-								style="background: {ANIME_STATUS_COLORS[u.status] ?? "var(--fg-muted)"};"
-								title={ANIME_STATUS_LABELS[u.status] ?? u.status}
-							></span>
-						</div>
-						<div class="listed-user-details">
-							<span class="listed-user-name">{u.display_name ?? u.username}</span>
-							<span class="listed-user-handle">@{u.username}</span>
-						</div>
-						{#if u.score != null && u.score > 0}
-							<span class="listed-user-score">★ {u.score}</span>
-						{/if}
-					</a>
+						{/snippet}
+					</UserRow>
 				{/each}
 			</div>
 		</div>
@@ -3199,97 +3194,15 @@ $effect(() => {
 .user-list-modal-header {
 	margin-bottom: 20px;
 }
+/* 行（UserRow）の左右の余白ぶん外へ広げて、名前の頭を見出しとそろえる */
 .listed-users-list {
-	display: flex;
-	max-height: 240px;
-	flex-direction: column;
-	gap: 12px;
+	max-height: min(480px, 60vh);
+	margin: 0 -12px;
 	overflow-y: auto;
-	padding-right: 4px;
 }
-
-.listed-user-card {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 8px;
-	border-radius: var(--radius-sm);
-	text-decoration: none;
-	color: inherit;
-	transition: background 0.12s;
-}
-.listed-user-card:hover {
-	background: var(--color-surface-hover);
-}
-
-.listed-user-avatar {
-	position: relative;
-	width: 44px;
-	height: 44px;
-	flex-shrink: 0;
-}
-
-.listed-user-avatar img,
-.listed-user-avatar-fallback {
-	width: 44px;
-	aspect-ratio: 1;
-	border-radius: 50%;
-	corner-shape: round;
-	object-fit: cover;
-}
-
-.listed-user-avatar-fallback {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	background: var(--color-surface-hover);
-	color: var(--color-text-muted);
-	font-weight: 700;
-	font-size: var(--text-md);
-}
-
-.listed-user-status-dot {
-	position: absolute;
-	bottom: 1px;
-	right: 1px;
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	corner-shape: round;
-	border: 2px solid var(--color-bg);
-}
-
-.listed-user-details {
-	display: flex;
-	min-width: 0;
-	flex: 1;
-	flex-direction: column;
-	gap: 2px;
-}
-.listed-user-name {
-	font-size: var(--text-base);
-	font-weight: 600;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	transition: color 0.12s;
-}
-.listed-user-handle {
-	color: var(--text-muted);
-	font-size: var(--text-xs);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.listed-user-card:hover .listed-user-name {
-	color: var(--accent);
-}
-
 .listed-user-score {
-	font-size: var(--text-2xs);
 	color: var(--status-score);
-	font-weight: 600;
+	font-weight: 700;
 }
 
 /* Room tabs (ルーム / イベント) */

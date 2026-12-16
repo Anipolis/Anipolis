@@ -57,7 +57,7 @@ describe("shared reaction rows", () => {
 		expect(target.querySelector('.post-reposts-tabs [aria-selected="true"]')?.textContent?.trim()).toBe("引用");
 		target.querySelector<HTMLButtonElement>("#post-reposts-tab-reposts")?.click();
 		await tick();
-		expect(target.querySelector(".post-reposts-panel .reaction-user")?.textContent).toContain("@reposter");
+		expect(target.querySelector(".post-reposts-panel .user-row")?.textContent).toContain("@reposter");
 	});
 	it("hides the reposters item while the post has no reposts or quotes", async () => {
 		const target = document.body.appendChild(document.createElement("div"));

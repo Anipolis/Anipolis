@@ -31,6 +31,7 @@ import {
 	isAdminUser,
 } from "#lib/server/queries.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
+import { attachFollowStates } from "#lib/server/user-rows.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, locals: { supabase, safeGetSession } }) => {
@@ -39,7 +40,10 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 	const animeIdNumber = parsePositiveInt(params.id);
 	const [anime, listedUsers, isAdmin, roomMuted] = await Promise.all([
 		getAnime(supabase, params.id, user?.id ?? null),
-		getUsersWhoListedAnime(supabase, params.id),
+		// 一覧の行の「フォローする」ボタンの状態も足す
+		getUsersWhoListedAnime(supabase, params.id).then((users) =>
+			attachFollowStates(supabase, user?.id ?? null, users, (row) => row.user_id),
+		),
 		user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
 		// 題名の右の「…」に「ルームをミュート／ミュートを解除」のどちらを出すか
 		user && animeIdNumber ? hasAnimeMute(supabase, user.id, animeIdNumber) : Promise.resolve(false),

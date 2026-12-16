@@ -2,7 +2,7 @@
 import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
-import UserAvatar from "#lib/components/UserAvatar.svelte";
+import UserRow from "#lib/components/UserRow.svelte";
 import type { Post, ReactionUser } from "#lib/types.ts";
 
 /**
@@ -107,18 +107,16 @@ $effect(() => {
 				<p class="post-reposts-status">リポストした人はまだいません</p>
 			{:else}
 				{#each users as user (user.user_id)}
-					<a href="/profile/{user.username}" class="reaction-user">
-						<UserAvatar
-							src={user.avatar_url}
-							username={user.username}
-							displayName={user.display_name}
-							size="sm"
-						/>
-						<span class="reaction-user-names">
-							<strong>{user.display_name || user.username}</strong>
-							<span>@{user.username}</span>
-						</span>
-					</a>
+					<UserRow
+						user={{
+							id: user.user_id,
+							username: user.username,
+							display_name: user.display_name,
+							avatar_url: user.avatar_url,
+							bio: user.bio,
+						}}
+						followState={user.follow_state}
+					/>
 				{/each}
 			{/if}
 		</div>

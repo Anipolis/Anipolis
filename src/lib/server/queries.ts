@@ -42,6 +42,7 @@ import type {
 	EpisodeRoom,
 	Event,
 	EventMute,
+	FollowState,
 	FollowSuggestion,
 	Notification,
 	OpenBroadcastRoomSummary,
@@ -129,7 +130,13 @@ type UserAnimeListWithProfileRow = {
 	status: AnimeStatus;
 	score: number | null;
 	progress: number;
-	profiles: { username: string; display_name: string | null; avatar_url: string | null; list_is_public: boolean };
+	profiles: {
+		username: string;
+		display_name: string | null;
+		avatar_url: string | null;
+		bio: string | null;
+		list_is_public: boolean;
+	};
 };
 
 export async function getProfileById(supabase: SupabaseClient<Database>, userId: string) {
@@ -2376,7 +2383,10 @@ export async function getHashtagPostsPage(
 /** フォロワー・フォロー中の一覧の1ページの人数（#244） */
 export const FOLLOW_LIST_PAGE_SIZE = 50;
 
-export type FollowListPage = { users: ProfileSummary[]; nextCursor: TimelineCursor | null };
+export type FollowListPage = {
+	users: (ProfileSummary & { follow_state?: FollowState | null })[];
+	nextCursor: TimelineCursor | null;
+};
 
 const FOLLOW_LIST_COLUMNS = {
 	followers: {
@@ -4307,6 +4317,7 @@ export interface AnimeListUser {
 	username: string;
 	display_name: string | null;
 	avatar_url: string | null;
+	bio: string | null;
 	status: AnimeStatus;
 	score: number | null;
 	progress: number;
@@ -4319,7 +4330,9 @@ export async function getUsersWhoListedAnime(
 ): Promise<AnimeListUser[]> {
 	const { data, error } = await supabase
 		.from("user_anime_list")
-		.select("user_id, status, score, progress, profiles!inner(username, display_name, avatar_url, list_is_public)")
+		.select(
+			"user_id, status, score, progress, profiles!inner(username, display_name, avatar_url, bio, list_is_public)",
+		)
 		.eq("anime_id", Number(animeId))
 		.order("updated_at", { ascending: false })
 		.limit(limit * 2);
@@ -4334,6 +4347,7 @@ export async function getUsersWhoListedAnime(
 			username: row.profiles.username as string,
 			display_name: row.profiles.display_name as string | null,
 			avatar_url: row.profiles.avatar_url as string | null,
+			bio: row.profiles.bio,
 			status: row.status as AnimeStatus,
 			score: normalizeScore(row.score as number | null),
 			progress: row.progress as number,
