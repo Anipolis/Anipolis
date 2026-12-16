@@ -97,7 +97,7 @@ function userName(group: ActivityGroup): string {
 		{#if state.count > 0}
 			<span class="activity-like activity-like--static" role="img" aria-label="いいね {state.count}">
 				<span class="i-lucide-heart" aria-hidden="true"></span>
-				{state.count}
+				<span class="activity-like-count">{state.count}</span>
 			</span>
 		{/if}
 	{:else}
@@ -131,9 +131,11 @@ function userName(group: ActivityGroup): string {
 					/>
 				</svg>
 			</button>
-			<span class="activity-like-count" class:activity-like-count--active={state.liked}>
-				{state.count > 0 ? state.count : ""}
-			</span>
+			{#if state.count > 0}
+				<span class="activity-like-count" class:activity-like-count--active={state.liked}>
+					{state.count}
+				</span>
+			{/if}
 		</span>
 	{/if}
 {/snippet}
@@ -290,7 +292,9 @@ function userName(group: ActivityGroup): string {
 .activity-anime {
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	/* ハートが、カードの右端と行の右端のちょうど真ん中に来る幅。
+	   カードは押せる範囲を 4px はみ出させているので、見た目の間は行の右の余白と同じ 12px になる */
+	gap: 16px;
 }
 .activity-anime-link {
 	display: flex;
@@ -350,21 +354,22 @@ function userName(group: ActivityGroup): string {
 	height: 100%;
 	object-fit: cover;
 }
+/* ハートの位置は件数があってもなくても動かさない。件数はハートの下にぶら下げて、幅を取らせない */
 .activity-like {
+	position: relative;
 	display: inline-flex;
 	flex-shrink: 0;
 	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
 }
 .activity-like--static {
-	gap: 3px;
-	padding-right: 4px;
 	color: var(--color-text-muted);
-	font-size: 12px;
-	font-variant-numeric: tabular-nums;
 }
-.activity-like--static span {
-	width: 14px;
-	height: 14px;
+.activity-like--static .i-lucide-heart {
+	width: 17px;
+	height: 17px;
 }
 .activity-like-btn {
 	position: relative;
@@ -373,10 +378,15 @@ function userName(group: ActivityGroup): string {
 	height: 32px;
 }
 .activity-like-count {
-	min-width: 1.5em;
+	position: absolute;
+	top: 100%;
+	left: 50%;
+	margin-top: -5px;
+	transform: translateX(-50%);
 	color: var(--color-text-muted);
 	font-size: 12px;
 	font-variant-numeric: tabular-nums;
+	line-height: 1;
 }
 .activity-like-count--active {
 	color: #f43f5e;
