@@ -3,7 +3,7 @@ import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
-import UserAvatar from "#lib/components/UserAvatar.svelte";
+import UserRow from "#lib/components/UserRow.svelte";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
@@ -97,19 +97,8 @@ let queryInput = $derived(data.query);
 			{:else if data.users.length > 0}
 				<div class="search-section">
 					<h3>ユーザー</h3>
-					{#each data.users as user}
-						<a href="/profile/{user.username}" class="user-card">
-							<UserAvatar
-								src={user.avatar_url}
-								username={user.username}
-								displayName={user.display_name}
-								size="md"
-							/>
-							<div class="user-card-info">
-								<div class="user-card-name">{user.display_name ?? user.username}</div>
-								<div class="user-card-username">@{user.username}</div>
-							</div>
-						</a>
+					{#each data.users as user (user.id)}
+						<UserRow {user} followState={user.follow_state} />
 					{/each}
 				</div>
 			{/if}

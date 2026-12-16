@@ -1,0 +1,106 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
+import type { Database } from "#lib/supabase/database.types.ts";
+import { setFollow } from "./actions.ts";
+import { attachBios, attachFollowStates, getViewerFollowStates } from "./user-rows.ts";
+
+type Result = { data: unknown; error: { message: string } | null };
+
+/** 表ごとに決めた結果を返す。書き込み（insert・delete）が呼ばれたかも数える */
+function fakeSupabase(results: Record<string, Result>) {
+	const writes: string[] = [];
+	const from = vi.fn((table: string) => {
+		const result = results[table] ?? { data: [], error: null };
+		const chain = Promise.resolve(result) as Promise<Result> & Record<string, (...args: unknown[]) => unknown>;
+		for (const method of ["select", "eq", "in"]) chain[method] = () => chain;
+		chain["maybeSingle"] = () => {
+			const rows = Array.isArray(result.data) ? result.data : [];
+			return Promise.resolve({ data: rows[0] ?? null, error: result.error });
+		};
+		for (const method of ["insert", "delete"]) {
+			chain[method] = () => {
+				writes.push(`${table}.${method}`);
+				return chain;
+			};
+		}
+		return chain;
+	});
+	return { client: { from } as unknown as SupabaseClient<Database>, from, writes };
+}
+
+describe("getViewerFollowStates", () => {
+	it("ログインしていないときは null（ボタンを出さない）で、何も読まない", async () => {
+		const { client, from } = fakeSupabase({});
+		expect(await getViewerFollowStates(client, null, ["a"])).toBeNull();
+		expect(from).not.toHaveBeenCalled();
+	});
+
+	it("フォロー中・申請中・どちらでもないを分け、自分自身は入れない", async () => {
+		const { client } = fakeSupabase({
+			follows: { data: [{ following_id: "a" }], error: null },
+			follow_requests: { data: [{ target_id: "b" }], error: null },
+		});
+		const states = await getViewerFollowStates(client, "me", ["a", "b", "c", "me"]);
+		expect(Object.fromEntries(states ?? [])).toEqual({ a: "followed", b: "pending", c: "none" });
+	});
+
+	it("読めなかったときは null（フォロー中の相手に「フォローする」を出さない）", async () => {
+		const { client } = fakeSupabase({ follows: { data: null, error: { message: "boom" } } });
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		expect(await getViewerFollowStates(client, "me", ["a"])).toBeNull();
+	});
+});
+
+describe("attachFollowStates / attachBios", () => {
+	it("自分の行と、ログインしていないときの行は follow_state が null", async () => {
+		const { client } = fakeSupabase({ follows: { data: [{ following_id: "a" }], error: null } });
+		const users = [{ id: "a" }, { id: "me" }];
+		expect(await attachFollowStates(client, "me", users, (user) => user.id)).toEqual([
+			{ id: "a", follow_state: "followed" },
+			{ id: "me", follow_state: null },
+		]);
+		expect(await attachFollowStates(client, null, users, (user) => user.id)).toEqual([
+			{ id: "a", follow_state: null },
+			{ id: "me", follow_state: null },
+		]);
+	});
+
+	it("自己紹介を足し、読めなかったときは自己紹介なしで一覧を返す", async () => {
+		const ok = fakeSupabase({ profiles: { data: [{ id: "a", bio: "はじめまして" }], error: null } });
+		expect(await attachBios(ok.client, [{ user_id: "a" }, { user_id: "b" }], (user) => user.user_id)).toEqual([
+			{ user_id: "a", bio: "はじめまして" },
+			{ user_id: "b", bio: null },
+		]);
+		const failed = fakeSupabase({ profiles: { data: null, error: { message: "boom" } } });
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		expect(await attachBios(failed.client, [{ user_id: "a" }], (user) => user.user_id)).toEqual([
+			{ user_id: "a", bio: null },
+		]);
+	});
+});
+
+describe("setFollow（一覧の「フォローする」ボタン）", () => {
+	it("もうフォローしている相手を「フォローする」で外さない", async () => {
+		const { client, writes } = fakeSupabase({ follows: { data: [{ follower_id: "me" }], error: null } });
+		expect(await setFollow(client, "me", "a", true)).toEqual({ followed: true, requestStatus: "none" });
+		expect(writes).toEqual([]);
+	});
+
+	it("申請中の相手への申請を「フォローする」で取り消さない", async () => {
+		const { client, writes } = fakeSupabase({ follow_requests: { data: [{ requester_id: "me" }], error: null } });
+		expect(await setFollow(client, "me", "a", true)).toEqual({ followed: false, requestStatus: "pending" });
+		expect(writes).toEqual([]);
+	});
+
+	it("フォローしていない相手を「解除」でフォローしない", async () => {
+		const { client, writes } = fakeSupabase({});
+		expect(await setFollow(client, "me", "a", false)).toEqual({ followed: false, requestStatus: "none" });
+		expect(writes).toEqual([]);
+	});
+
+	it("自分自身と、状態を読めなかったときは失敗を返す", async () => {
+		const { client } = fakeSupabase({ follows: { data: null, error: { message: "boom" } } });
+		expect(await setFollow(client, "me", "me", true)).toMatchObject({ status: 400 });
+		expect(await setFollow(client, "me", "a", true)).toMatchObject({ status: 500 });
+	});
+});

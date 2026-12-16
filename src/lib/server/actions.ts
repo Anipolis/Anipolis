@@ -1027,11 +1027,48 @@ export async function cancelEventAction(request: Request, supabase: SupabaseClie
  * フォローのトグル — フォロー済みなら解除、未フォローなら追加
  */
 export async function toggleFollowAction(request: Request, supabase: SupabaseClient<Database>, userId: string) {
+	const form = await request.formData();
+	const targetId = (form.get("target_id") as string | null)?.trim() ?? "";
+	return toggleFollow(supabase, userId, targetId);
+}
+
+/**
+ * 人の一覧の「フォローする」ボタン用。押した人が見ていた状態（want）に合わせる。
+ * 一覧は開いたときの状態を出しているので、切り替え（toggle）のままだと、別の画面でもうフォローしていた相手を
+ * 「フォローする」で外してしまう。すでに望みどおりなら何も変えずに今の状態を返す。申請中の相手への申請も取り消さない
+ */
+export async function setFollow(supabase: SupabaseClient<Database>, userId: string, targetId: string, want: boolean) {
+	if (!targetId) return fail(400, { message: "ユーザーIDが不正です" });
+	if (targetId === userId) return fail(400, { message: "自分自身をフォローできません" });
+
+	const [follow, request] = await Promise.all([
+		supabase
+			.from("follows")
+			.select("follower_id")
+			.eq("follower_id", userId)
+			.eq("following_id", targetId)
+			.maybeSingle(),
+		supabase
+			.from("follow_requests")
+			.select("requester_id")
+			.eq("requester_id", userId)
+			.eq("target_id", targetId)
+			.maybeSingle(),
+	]);
+	if (follow.error || request.error) return fail(500, { message: "フォローの状態を確認できませんでした" });
+
+	const followed = follow.data != null;
+	const pending = request.data != null;
+	if (want ? followed || pending : !followed) {
+		return { followed, requestStatus: !followed && pending ? ("pending" as const) : ("none" as const) };
+	}
+	return toggleFollow(supabase, userId, targetId);
+}
+
+async function toggleFollow(supabase: SupabaseClient<Database>, userId: string, targetId: string) {
 	const moderationFailure = await ensureAccountCanWrite(supabase, userId);
 	if (moderationFailure) return moderationFailure;
 
-	const form = await request.formData();
-	const targetId = (form.get("target_id") as string | null)?.trim() ?? "";
 	if (!targetId) return fail(400, { message: "ユーザーIDが不正です" });
 	if (targetId === userId) return fail(400, { message: "自分自身をフォローできません" });
 

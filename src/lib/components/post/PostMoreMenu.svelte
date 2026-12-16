@@ -1,5 +1,5 @@
 <script lang="ts">
-import ReactionUsersPopover from "#lib/components/ReactionUsersPopover.svelte";
+import ReactionUsersModal from "#lib/components/ReactionUsersModal.svelte";
 import { shareText, toAbsoluteUrl, xIntentUrl } from "#lib/seo.ts";
 import { visibleBounds } from "#lib/utils/visible-bounds.ts";
 import { enhance } from "$app/forms";
@@ -248,15 +248,13 @@ function handleKeydown(event: KeyboardEvent) {
 		</div>
 	{/if}
 	{#if controller.openReactionType === "like"}
-		<div class="post-more-likers" class:post-more-likers--up={opensUp}>
-			<ReactionUsersPopover
-				title="いいねした人"
-				users={controller.reactionUsers}
-				loading={controller.reactionUsersLoading}
-				errorMessage={controller.reactionUsersError}
-				onClose={() => controller.closeReactionPopover()}
-			/>
-		</div>
+		<ReactionUsersModal
+			title="いいねした人"
+			users={controller.reactionUsers}
+			loading={controller.reactionUsersLoading}
+			errorMessage={controller.reactionUsersError}
+			onclose={() => controller.closeReactionPopover()}
+		/>
 	{/if}
 </div>
 
@@ -290,17 +288,6 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .post-more-menu {
 	min-width: 180px;
-}
-/* いいねした人の一覧は、メニューと同じ場所（「…」の右端にそろえ、同じ向き）に開く */
-.post-more-likers :global(.reaction-popover) {
-	top: calc(100% + 4px);
-	right: 0;
-	bottom: auto;
-	left: auto;
-}
-.post-more-likers--up :global(.reaction-popover) {
-	top: auto;
-	bottom: calc(100% + 4px);
 }
 .post-more-bookmark {
 	flex-shrink: 0;

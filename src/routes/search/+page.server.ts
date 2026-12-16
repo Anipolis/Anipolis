@@ -16,6 +16,7 @@ import {
 	quoteOrFilterValue,
 } from "#lib/server/queries.ts";
 import { logQueryFailure } from "#lib/server/query-failure.ts";
+import { attachFollowStates } from "#lib/server/user-rows.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
 import type { RawPost } from "#lib/types.ts";
 import { buildIlikeContainsPattern, normalizeAccountQuery } from "#lib/utils/search.ts";
@@ -77,7 +78,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		accountPattern
 			? supabase
 					.from("profiles")
-					.select("id, username, display_name, avatar_url")
+					.select("id, username, display_name, avatar_url, bio")
 					.or(
 						`username.ilike.${quoteOrFilterValue(accountPattern)},display_name.ilike.${quoteOrFilterValue(accountPattern)}`,
 					)
@@ -99,7 +100,13 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 
 	// ブロック相手は検索結果にも出さない（投稿側は enrichPostsWithCounts が除外する）
 	const blockedUserIds = await getBlockedUserIds(supabase, user?.id ?? null);
-	const users = (usersResult.data ?? []).filter((candidate) => !blockedUserIds.has(candidate.id));
+	// 行の「フォローする」ボタンの状態も足す
+	const users = await attachFollowStates(
+		supabase,
+		user?.id ?? null,
+		(usersResult.data ?? []).filter((candidate) => !blockedUserIds.has(candidate.id)),
+		(row) => row.id,
+	);
 
 	return {
 		query,
