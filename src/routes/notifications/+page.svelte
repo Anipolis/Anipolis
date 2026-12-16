@@ -36,6 +36,11 @@ $effect(() => {
 	});
 });
 
+/** 相手が書いた投稿を指す通知か（返信・メンション）。いいね・リポストは自分の投稿を指す */
+function isTheirPost(type: string): boolean {
+	return type === "reply" || type === "mention";
+}
+
 function notificationLabel(type: string): string {
 	if (type === "like") return "があなたの投稿にいいねしました";
 	if (type === "repost") return "があなたの投稿をリポストしました";
@@ -169,6 +174,8 @@ function notificationLabel(type: string): string {
 										href={postPreview.href}
 										class="notification-post-preview"
 										class:notification-post-preview--placeholder={postPreview.placeholder}
+										class:notification-post-preview--theirs={isTheirPost(notif.type) &&
+											!postPreview.placeholder}
 									>
 										{postPreview.text}
 									</a>
@@ -337,6 +344,18 @@ function notificationLabel(type: string): string {
 
 .notification-post-preview:hover {
 	text-decoration: underline;
+}
+
+/* 返信・メンションは相手が書いた本文が用件なので、本文の色で2行まで読ませる。
+   いいね・リポストは「どの投稿に対してか」の手がかりなので、薄い色の1行のまま */
+.notification-post-preview--theirs {
+	display: -webkit-box;
+	color: var(--color-text);
+	white-space: normal;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 }
 
 /* 本文なし投稿の文脈ラベル（「画像の投稿」等）は本文抜粋と区別して斜体にする */
