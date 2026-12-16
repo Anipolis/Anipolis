@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { type FollowListPage, getFollowCounts, getFollowListPage } from "#lib/server/queries.ts";
+import { attachFollowStates } from "#lib/server/user-rows.ts";
 import { parseTimelineCursor } from "#lib/timeline-cursor.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -27,7 +28,12 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		user?.id ?? null,
 		cursor,
 	).then(
-		(page) => ({ ...page, failed: false }),
+		async (page) => ({
+			...page,
+			// 行の「フォローする」ボタンの状態
+			users: await attachFollowStates(supabase, user?.id ?? null, page.users, (row) => row.id),
+			failed: false,
+		}),
 		(err) => {
 			console.error("[profile/following] error:", err);
 			return { users: [], nextCursor: null, failed: true };

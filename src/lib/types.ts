@@ -142,7 +142,19 @@ export interface Post {
 
 export type ReactionType = "like" | "repost";
 
-export interface ReactionUser {
+/** 見ている人から見た、相手とのフォローの関係（人の一覧の「フォローする」ボタン用） */
+export type FollowState = "none" | "followed" | "pending";
+
+/**
+ * 人の一覧の行に足す情報。follow_state が null のときはボタンを出さない
+ * （自分自身、ログインしていない、関係を読めなかった）
+ */
+export interface UserRowExtras {
+	bio?: string | null;
+	follow_state?: FollowState | null;
+}
+
+export interface ReactionUser extends UserRowExtras {
 	user_id: string;
 	username: string;
 	display_name: string | null;
