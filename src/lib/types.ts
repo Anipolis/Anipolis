@@ -635,12 +635,23 @@ export function buildEventRoomLabel(eventRoom: { title: string; hashtag: string 
 	return tag.length > 0 ? `#${tag}` : eventRoom.title;
 }
 
+/**
+ * ルーム名のうち、作品名の後ろに付く部分（話数ルームは「第N話」、特番ルーム・作品ルームは「○○」）。
+ * 幅が足りないときは作品名のほうを省略し、ここは残す。ハッシュタグで出すルームでは null
+ */
+export function buildAnimeRoomLabelSuffix(
+	anime: Pick<AnimeQuote, "episode_number" | "episode_room" | "room_label">,
+): string | null {
+	if (anime.episode_room && anime.episode_number != null) return `第${anime.episode_number}話`;
+	return anime.room_label || null;
+}
+
 export function buildAnimeRoomLabel(
 	anime: Pick<AnimeQuote, "title" | "official_hashtag" | "episode_number" | "episode_room" | "room_label">,
 ): string {
 	// 話数ルームの投稿は「作品名 第N話」、特番ルーム・作品ルームは「作品名 ○○」
-	if (anime.episode_room && anime.episode_number != null) return `${anime.title} 第${anime.episode_number}話`;
-	if (anime.room_label) return `${anime.title} ${anime.room_label}`;
+	const suffix = buildAnimeRoomLabelSuffix(anime);
+	if (suffix) return `${anime.title} ${suffix}`;
 	const officialHashtag = anime.official_hashtag
 		?.map((tag) => tag.trim().replace(/^#+/, ""))
 		.find((tag) => tag.length > 0);

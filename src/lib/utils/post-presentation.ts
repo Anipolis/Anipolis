@@ -1,4 +1,4 @@
-import { buildAnimeRoomLabel, buildEventRoomLabel, type Post } from "#lib/types.ts";
+import { buildAnimeRoomLabel, buildAnimeRoomLabelSuffix, buildEventRoomLabel, type Post } from "#lib/types.ts";
 
 /** Only adjacent reactions in the same explicit context can share an author heading. */
 export function isPostContinuation(post: Post, previous: Post | undefined): boolean {
@@ -18,7 +18,11 @@ export function isPostContinuation(post: Post, previous: Post | undefined): bool
 	return key !== null && key === context(previous) && post.parent_id === previous.parent_id && elapsed <= 120_000;
 }
 
-export type PostRoomContext = { href: string; title: string };
+/**
+ * title はルーム名の全文。suffix があるときは title が「{name} {suffix}」の形で、
+ * 幅が足りないときは name（作品名）を省略し、suffix（話数など）は残す
+ */
+export type PostRoomContext = { href: string; title: string; name: string; suffix: string | null };
 
 function normalizeRoomTag(value: string) {
 	return value.trim().replace(/^#+/, "").toLowerCase();
@@ -78,10 +82,18 @@ export function getPostPermalink(post: Post): string {
 
 export function getPostRoomContext(post: Post): PostRoomContext | null {
 	if (post.anime_quote?.room_href) {
-		return { href: roomHrefAtPost(post, post.anime_quote.room_href), title: buildAnimeRoomLabel(post.anime_quote) };
+		const title = buildAnimeRoomLabel(post.anime_quote);
+		const suffix = buildAnimeRoomLabelSuffix(post.anime_quote);
+		return {
+			href: roomHrefAtPost(post, post.anime_quote.room_href),
+			title,
+			name: suffix ? post.anime_quote.title : title,
+			suffix,
+		};
 	}
 	if (post.event_room) {
-		return { href: `/events/${post.event_room.id}`, title: buildEventRoomLabel(post.event_room) };
+		const title = buildEventRoomLabel(post.event_room);
+		return { href: `/events/${post.event_room.id}`, title, name: title, suffix: null };
 	}
 	return null;
 }

@@ -90,6 +90,9 @@ describe("話数ルームの投稿（153）", () => {
 		expect(getPostRoomContext(post)).toEqual({
 			href: "/rooms/anime/1129/ep/15?post=p1",
 			title: "天は赤い河のほとり 第15話",
+			// 幅が足りないときは作品名を省略し、話数は残す
+			name: "天は赤い河のほとり",
+			suffix: "第15話",
 		});
 		// 返信は一覧に出ないので、返信先の位置で開く
 		expect(getPostRoomContext({ ...post, parent_id: "p0" })?.href).toBe("/rooms/anime/1129/ep/15?post=p0");
@@ -116,6 +119,8 @@ describe("話数ルームの投稿（153）", () => {
 		expect(getPostRoomContext(toPost(raw))).toEqual({
 			href: "/rooms/anime/1129/sp/recap%201?post=p3",
 			title: "天は赤い河のほとり 総集編",
+			name: "天は赤い河のほとり",
+			suffix: "総集編",
 		});
 	});
 
@@ -132,7 +137,12 @@ describe("話数ルームの投稿（153）", () => {
 			profiles: { username: "u", display_name: null, avatar_url: null },
 			post_hashtags: [],
 		};
-		expect(getPostRoomContext(toPost(raw))).toEqual({ href: "/rooms/anime/7/lobby", title: "名探偵 作品ルーム" });
+		expect(getPostRoomContext(toPost(raw))).toEqual({
+			href: "/rooms/anime/7/lobby",
+			title: "名探偵 作品ルーム",
+			name: "名探偵",
+			suffix: "作品ルーム",
+		});
 		// 作品ルームは投稿の位置で開けないので、投稿 1 件のページを使う
 		expect(getPostPermalink(toPost(raw))).toBe(`/posts/${raw.id}`);
 	});

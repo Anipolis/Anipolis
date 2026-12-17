@@ -221,7 +221,11 @@ function handleKeydown(event: KeyboardEvent) {
 				<!-- どのルームへの投稿かは、名前の行に出す（本文の後ろには置かない） -->
 				<a href={roomContext.href} class="post-row-room" title={roomContext.title}>
 					<span class="i-lucide-messages-square" aria-hidden="true"></span>
-					<span>{roomContext.title}</span>
+					<!-- 作品名が長いときは作品名のほうを省略し、後ろの「第10話」は残す -->
+					<span class="post-row-room-name">{roomContext.name}</span>
+					{#if roomContext.suffix}
+						<span class="post-row-room-suffix">{roomContext.suffix}</span>
+					{/if}
 				</a>
 			{/if}
 			{#if post.repost_context}
@@ -555,6 +559,8 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row-room {
 	flex-shrink: 10;
 	font-weight: 400;
+	/* 行が極端に狭いときに、縮まない話数が隣へはみ出さないようにする */
+	overflow: hidden;
 }
 .post-row-room:hover {
 	color: var(--color-accent);
@@ -563,11 +569,20 @@ function handleKeydown(event: KeyboardEvent) {
 	color: var(--color-text-secondary);
 	text-decoration: underline;
 }
-.post-row-room span:last-child,
+.post-row-room-name,
+.post-row-room-suffix,
 .post-row-repost span:last-child {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+.post-row-room-name {
+	min-width: 0;
+}
+/* 「第10話」は切らない。特番などの長いルーム名は、作品名の分を残して省略する */
+.post-row-room-suffix {
+	flex-shrink: 0;
+	max-width: 50%;
 }
 .post-row-room [class^="i-lucide"],
 .post-row-repost [class^="i-lucide"] {
