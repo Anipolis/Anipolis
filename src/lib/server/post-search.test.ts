@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-	buildPostSearchFilter,
 	buildPriorityPostSearchFilter,
+	buildRoomPostSearchFilter,
 	MAX_ANIME_MATCHES,
 	mergePrioritizedPosts,
 	quotedAnimeIdsForSearch,
@@ -21,34 +21,35 @@ describe("shouldMatchQuotedAnime", () => {
 	});
 });
 
-describe("buildPostSearchFilter", () => {
+describe("buildPriorityPostSearchFilter", () => {
 	it("falls back to body text only when no anime matched", () => {
-		expect(buildPostSearchFilter("レイアース", [])).toBe('content.ilike."%レイアース%"');
-	});
-
-	it("adds quoted and room posts of the matched anime, excluding event and spoiler posts", () => {
-		expect(buildPostSearchFilter("レイアース", [42, 7])).toBe(
-			'content.ilike."%レイアース%",and(anime_id.in.(42,7),event_id.is.null,cw_anime_id.is.null)',
-		);
+		expect(buildPriorityPostSearchFilter("レイアース", [])).toBe('content.ilike."%レイアース%"');
 	});
 
 	it("escapes LIKE wildcards and filter syntax in the query", () => {
-		expect(buildPostSearchFilter('100%_"x",y', [])).toBe(String.raw`content.ilike."%100\\%\\_\"x\",y%"`);
+		expect(buildPriorityPostSearchFilter('100%_"x",y', [])).toBe(String.raw`content.ilike."%100\\%\\_\"x\",y%"`);
 	});
 
 	it("drops invalid and duplicate ids", () => {
-		expect(buildPostSearchFilter("x", [3, 3, Number.NaN, -1, 1.5])).toContain("anime_id.in.(3)");
-	});
-});
-
-describe("buildPriorityPostSearchFilter", () => {
-	it("is the same as the full filter when no anime matched", () => {
-		expect(buildPriorityPostSearchFilter("レイアース", [])).toBe(buildPostSearchFilter("レイアース", []));
+		expect(buildPriorityPostSearchFilter("x", [3, 3, Number.NaN, -1, 1.5])).toContain("anime_id.in.(3)");
 	});
 
 	it("adds quoted posts of the matched anime only, excluding room, event and spoiler posts", () => {
 		expect(buildPriorityPostSearchFilter("レイアース", [42, 7])).toBe(
 			'content.ilike."%レイアース%",and(anime_id.in.(42,7),broadcast_room_session_id.is.null,episode_room_id.is.null,event_id.is.null,cw_anime_id.is.null)',
+		);
+	});
+});
+
+describe("buildRoomPostSearchFilter", () => {
+	it("has nothing to add when no anime matched", () => {
+		expect(buildRoomPostSearchFilter([])).toBeNull();
+		expect(buildRoomPostSearchFilter([Number.NaN, -1])).toBeNull();
+	});
+
+	it("takes room posts of the matched anime, excluding event and spoiler posts", () => {
+		expect(buildRoomPostSearchFilter([42, 7, 42])).toBe(
+			"and(anime_id.in.(42,7),event_id.is.null,cw_anime_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null))",
 		);
 	});
 });

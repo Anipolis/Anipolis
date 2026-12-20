@@ -13,6 +13,8 @@
  * - 並びは2段。先に「本文一致と引用投稿」を新しい順に出し、枠が余ったときだけルームへの投稿で埋める。
  *   実況の短い投稿（「ほう」「わくわく」）は数が多く、新しい順に混ぜると、作品について書いた投稿が
  *   放送のたびに枠の外へ押し出されるため
+ * - 余った枠は、見せない投稿（ミュート・ブロック・まだ見ていない話数の実況）を除いた後の数で決める。
+ *   除く前の数で決めると、先に出す投稿がすべて隠れたとき、見せられるルームへの投稿があっても0件になる
  */
 import { escapeIlikePattern } from "#lib/utils/search.ts";
 
@@ -32,48 +34,41 @@ function quoteFilterValue(value: string): string {
 	return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-function buildFilter(query: string, animeIds: readonly number[], animeConditions: readonly string[]): string {
-	const content = `content.ilike.${quoteFilterValue(`%${escapeIlikePattern(query)}%`)}`;
-	const ids = [...new Set(animeIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
-	if (ids.length === 0) return content;
-	return `${content},and(anime_id.in.(${ids.join(",")}),${animeConditions.join(",")})`;
-}
-
-/**
- * 投稿検索の .or() フィルター（全体）。
- * 本文一致 OR（一致作品の引用・ルームへの投稿 AND イベント・ネタバレ指定の投稿ではない）。
- * 作品 ID が無ければ本文一致だけ。
- */
-export function buildPostSearchFilter(query: string, animeIds: readonly number[]): string {
-	return buildFilter(query, animeIds, ["event_id.is.null", "cw_anime_id.is.null"]);
+function validAnimeIds(animeIds: readonly number[]): number[] {
+	return [...new Set(animeIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
 }
 
 /**
  * 先に出す投稿の .or() フィルター。
  * 本文一致 OR（一致作品の引用 AND ルーム・イベント・ネタバレ指定の投稿ではない）。
- * 作品 ID が無ければ本文一致だけで、buildPostSearchFilter と同じ文字列になる。
+ * 作品 ID が無ければ本文一致だけ。
  */
 export function buildPriorityPostSearchFilter(query: string, animeIds: readonly number[]): string {
-	return buildFilter(query, animeIds, [
-		"broadcast_room_session_id.is.null",
-		"episode_room_id.is.null",
-		"event_id.is.null",
-		"cw_anime_id.is.null",
-	]);
+	const content = `content.ilike.${quoteFilterValue(`%${escapeIlikePattern(query)}%`)}`;
+	const ids = validAnimeIds(animeIds);
+	if (ids.length === 0) return content;
+	return `${content},and(anime_id.in.(${ids.join(",")}),broadcast_room_session_id.is.null,episode_room_id.is.null,event_id.is.null,cw_anime_id.is.null)`;
 }
 
 /**
- * 先に出す投稿の後ろに、全体の検索結果のうちまだ出していない投稿を足して、上限で切る。
- * どちらも新しい順に上限まで取ってあれば、先に出す投稿が上限に届かないとき、残りの枠は必ず埋まる
- * （全体の先頭 `limit` 件に入る「先に出す投稿」は、先に出す投稿の総数を超えないため）。
+ * 残りの枠を埋める投稿の .or() フィルター。
+ * 一致作品のルーム（話数ルーム・特番ルーム・作品ルーム）への投稿 AND イベント・ネタバレ指定の投稿ではない。
+ * 作品 ID が無ければ null（埋める投稿は無い）。本文も一致する投稿は先に出す側にも入るので、重ねるときに除く。
  */
+export function buildRoomPostSearchFilter(animeIds: readonly number[]): string | null {
+	const ids = validAnimeIds(animeIds);
+	if (ids.length === 0) return null;
+	return `and(anime_id.in.(${ids.join(",")}),event_id.is.null,cw_anime_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null))`;
+}
+
+/** 先に出す投稿の後ろに、まだ出していない投稿を足して、上限で切る */
 export function mergePrioritizedPosts<T extends { id: string }>(
 	priority: readonly T[],
-	all: readonly T[],
+	rest: readonly T[],
 	limit: number,
 ): T[] {
 	const seen = new Set(priority.map((post) => post.id));
-	return [...priority, ...all.filter((post) => !seen.has(post.id))].slice(0, limit);
+	return [...priority, ...rest.filter((post) => !seen.has(post.id))].slice(0, limit);
 }
 
 /** 一致した作品のうち、投稿検索に使う ID（多すぎるときは使わない） */
