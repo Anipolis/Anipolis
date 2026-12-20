@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	buildPostSearchFilter,
 	buildPriorityPostSearchFilter,
 	buildRoomPostSearchFilter,
 	MAX_ANIME_MATCHES,
@@ -37,6 +38,19 @@ describe("buildPriorityPostSearchFilter", () => {
 	it("adds quoted posts of the matched anime only, excluding room, event and spoiler posts", () => {
 		expect(buildPriorityPostSearchFilter("レイアース", [42, 7])).toBe(
 			'content.ilike."%レイアース%",and(anime_id.in.(42,7),broadcast_room_session_id.is.null,episode_room_id.is.null,event_id.is.null,cw_anime_id.is.null)',
+		);
+	});
+});
+
+describe("buildPostSearchFilter", () => {
+	it("falls back to body text only when no anime matched", () => {
+		expect(buildPostSearchFilter("レイアース", [])).toBe('content.ilike."%レイアース%"');
+		expect(buildPostSearchFilter("x", [Number.NaN, -1])).toBe('content.ilike."%x%"');
+	});
+
+	it("adds quoted posts and room posts of the matched anime, excluding event and spoiler posts", () => {
+		expect(buildPostSearchFilter("レイアース", [42, 7, 42])).toBe(
+			'content.ilike."%レイアース%",and(anime_id.in.(42,7),event_id.is.null,cw_anime_id.is.null)',
 		);
 	});
 });
