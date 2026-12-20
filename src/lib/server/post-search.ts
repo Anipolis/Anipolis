@@ -10,11 +10,12 @@
  *   引けたが、いまは付かないので、作品一致で拾わないと作品名で実況投稿が1件も出ない
  * - イベントルームの投稿は作品一致では拾わない（従来どおり本文一致だけ）
  * - ネタバレ指定（CW）付きの投稿も作品一致では拾わない。検索設定で選べるようにするかは #300 で検討
- * - 並びは2段。先に「本文一致と引用投稿」を新しい順に出し、枠が余ったときだけルームへの投稿で埋める。
+ * - 「関連度順」タブの並びは2段。先に「本文一致と引用投稿」を新しい順に出し、枠が余ったときだけルームへの投稿で埋める。
  *   実況の短い投稿（「ほう」「わくわく」）は数が多く、新しい順に混ぜると、作品について書いた投稿が
  *   放送のたびに枠の外へ押し出されるため
  * - 余った枠は、見せない投稿（ミュート・ブロック・まだ見ていない話数の実況）を除いた後の数で決める。
  *   除く前の数で決めると、先に出す投稿がすべて隠れたとき、見せられるルームへの投稿があっても0件になる
+ * - 「最新」タブは分けずに、本文一致・引用・ルームへの投稿を混ぜて新しい順に出す
  */
 import { escapeIlikePattern } from "#lib/utils/search.ts";
 
@@ -36,6 +37,18 @@ function quoteFilterValue(value: string): string {
 
 function validAnimeIds(animeIds: readonly number[]): number[] {
 	return [...new Set(animeIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+}
+
+/**
+ * 「最新」タブの .or() フィルター。分けずに新しい順で出す。
+ * 本文一致 OR（一致作品の引用・ルームへの投稿 AND イベント・ネタバレ指定の投稿ではない）。
+ * 作品 ID が無ければ本文一致だけ。
+ */
+export function buildPostSearchFilter(query: string, animeIds: readonly number[]): string {
+	const content = `content.ilike.${quoteFilterValue(`%${escapeIlikePattern(query)}%`)}`;
+	const ids = validAnimeIds(animeIds);
+	if (ids.length === 0) return content;
+	return `${content},and(anime_id.in.(${ids.join(",")}),event_id.is.null,cw_anime_id.is.null)`;
 }
 
 /**
