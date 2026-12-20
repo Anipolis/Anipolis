@@ -3,7 +3,10 @@ import { fail } from "@sveltejs/kit";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import {
 	buildPostSearchFilter,
+	buildPriorityPostSearchFilter,
 	MAX_ANIME_MATCHES,
+	mergePrioritizedPosts,
+	POST_SEARCH_LIMIT,
 	quotedAnimeIdsForSearch,
 	shouldMatchQuotedAnime,
 } from "#lib/server/post-search.ts";
@@ -57,19 +60,12 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const accountQuery = normalizeAccountQuery(query);
 	const accountPattern = accountQuery ? buildIlikeContainsPattern(accountQuery) : null;
 
-	// 検索語に一致する作品を引く。「作品」欄に出し（未ログインでも）、本文一致に「その作品の引用投稿」を加えて投稿を検索する
+	// 検索語に一致する作品を引く。「作品」欄に出し（未ログインでも）、本文一致に「その作品の引用投稿・ルームへの投稿」を加えて投稿を検索する
 	const animePromise = shouldMatchQuotedAnime(query) ? fetchMatchingAnime(supabase, query) : Promise.resolve([]);
 	const animeIdsPromise = animePromise.then((anime) => quotedAnimeIdsForSearch(anime.map((row) => row.id)));
 	// 投稿の一覧は登録した人だけに見せる。未ログインはアカウントだけ検索する
-	const postsPromise = user
-		? animeIdsPromise.then((animeIds) =>
-				supabase
-					.from("posts")
-					.select(POSTS_SELECT)
-					.or(buildPostSearchFilter(query, animeIds))
-					.order("created_at", { ascending: false })
-					.limit(30),
-			)
+	const postsPromise: Promise<PostSearchResult> = user
+		? animeIdsPromise.then((animeIds) => searchPosts(supabase, query, animeIds))
 		: Promise.resolve({ data: [], error: null });
 
 	const [animeFound, postsResult, usersResult, trendingResult, animeTrending] = await Promise.all([
@@ -92,11 +88,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	if (postsResult.error) logQueryFailure("searchPosts", postsResult.error);
 	if (usersResult.error) logQueryFailure("searchUsers", usersResult.error);
 
-	const posts = await enrichPostsWithCounts(
-		supabase,
-		(postsResult.data ?? []) as unknown as RawPost[],
-		user?.id ?? null,
-	);
+	const posts = await enrichPostsWithCounts(supabase, postsResult.data, user?.id ?? null);
 
 	// ブロック相手は検索結果にも出さない（投稿側は enrichPostsWithCounts が除外する）
 	const blockedUserIds = await getBlockedUserIds(supabase, user?.id ?? null);
@@ -121,6 +113,41 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		animeTrending,
 	};
 };
+
+type PostSearchResult = { data: RawPost[]; error: unknown | null };
+
+/**
+ * 投稿を検索する。先に「本文一致と、一致した作品の引用投稿」を新しい順に出し、
+ * 枠が余ったときだけ、一致した作品のルームへの投稿で埋める（post-search.ts）。
+ * 作品が一致しないときは本文一致だけなので、問い合わせは1回。
+ */
+async function searchPosts(
+	supabase: SupabaseClient<Database>,
+	query: string,
+	animeIds: readonly number[],
+): Promise<PostSearchResult> {
+	const run = async (filter: string): Promise<PostSearchResult> => {
+		const { data, error } = await supabase
+			.from("posts")
+			.select(POSTS_SELECT)
+			.or(filter)
+			.order("created_at", { ascending: false })
+			.limit(POST_SEARCH_LIMIT);
+		return { data: (data ?? []) as unknown as RawPost[], error };
+	};
+	const priorityFilter = buildPriorityPostSearchFilter(query, animeIds);
+	const allFilter = buildPostSearchFilter(query, animeIds);
+	if (allFilter === priorityFilter) return run(priorityFilter);
+
+	const [priority, all] = await Promise.all([run(priorityFilter), run(allFilter)]);
+	if (priority.error) return { data: [], error: priority.error };
+	if (all.error) {
+		// ルームへの投稿だけ読めなかったときは、読めた分を出す。1件も無ければ「見つからない」と見せず失敗にする
+		if (priority.data.length > 0) logQueryFailure("searchRoomPosts", all.error);
+		return { data: priority.data, error: priority.data.length > 0 ? null : all.error };
+	}
+	return { data: mergePrioritizedPosts(priority.data, all.data, POST_SEARCH_LIMIT), error: null };
+}
 
 /**
  * 検索語に一致する作品（既存のアニメ検索と同じ条件: 日本語題・英題・読み）を、放送時期の新しい順に。
