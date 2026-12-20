@@ -2,15 +2,20 @@
 import { fail } from "@sveltejs/kit";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import {
-	buildPostSearchFilter,
+	buildPriorityPostSearchFilter,
+	buildRoomPostSearchFilter,
 	MAX_ANIME_MATCHES,
+	mergePrioritizedPosts,
+	POST_SEARCH_LIMIT,
 	quotedAnimeIdsForSearch,
 	shouldMatchQuotedAnime,
 } from "#lib/server/post-search.ts";
 import { buildPostCardSelect } from "#lib/server/post-selects.ts";
 import {
+	buildTimelineNextCursor,
 	buildTitleSearchFilter,
 	enrichPostsWithCounts,
+	fillTimelinePage,
 	getAnimeRankingTrending,
 	getBlockedUserIds,
 	quoteOrFilterValue,
@@ -18,7 +23,8 @@ import {
 import { logQueryFailure } from "#lib/server/query-failure.ts";
 import { attachFollowStates } from "#lib/server/user-rows.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
-import type { RawPost } from "#lib/types.ts";
+import { type TimelineCursor, timelineCursorFilter } from "#lib/timeline-cursor.ts";
+import type { Post, RawPost } from "#lib/types.ts";
 import { buildIlikeContainsPattern, normalizeAccountQuery } from "#lib/utils/search.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -57,20 +63,13 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const accountQuery = normalizeAccountQuery(query);
 	const accountPattern = accountQuery ? buildIlikeContainsPattern(accountQuery) : null;
 
-	// 検索語に一致する作品を引く。「作品」欄に出し（未ログインでも）、本文一致に「その作品の引用投稿」を加えて投稿を検索する
+	// 検索語に一致する作品を引く。「作品」欄に出し（未ログインでも）、本文一致に「その作品の引用投稿・ルームへの投稿」を加えて投稿を検索する
 	const animePromise = shouldMatchQuotedAnime(query) ? fetchMatchingAnime(supabase, query) : Promise.resolve([]);
 	const animeIdsPromise = animePromise.then((anime) => quotedAnimeIdsForSearch(anime.map((row) => row.id)));
 	// 投稿の一覧は登録した人だけに見せる。未ログインはアカウントだけ検索する
-	const postsPromise = user
-		? animeIdsPromise.then((animeIds) =>
-				supabase
-					.from("posts")
-					.select(POSTS_SELECT)
-					.or(buildPostSearchFilter(query, animeIds))
-					.order("created_at", { ascending: false })
-					.limit(30),
-			)
-		: Promise.resolve({ data: [], error: null });
+	const postsPromise: Promise<PostSearchResult> = user
+		? animeIdsPromise.then((animeIds) => searchPosts(supabase, query, animeIds, user.id))
+		: Promise.resolve({ posts: [], error: null });
 
 	const [animeFound, postsResult, usersResult, trendingResult, animeTrending] = await Promise.all([
 		animePromise,
@@ -92,11 +91,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	if (postsResult.error) logQueryFailure("searchPosts", postsResult.error);
 	if (usersResult.error) logQueryFailure("searchUsers", usersResult.error);
 
-	const posts = await enrichPostsWithCounts(
-		supabase,
-		(postsResult.data ?? []) as unknown as RawPost[],
-		user?.id ?? null,
-	);
+	const posts = postsResult.posts;
 
 	// ブロック相手は検索結果にも出さない（投稿側は enrichPostsWithCounts が除外する）
 	const blockedUserIds = await getBlockedUserIds(supabase, user?.id ?? null);
@@ -121,6 +116,80 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		animeTrending,
 	};
 };
+
+type PostSearchResult = { posts: Post[]; error: unknown | null };
+type PostPage = { posts: Post[]; error: unknown | null; nextCursor: TimelineCursor | null };
+
+/**
+ * 投稿を検索する。先に「本文一致と、一致した作品の引用投稿」を新しい順に出し、
+ * 枠が余ったときだけ、一致した作品のルームへの投稿で埋める（post-search.ts）。
+ *
+ * 余った枠は、見せない投稿（ミュート・ブロック・まだ見ていない話数の実況）を除いた後の数で決める。
+ * 除く前の数で決めると、先に出す投稿がすべて隠れたとき、見せられるルームへの投稿があっても0件になる。
+ * 除いて足りなくなった分は、どちらの段も続きを取り足して埋める（fillTimelinePage）。
+ * 作品が一致しないときは本文一致だけなので、問い合わせは1回。
+ */
+async function searchPosts(
+	supabase: SupabaseClient<Database>,
+	query: string,
+	animeIds: readonly number[],
+	viewerId: string,
+): Promise<PostSearchResult> {
+	const fetchPage = async (filter: string, cursor: TimelineCursor | undefined): Promise<PostPage> => {
+		let request = supabase
+			.from("posts")
+			.select(POSTS_SELECT)
+			.or(filter)
+			.order("created_at", { ascending: false })
+			.order("id", { ascending: false })
+			.limit(POST_SEARCH_LIMIT);
+		if (cursor) request = request.or(timelineCursorFilter(cursor, "id"));
+		const { data, error } = await request;
+		if (error) return { posts: [], error, nextCursor: null };
+		const rows = (data ?? []) as unknown as RawPost[];
+		return {
+			posts: await enrichPostsWithCounts(supabase, rows, viewerId),
+			error: null,
+			// 続きの目印は、除く前の行から作る（除いた後で作ると、隠れた投稿の分を読み飛ばせない）
+			nextCursor: buildTimelineNextCursor(rows, POST_SEARCH_LIMIT, (row) => ({
+				createdAt: row.created_at,
+				id: row.id,
+			})),
+		};
+	};
+
+	const priorityFilter = buildPriorityPostSearchFilter(query, animeIds);
+	const roomFilter = buildRoomPostSearchFilter(animeIds);
+	// ルームへの投稿の1ページ目は、先に出す投稿と並べて取りにいく（待ち時間を増やさない）
+	const firstRoomPage = roomFilter ? fetchPage(roomFilter, undefined) : null;
+	const [priority] = await Promise.all([
+		fillTimelinePage((cursor) => fetchPage(priorityFilter, cursor), undefined, { minVisible: POST_SEARCH_LIMIT }),
+		firstRoomPage,
+	]);
+	if (priority.error) return { posts: [], error: priority.error };
+
+	const open = POST_SEARCH_LIMIT - priority.posts.length;
+	if (!roomFilter || !firstRoomPage || open <= 0) {
+		return { posts: priority.posts.slice(0, POST_SEARCH_LIMIT), error: null };
+	}
+
+	// 本文も一致するルームへの投稿は、先に出した分と重なる。重なりを除いた数で、枠が埋まったかを見る
+	const shown = new Set(priority.posts.map((post) => post.id));
+	const rooms = await fillTimelinePage(
+		async (cursor) => {
+			const page = await (cursor ? fetchPage(roomFilter, cursor) : firstRoomPage);
+			return { ...page, posts: page.posts.filter((post) => !shown.has(post.id)) };
+		},
+		undefined,
+		{ minVisible: open },
+	);
+	if (rooms.error) {
+		// ルームへの投稿だけ読めなかったときは、読めた分を出す。1件も無ければ「見つからない」と見せず失敗にする
+		if (priority.posts.length > 0) logQueryFailure("searchRoomPosts", rooms.error);
+		return { posts: priority.posts, error: priority.posts.length > 0 ? null : rooms.error };
+	}
+	return { posts: mergePrioritizedPosts(priority.posts, rooms.posts, POST_SEARCH_LIMIT), error: null };
+}
 
 /**
  * 検索語に一致する作品（既存のアニメ検索と同じ条件: 日本語題・英題・読み）を、放送時期の新しい順に。
