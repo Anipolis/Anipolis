@@ -50,7 +50,7 @@ function fakeSupabase(anime: TableResult, overrides: Record<string, TableSource>
 			then: (resolve: (value: TableResult) => unknown) =>
 				resolve(typeof source === "function" ? source(orFilters[0], orFilters[1]) : source),
 		};
-		for (const method of ["select", "or", "ilike", "eq", "in", "order", "limit", "range"]) {
+		for (const method of ["select", "or", "not", "filter", "ilike", "eq", "in", "order", "limit", "range"]) {
 			chain[method] = (...args: unknown[]) => {
 				calls.push({ table, method, args });
 				if (method === "or") orFilters.push(args[0] as string);
@@ -88,7 +88,14 @@ const failed = { data: null, error: { message: "statement timeout" } };
 const alice = { data: [{ id: "u1", username: "alice", display_name: null, avatar_url: null }], error: null };
 const viewer = { id: "viewer" };
 
-type Row = { id: string; content: string; anime_id: number; created_at: string; hidden?: boolean };
+type Row = {
+	id: string;
+	content: string;
+	anime_id: number;
+	created_at: string;
+	hidden?: boolean;
+	image_urls?: string[];
+};
 // 新しい順に並んだ行。n が大きいほど古い
 const post = (prefix: string, n: number, hidden = false): Row => ({
 	id: `${prefix}${n}`,
@@ -156,7 +163,7 @@ describe("search page load: 関連度順（最初のタブ）", () => {
 	});
 
 	it("知らない tab は最初のタブとして読む", async () => {
-		const { data, postsFilters } = await runLoad("の", ids(), {}, viewer, { tab: "images" });
+		const { data, postsFilters } = await runLoad("の", ids(), {}, viewer, { tab: "videos" });
 		expect(data["tab"]).toBe("top");
 		expect(postsFilters).toHaveLength(1);
 	});
@@ -329,6 +336,78 @@ describe("search page load: 最新", () => {
 	});
 });
 
+describe("search page load: 画像", () => {
+	const images = (overrides: Record<string, TableSource> = {}, params: Record<string, string> = {}) =>
+		runLoad("レイアース", ids(17644), overrides, viewer, { tab: "images", ...params });
+	/** 画像付きの投稿（見せる画像が残っている） */
+	const withImage = (rows: Row[]): Row[] => rows.map((row) => ({ ...row, image_urls: [`${row.id}.avif`] }));
+	const imageFilterCalls = (calls: Call[]) =>
+		calls.filter((c) => c.table === "posts" && (c.method === "not" || c.method === "filter")).map((c) => c.args);
+
+	it("「最新」と同じ条件に、画像付きの投稿だけの絞り込みを重ねて、新しい順に読む", async () => {
+		const { data, postsFilters, calls } = await images({ posts: ok(withImage(posts("p", 3))) });
+
+		expect(data["tab"]).toBe("images");
+		expect(postsFilters).toEqual([ALL_FILTER]);
+		// 画像の有無は DB で絞る（プロフィールの画像タブと同じ）
+		expect(imageFilterCalls(calls)).toEqual([
+			["image_urls", "is", null],
+			["image_urls", "neq", "{}"],
+		]);
+		expect(calls.filter((c) => c.table === "posts" && c.method === "order").map((c) => c.args[0])).toEqual([
+			"created_at",
+			"id",
+		]);
+		expect(postIds(data)).toEqual(["p1", "p2", "p3"]);
+		expect(data["postsNextCursor"]).toBeNull();
+	});
+
+	it("「最新」では画像の絞り込みをしない", async () => {
+		const { calls } = await runLoad("レイアース", ids(17644), {}, viewer, { tab: "latest" });
+		expect(imageFilterCalls(calls)).toEqual([]);
+	});
+
+	it("見せられる画像が1枚も残らない投稿は出さない", async () => {
+		// 投稿者自身のものではない画像は出さないので、image_urls が空になる（enrichPostsWithCounts）
+		const rows = [...withImage(posts("p", 2)), { ...post("p", 3), image_urls: [] }];
+		const { data } = await images({ posts: ok(rows) });
+		expect(postIds(data)).toEqual(["p1", "p2"]);
+	});
+
+	it("30件取れたら、最後の行を続きの目印にし、続きにも画像の絞り込みを重ねる", async () => {
+		const first = await images({ posts: ok(withImage(posts("p", 30))) });
+		expect(first.data.posts).toHaveLength(30);
+		expect(first.data["postsNextCursor"]).toEqual({ createdAt: post("p", 30).created_at, id: "p30" });
+
+		const cursor = { createdAt: "2026-12-01T00:00:30.000000+00:00", id: "00000000-0000-4000-8000-000000000030" };
+		const next = await images(
+			{ posts: ok(withImage(posts("p", 1))) },
+			{ before: cursor.createdAt, before_id: cursor.id },
+		);
+		expect(next.postsFilters).toEqual([
+			ALL_FILTER,
+			`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+		]);
+		expect(imageFilterCalls(next.calls)).toHaveLength(2);
+	});
+
+	it("見せない投稿で少なくなったページは、続きを取り足して埋める", async () => {
+		const rows = withImage([
+			...posts("p", 5),
+			...posts("p", 25, { from: 6, hidden: true }),
+			...posts("p", 8, { from: 31 }),
+		]);
+		const { data } = await images({ posts: (_filter, cursorFilter) => pageOf(rows, cursorFilter) });
+		expect(postIds(data)).toEqual(idsOf([...posts("p", 5), ...posts("p", 8, { from: 31 })]));
+	});
+
+	it("読めなかったときは失敗として返す", async () => {
+		const { data } = await images({ posts: failed });
+		expect(data["postsFailed"]).toBe(true);
+		expect(data.posts).toEqual([]);
+	});
+});
+
 describe("search page load: アニメ", () => {
 	it("一致した作品だけを読み、投稿とアカウントは読まない", async () => {
 		const { data, queried } = await runLoad("レイアース", ids(17644), {}, viewer, { tab: "anime" });
@@ -383,7 +462,7 @@ describe("search page load: アカウント", () => {
 
 describe("search page load: 未ログイン", () => {
 	it("投稿のタブでは何も検索しない（画面はログインの案内を出す）", async () => {
-		for (const tab of ["top", "latest"]) {
+		for (const tab of ["top", "latest", "images"]) {
 			const { data, queried } = await runLoad("レイアース", ids(17644), { profiles: alice }, null, { tab });
 			expect(queried("posts")).toBe(false);
 			expect(queried("anime")).toBe(false);

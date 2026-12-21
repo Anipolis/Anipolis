@@ -46,7 +46,7 @@ type SearchResults = {
 	postsFailed: boolean;
 	/** 「関連度順」で、上限まで出していて続きがあるかもしれない（「最新」タブへ案内する） */
 	postsHasMore: boolean;
-	/** 「最新」の続きの目印 */
+	/** 「最新」「画像」の続きの目印 */
 	postsNextCursor: TimelineCursor | null;
 	animeMatches: AnimeMatch[];
 	hasMoreAnime: boolean;
@@ -83,9 +83,10 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		// 投稿の一覧は登録した人だけに見せる
 		if (!viewerId) return {};
 		const animeIds = await matchedAnimeIdsForPosts(supabase, query);
-		return tab === "latest"
-			? searchLatestPosts(supabase, query, animeIds, viewerId, parseTimelineCursor(url.searchParams))
-			: searchTopPosts(supabase, query, animeIds, viewerId);
+		if (tab === "top") return searchTopPosts(supabase, query, animeIds, viewerId);
+		return searchLatestPosts(supabase, query, animeIds, viewerId, parseTimelineCursor(url.searchParams), {
+			imagesOnly: tab === "images",
+		});
 	};
 
 	const [results, trendingResult, animeTrending] = await Promise.all([
@@ -176,17 +177,23 @@ async function matchedAnimeIdsForPosts(supabase: SupabaseClient<Database>, query
 
 type PostPage = { posts: Post[]; error: unknown | null; nextCursor: TimelineCursor | null };
 
-/** 条件に合う投稿を新しい順（作成日時, ID）に1ページ読み、見せない投稿（ミュート・ブロック・まだ見ていない話数の実況）を除く */
+/**
+ * 条件に合う投稿を新しい順（作成日時, ID）に1ページ読み、見せない投稿（ミュート・ブロック・まだ見ていない話数の実況）を除く。
+ * imagesOnly は画像付きの投稿だけに絞る（プロフィールの画像タブと同じく DB で絞る）。
+ */
 async function fetchPostPage(
 	supabase: SupabaseClient<Database>,
 	viewerId: string,
 	filter: string,
 	cursor: TimelineCursor | undefined,
+	options: { imagesOnly?: boolean } = {},
 ): Promise<PostPage> {
-	let request = supabase
-		.from("posts")
-		.select(POSTS_SELECT)
-		.or(filter)
+	let request = supabase.from("posts").select(POSTS_SELECT).or(filter);
+	if (options.imagesOnly) {
+		// 空の配列は image_urls=neq.{} で外す（.neq は配列の値を {} に書き出さないので filter で渡す）
+		request = request.not("image_urls", "is", null).filter("image_urls", "neq", "{}");
+	}
+	request = request
 		.order("created_at", { ascending: false })
 		.order("id", { ascending: false })
 		.limit(POST_SEARCH_LIMIT);
@@ -194,8 +201,10 @@ async function fetchPostPage(
 	const { data, error } = await request;
 	if (error) return { posts: [], error, nextCursor: null };
 	const rows = (data ?? []) as unknown as RawPost[];
+	const visible = await enrichPostsWithCounts(supabase, rows, viewerId);
 	return {
-		posts: await enrichPostsWithCounts(supabase, rows, viewerId),
+		// 画像は投稿者自身のものだけを出す（enrichPostsWithCounts）。それで1枚も残らない投稿は、画像のタブに出さない
+		posts: options.imagesOnly ? visible.filter((post) => post.image_urls.length > 0) : visible,
 		error: null,
 		// 続きの目印は、除く前の行から作る（除いた後で作ると、隠れた投稿の分を読み飛ばせない）
 		nextCursor: buildTimelineNextCursor(rows, POST_SEARCH_LIMIT, (row) => ({
@@ -290,7 +299,8 @@ async function searchTopPosts(
 }
 
 /**
- * 「最新」の投稿。本文一致と、一致した作品に結びつく投稿（引用・ルームへの投稿）を混ぜて新しい順に。
+ * 「最新」と「画像」の投稿。本文一致と、一致した作品に結びつく投稿（引用・ルームへの投稿）を混ぜて新しい順に。
+ * 「画像」は、そのうち画像付きの投稿だけ。
  * 続きは（作成日時, ID）の目印で読む。見せない投稿を除いて少なくなったページは取り足して埋める。
  */
 async function searchLatestPosts(
@@ -299,9 +309,10 @@ async function searchLatestPosts(
 	animeIds: readonly number[],
 	viewerId: string,
 	cursor: TimelineCursor | undefined,
+	options: { imagesOnly?: boolean } = {},
 ): Promise<Partial<SearchResults>> {
 	const filter = buildPostSearchFilter(query, animeIds);
-	const page = await fillTimelinePage((next) => fetchPostPage(supabase, viewerId, filter, next), cursor);
+	const page = await fillTimelinePage((next) => fetchPostPage(supabase, viewerId, filter, next, options), cursor);
 	if (page.error) logQueryFailure("searchPosts", page.error);
 	return { posts: page.posts, postsFailed: Boolean(page.error), postsNextCursor: page.nextCursor };
 }

@@ -1,10 +1,10 @@
 /**
- * 全体検索のタブ。投稿（関連度順・最新）、アニメ、アカウントを別々のタブで出す。
+ * 全体検索のタブ。投稿（関連度順・最新・画像）、アニメ、アカウントを別々のタブで出す。
  * 1つの画面に混ぜない（作品とアカウントを上に並べると、投稿が下に押し出されて見づらい）。
  * URL は /search?q=…&tab=…。最初のタブ（関連度順）は tab を付けない。
  * 画面とサーバーの両方で使うので #lib/server に置かない。
  */
-export const SEARCH_TABS = ["top", "latest", "anime", "accounts"] as const;
+export const SEARCH_TABS = ["top", "latest", "anime", "accounts", "images"] as const;
 export type SearchTab = (typeof SEARCH_TABS)[number];
 export const DEFAULT_SEARCH_TAB: SearchTab = "top";
 
@@ -13,6 +13,7 @@ export const SEARCH_TAB_LABELS: Record<SearchTab, string> = {
 	latest: "最新",
 	anime: "アニメ",
 	accounts: "アカウント",
+	images: "画像",
 };
 
 /** URL の tab を読む。無い・知らない値は最初のタブ */
