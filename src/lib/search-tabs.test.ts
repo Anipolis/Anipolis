@@ -6,12 +6,13 @@ describe("parseSearchTab", () => {
 		expect(parseSearchTab("latest")).toBe("latest");
 		expect(parseSearchTab("anime")).toBe("anime");
 		expect(parseSearchTab("accounts")).toBe("accounts");
+		expect(parseSearchTab("images")).toBe("images");
 	});
 
 	it("falls back to the first tab for a missing or unknown value", () => {
 		expect(parseSearchTab(null)).toBe("top");
 		expect(parseSearchTab("")).toBe("top");
-		expect(parseSearchTab("images")).toBe("top");
+		expect(parseSearchTab("videos")).toBe("top");
 	});
 });
 
@@ -22,5 +23,6 @@ describe("searchTabHref", () => {
 
 	it("keeps the query and adds the tab", () => {
 		expect(searchTabHref("a b&c", "latest")).toBe("/search?q=a+b%26c&tab=latest");
+		expect(searchTabHref("レイ", "images")).toBe(`/search?q=${encodeURIComponent("レイ")}&tab=images`);
 	});
 });

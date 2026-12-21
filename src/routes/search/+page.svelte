@@ -151,7 +151,7 @@ let queryInput = $derived(data.query);
 				<p class="flash-error" role="alert">投稿を検索できませんでした。時間をおいてもう一度検索してください</p>
 			{:else if data.posts.length === 0 && !data.postsNextCursor}
 				<div class="empty-state">
-					<p>「{data.query}」の投稿は見つかりませんでした</p>
+					<p>「{data.query}」の{data.tab === "images" ? "画像付きの投稿" : "投稿"}は見つかりませんでした</p>
 					{@render otherTabs()}
 				</div>
 			{:else}
@@ -222,7 +222,7 @@ let queryInput = $derived(data.query);
 	content: "";
 }
 
-/* 320px でも4つが入りきるよう、狭い幅では左右を詰める */
+/* 狭い幅では左右を詰める（360px まで5つが入りきる。それより狭い幅では横に送る） */
 @media (max-width: 480px) {
 	.search-tab {
 		padding: 0 8px;
