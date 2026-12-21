@@ -1,4 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { isOnScheduleMylist, parseScheduleFilter, SCHEDULE_FILTER_COOKIE } from "#lib/schedule-filter.ts";
 import {
 	createEventAction,
 	toggleBroadcastSubscription,
@@ -83,7 +84,7 @@ function pushAnnouncement(
 	});
 }
 
-export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSession } }) => {
+export const load: PageServerLoad = async ({ url, cookies, locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();
 
 	// 週間スケジュールの時間基準は JST 固定・放送日は午前4時境界（#lib/utils/jst 参照）。
@@ -256,8 +257,14 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		day.events.sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
 	}
 
+	// 「マイリスト」で絞るときに残す作品。休止の告知は作品の行を持たないので、ID の一覧で渡す
+	const mylistAnimeIds = animeList.filter((anime) => isOnScheduleMylist(anime.user_entry)).map((anime) => anime.id);
+
 	return {
 		days,
+		// 絞り込みはログイン中だけ。端末に覚えた値が残っていても、未ログインでは「すべて」
+		scheduleFilter: user ? parseScheduleFilter(cookies.get(SCHEDULE_FILTER_COOKIE)) : ("all" as const),
+		mylistAnimeIds,
 		dayLabels: DAY_LABELS,
 		sessionEpisodeNumbers,
 		suppressedEpisodeKeys,

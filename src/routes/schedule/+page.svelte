@@ -8,6 +8,12 @@ import ModalHeader from "#lib/components/ModalHeader.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { roomReminderStatus, roomReminderTime } from "#lib/room-reminders.ts";
+import {
+	SCHEDULE_FILTER_LABELS,
+	SCHEDULE_FILTERS,
+	type ScheduleFilter,
+	scheduleFilterCookie,
+} from "#lib/schedule-filter.ts";
 import { roomReminders } from "#lib/stores/notifications.ts";
 import type { Anime, BroadcastRoomOverride } from "#lib/types.ts";
 import {
@@ -40,12 +46,38 @@ interface AnimeSearchResult {
 	aired_from?: string | null;
 }
 
+// 今日の放送日（JST・午前4時境界）。開いたまま日付が変わっても印が動くよう、下の30秒ごとの確認で更新する
+let todayKey = $state(jstBroadcastDateKey(new Date()));
+/** 表示中の週のうち今日の列。ほかの週を見ているときは -1 */
+const todayIndex = $derived(data.days.findIndex((day) => day.date === todayKey));
+
 // 放送前のお知らせの「あと何分」を進める（一覧そのものは layout が30秒ごとに読み直す）
 let reminderNow = $state(Date.now());
 $effect(() => {
-	const timer = setInterval(() => (reminderNow = Date.now()), 30_000);
+	const timer = setInterval(() => {
+		reminderNow = Date.now();
+		todayKey = jstBroadcastDateKey(new Date());
+	}, 30_000);
 	return () => clearInterval(timer);
 });
+
+// 「すべて｜マイリスト」。選んだ側は端末（Cookie）に覚え、次に開いたときはサーバーが同じ側で出す
+let scheduleFilter = $state<ScheduleFilter>(untrack(() => data.scheduleFilter));
+const mylistAnimeIds = $derived(new Set(data.mylistAnimeIds));
+/** 「マイリスト」に切り替えても、この週に出す作品が1つも無いか（イベントは絞らないので数えない） */
+const weekHasMylistItems = $derived(
+	data.days.some(
+		(day) =>
+			day.anime.some((anime) => mylistAnimeIds.has(anime.id)) ||
+			day.announcements.some((announcement) => mylistAnimeIds.has(announcement.anime_id)),
+	),
+);
+
+function setScheduleFilter(filter: ScheduleFilter) {
+	scheduleFilter = filter;
+	// biome-ignore lint/suspicious/noDocumentCookie: Cookie Store API は Safari で一部しか使えないので、1行の代入で足りる document.cookie にする
+	document.cookie = scheduleFilterCookie(filter, location.protocol === "https:");
+}
 
 let showEventDialog = $state(false);
 let eventAnimeQuery = $state("");
@@ -91,6 +123,32 @@ function getDisplayDayItems() {
 
 let selectedDayIndex = $state(getDefaultDayIndex());
 let dayTabBar = $state<HTMLElement | null>(null);
+let scheduleGrid = $state<HTMLElement | null>(null);
+
+/**
+ * 週の表示で、今日の列を横の真ん中へ送る（列が入りきらない幅では土曜などが右に隠れる）。
+ * 縦には動かさない
+ */
+function scrollTodayColumnIntoView() {
+	const column = todayIndex >= 0 ? scheduleGrid?.children[todayIndex] : null;
+	if (!scheduleGrid || !column) return;
+	const gridRect = scheduleGrid.getBoundingClientRect();
+	const columnRect = column.getBoundingClientRect();
+	const columnCenter = columnRect.left - gridRect.left + scheduleGrid.scrollLeft + columnRect.width / 2;
+	scheduleGrid.scrollLeft = Math.max(0, columnCenter - gridRect.width / 2);
+}
+
+// 開いたとき・週を移って今日の列が出てきたとき
+$effect(() => {
+	scrollTodayColumnIntoView();
+});
+
+/** 「今日」: 今週へ戻り（リンク先）、1日ずつの表示では今日の曜日を開く */
+function showToday() {
+	todayKey = jstBroadcastDateKey(new Date());
+	selectedDayIndex = getDefaultDayIndex();
+	scrollTodayColumnIntoView();
+}
 
 $effect(() => {
 	const idx = selectedDayIndex;
@@ -191,16 +249,25 @@ type ScheduleItem =
 			broadcast_time: string | null;
 	  };
 
+/** 「マイリスト」のときに残す番組か。イベントは件数の少ないお知らせなので絞らない */
+function matchesScheduleFilter(item: ScheduleItem): boolean {
+	if (scheduleFilter === "all" || item.type === "event") return true;
+	return mylistAnimeIds.has(item.type === "anime" ? item.anime.id : item.anime_id);
+}
+
 function getScheduleItems(day: (typeof data.days)[number], dateStr: string): ScheduleItem[] {
-	return [
+	const items: ScheduleItem[] = [
 		...day.anime.map((anime): ScheduleItem => ({ type: "anime", anime })),
 		...day.events.map((event): ScheduleItem => ({ type: "event", event })),
 		...day.announcements.map((announcement): ScheduleItem => ({ type: "suspension", ...announcement })),
-	].sort(
-		(a, b) =>
-			(scheduleItemMinutes(a, dateStr) ?? Number.MAX_SAFE_INTEGER) -
-			(scheduleItemMinutes(b, dateStr) ?? Number.MAX_SAFE_INTEGER),
-	);
+	];
+	return items
+		.filter(matchesScheduleFilter)
+		.sort(
+			(a, b) =>
+				(scheduleItemMinutes(a, dateStr) ?? Number.MAX_SAFE_INTEGER) -
+				(scheduleItemMinutes(b, dateStr) ?? Number.MAX_SAFE_INTEGER),
+		);
 }
 function scheduleItemMinutes(item: ScheduleItem, dateStr: string): number | null {
 	if (item.type === "event") {
@@ -396,7 +463,7 @@ function currentEpisodeForSlot(
 			<h1>カレンダー</h1>
 		</div>
 		<div class="schedule-actions">
-			<div class="week-nav">
+			<nav class="week-nav" aria-label="週の移動">
 				{#if data.canGoPrev}
 					<a class="week-nav-btn" href="/schedule?week={data.prevWeek}" aria-label="前の週">
 						<span class="i-lucide-chevron-left" aria-hidden="true"></span>
@@ -408,7 +475,8 @@ function currentEpisodeForSlot(
 						前週
 					</span>
 				{/if}
-				<h1 class="mobile-schedule-title">カレンダー</h1>
+				<!-- 今週を見ているときも出したままにする（状態で要素を入れ替えない） -->
+				<a class="week-nav-btn week-nav-btn--today" href="/schedule" onclick={showToday}>今日</a>
 				{#if data.canGoNext}
 					<a class="week-nav-btn" href="/schedule?week={data.nextWeek}" aria-label="次の週">
 						翌週
@@ -420,7 +488,22 @@ function currentEpisodeForSlot(
 						<span class="i-lucide-chevron-right" aria-hidden="true"></span>
 					</span>
 				{/if}
-			</div>
+			</nav>
+			{#if data.user}
+				<!-- 2択なので、開かずに押せるよう並べる -->
+				<div class="schedule-filter" role="group" aria-label="表示する作品">
+					{#each SCHEDULE_FILTERS as filter (filter)}
+						<button
+							type="button"
+							class="schedule-filter-option"
+							aria-pressed={scheduleFilter === filter}
+							onclick={() => setScheduleFilter(filter)}
+						>
+							{SCHEDULE_FILTER_LABELS[filter]}
+						</button>
+					{/each}
+				</div>
+			{/if}
 			{#if data.isAdmin}
 				<button
 					type="button"
@@ -475,6 +558,7 @@ function currentEpisodeForSlot(
 				class:day-tab--active={selectedDayIndex === item.dayIdx}
 				onclick={() => (selectedDayIndex = item.dayIdx)}
 				aria-pressed={selectedDayIndex === item.dayIdx}
+				aria-current={item.date === todayKey ? "date" : undefined}
 			>
 				<span
 					class="day-tab-label"
@@ -482,25 +566,34 @@ function currentEpisodeForSlot(
 					class:day-tone--sat={DAY_TONE[item.dayIdx] === "sat"}
 					>{item.day.label}</span
 				>
-				<span class="day-tab-date">{formatDate(item.date)}</span>
+				<span class="day-tab-date" class:day-date--today={item.date === todayKey}>{formatDate(item.date)}</span>
 			</button>
 		{/each}
 	</nav>
 
-	<div class="schedule-grid">
+	{#if scheduleFilter === "mylist" && !weekHasMylistItems}
+		<p class="schedule-filter-empty" role="status">この週は、マイリストの作品の放送がありません。</p>
+	{/if}
+
+	<div class="schedule-grid" bind:this={scheduleGrid}>
 		{#each data.days as day, d}
 			{@const displayDate = day.date}
-			<div class="day-col" class:day-col--selected={d === selectedDayIndex}>
+			{@const isToday = displayDate === todayKey}
+			{@const itemGroups = groupScheduleItemsByTimeBand(day, displayDate)}
+			<div class="day-col" class:day-col--selected={d === selectedDayIndex} class:day-col--today={isToday}>
 				<div
 					class="day-heading"
 					class:day-tone--sun={DAY_TONE[d] === "sun"}
 					class:day-tone--sat={DAY_TONE[d] === "sat"}
 				>
 					<span>{day.label}曜日</span>
-					<time>{formatDate(displayDate)}</time>
+					{#if isToday}
+						<span class="visually-hidden">今日</span>
+					{/if}
+					<time class:day-date--today={isToday}>{formatDate(displayDate)}</time>
 				</div>
 				<div class="day-slots">
-					{#if day.events.length === 0 && day.announcements.length === 0 && day.anime.length === 0}
+					{#if itemGroups.length === 0}
 						<p class="empty-day">なし</p>
 					{:else}
 						{#snippet eventSlot(event: ScheduleDayEvent)}
@@ -563,7 +656,7 @@ function currentEpisodeForSlot(
 							</div>
 						{/snippet}
 
-						{#each groupScheduleItemsByTimeBand(day, displayDate) as itemGroup, groupIndex (groupIndex)}
+						{#each itemGroups as itemGroup, groupIndex (groupIndex)}
 							<div class="anime-time-group">
 								{#each itemGroup as item (item.type === "anime"
 									? item.anime.id
@@ -919,12 +1012,7 @@ function currentEpisodeForSlot(
 .week-nav {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
-	min-width: 144px;
-}
-.mobile-schedule-title {
-	display: none;
+	gap: 8px;
 }
 .week-nav-btn {
 	min-width: 58px;
@@ -942,6 +1030,59 @@ function currentEpisodeForSlot(
 .week-nav-btn--disabled {
 	opacity: 0.3;
 	cursor: default;
+}
+.week-nav-btn--today {
+	padding: 0 12px;
+}
+/* 2択なので開かずに押せるよう並べる（ルームの並び順と同じ形） */
+.schedule-filter {
+	display: inline-flex;
+	padding: 2px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-xs);
+}
+.schedule-filter-option {
+	/* 指で押すボタンは 40px 以上（ux-guidelines） */
+	height: 40px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: calc(var(--radius-xs) - 2px);
+	background: transparent;
+	color: var(--color-text-secondary);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.schedule-filter-option:hover {
+	color: var(--color-text);
+}
+.schedule-filter-option[aria-pressed="true"] {
+	background: var(--hover-bg);
+	color: var(--color-text);
+}
+/* マウスで操作する画面では、隣の「前週」「今日」「翌週」と高さをそろえる */
+@media (pointer: fine) {
+	.schedule-filter-option {
+		height: 28px;
+	}
+}
+.schedule-filter-empty {
+	margin: 0 0 12px;
+	color: var(--color-text-muted);
+	font-size: 0.85rem;
+}
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 .create-event-btn {
 	border-radius: var(--radius-sm);
@@ -974,6 +1115,22 @@ function currentEpisodeForSlot(
 .day-heading time {
 	font-size: 0.7rem;
 	color: color-mix(in srgb, currentColor 72%, transparent);
+}
+/* 今日の日付は青く塗ったピルで示す（文字の色だけだと土曜の青とぶつかる。帯にはしない #711） */
+.day-date--today,
+.day-heading time.day-date--today {
+	padding: 1px 8px;
+	border-radius: 999px;
+	corner-shape: round;
+	background: var(--color-accent);
+	color: var(--color-on-accent);
+	font-weight: 700;
+}
+/* 週の表示では下へ送ると見出しが見えなくなるので、今日の列は枠でも示す */
+@media (min-width: 961px) {
+	.day-col--today .day-slots {
+		border-color: var(--color-accent);
+	}
 }
 .day-slots {
 	border: 1px solid var(--color-border);
@@ -1451,12 +1608,23 @@ function currentEpisodeForSlot(
 	.schedule-header {
 		padding: 8px 0 6px;
 	}
+	/* 題名は「今日」に場所を譲り、読み上げ用にだけ残す */
 	.schedule-header > div:first-child {
-		display: none;
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
 	}
+	/* 1段目は「前週・今日・翌週」、絞り込みは2段目（1段には入りきらない） */
 	.schedule-actions {
 		width: 100%;
-		justify-content: center;
+		gap: 8px;
+		justify-content: flex-start;
 	}
 	.week-nav {
 		display: grid;
@@ -1464,14 +1632,13 @@ function currentEpisodeForSlot(
 		gap: 8px;
 		width: 100%;
 	}
-	.mobile-schedule-title {
-		display: block;
-		align-self: center;
-		margin: 0;
-		font-size: 1rem;
-		line-height: 1.2;
-		text-align: center;
-		white-space: nowrap;
+	.week-nav-btn {
+		/* 指で押すボタンは 40px 以上（ux-guidelines） */
+		height: 40px;
+	}
+	.week-nav-btn--today {
+		justify-self: center;
+		min-width: 72px;
 	}
 	.create-event-btn {
 		position: fixed;
