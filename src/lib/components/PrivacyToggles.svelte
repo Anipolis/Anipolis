@@ -2,8 +2,8 @@
 import { untrack } from "svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import ToggleSwitch from "#lib/components/ToggleSwitch.svelte";
+import { enhance } from "#lib/enhance.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 
 /**
  * 鍵アカウントとマイリストの公開のスイッチ。設定の一覧（公開範囲）に置く。

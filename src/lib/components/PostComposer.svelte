@@ -16,6 +16,7 @@ import {
 	saveComposeContext,
 	saveComposeDraft,
 } from "#lib/compose-draft.ts";
+import { enhance } from "#lib/enhance.ts";
 import { postImageMediaUrl } from "#lib/post-image-url.ts";
 import type { AnimeExchangeShare, OpenBroadcastRoomSummary } from "#lib/types.ts";
 import { chipAnimeTitle } from "#lib/utils/composer-chips.ts";
@@ -23,7 +24,6 @@ import { charCountClass } from "#lib/utils/format.ts";
 import { applyMention, findMentionQuery, mentionOptionId, resolveMentionKey } from "#lib/utils/mention-suggest.ts";
 import { createSearchGate } from "#lib/utils/search-gate.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import AnimeExchangeResult from "./AnimeExchangeResult.svelte";

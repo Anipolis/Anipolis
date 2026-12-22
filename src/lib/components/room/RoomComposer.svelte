@@ -1,9 +1,9 @@
 <script lang="ts">
 import { onDestroy, onMount, tick } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
+import { enhance } from "#lib/enhance.ts";
 import type { LiveRoomActionData, RoomProgressAdvance } from "#lib/types/live-room.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 
 /**
  * 実況ルームの投稿欄。

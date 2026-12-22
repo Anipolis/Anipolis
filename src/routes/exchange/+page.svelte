@@ -8,10 +8,10 @@ import MyListModal from "#lib/components/MyListModal.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import WaitingStatus from "#lib/components/WaitingStatus.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
+import { enhance } from "#lib/enhance.ts";
 import { EXCHANGE_SUBJECTIVE_TAG_OPTIONS, MAX_EXCHANGE_SUBJECTIVE_TAGS } from "#lib/exchange-tags.ts";
 import type { UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import type { PageProps } from "./$types";
 
 interface AnimeResult {

@@ -9,8 +9,9 @@ import {
 	MAX_COLLECTION_TIERS,
 	MAX_COLLECTION_TITLE_LENGTH,
 } from "#lib/collections.ts";
+import { enhance } from "#lib/enhance.ts";
 import type { SubmitFunction } from "$app/forms";
-import { applyAction, enhance } from "$app/forms";
+import { applyAction } from "$app/forms";
 import Modal from "./Modal.svelte";
 import ModalHeader from "./ModalHeader.svelte";
 

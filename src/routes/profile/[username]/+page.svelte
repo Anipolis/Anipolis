@@ -15,6 +15,7 @@ import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu from "#lib/components/ShareMenu.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
+import { enhance } from "#lib/enhance.ts";
 import { checkCropSource } from "#lib/image-crop.ts";
 import {
 	countMylistByStatus,
@@ -31,7 +32,6 @@ import { crawlerSafeImage } from "#lib/seo.ts";
 import { timelineCursorHref } from "#lib/timeline-cursor.ts";
 import type { Anime, UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";

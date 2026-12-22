@@ -1,6 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import { enhance } from "$app/forms";
+import { enhance } from "#lib/enhance.ts";
 import type { PostController } from "./post-controller.svelte";
 
 interface Props {

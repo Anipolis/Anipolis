@@ -7,6 +7,7 @@ import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
+import { enhance } from "#lib/enhance.ts";
 import { roomReminderStatus, roomReminderTime } from "#lib/room-reminders.ts";
 import {
 	SCHEDULE_FILTER_LABELS,
@@ -32,7 +33,6 @@ import {
 import { eventBroadcastMinutes, eventBroadcastTimeInputValue } from "#lib/utils/event-time.ts";
 import { dateKeyWeekday, formatDateKeyShort, jstBroadcastDateKey } from "#lib/utils/jst.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import type { ActionData, PageProps } from "./$types";
 
 let { data, form }: PageProps & { form: ActionData } = $props();

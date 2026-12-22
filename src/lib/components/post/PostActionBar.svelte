@@ -1,6 +1,6 @@
 <script lang="ts">
+import { enhance } from "#lib/enhance.ts";
 import { visibleBounds } from "#lib/utils/visible-bounds.ts";
-import { enhance } from "$app/forms";
 import LikeButton from "./LikeButton.svelte";
 import type { PostController } from "./post-controller.svelte";
 

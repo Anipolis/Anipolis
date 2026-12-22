@@ -1,8 +1,8 @@
 <script lang="ts">
 import { isCoverHiddenWithoutCopyright } from "#lib/anime-cover.ts";
 import { ANIME_GENRES, ANIME_SOURCE_OPTIONS } from "#lib/anime-vocabulary.ts";
+import { enhance } from "#lib/enhance.ts";
 import type { Anime } from "#lib/types.ts";
-import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 
 type FormResult =

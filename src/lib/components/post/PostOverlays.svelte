@@ -5,8 +5,8 @@ import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
+import { enhance } from "#lib/enhance.ts";
 import { postImageFallback } from "#lib/post-image-fallback.ts";
-import { enhance } from "$app/forms";
 import PostRepostsModal from "./PostRepostsModal.svelte";
 import type { PostController } from "./post-controller.svelte";
 

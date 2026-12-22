@@ -17,6 +17,7 @@ import { requestRoomMute, requestRoomUnmute } from "#lib/components/post/room-mu
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu, { type ShareMenuExtraItem } from "#lib/components/ShareMenu.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
+import { enhance } from "#lib/enhance.ts";
 import {
 	episodeRoomChipLabels,
 	episodeRoomEntryState,
@@ -31,7 +32,6 @@ import {
 	formatBroadcastOverrideKindLabel,
 } from "#lib/utils/broadcast-episodes.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
