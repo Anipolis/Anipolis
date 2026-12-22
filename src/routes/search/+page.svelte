@@ -34,35 +34,23 @@ let queryInput = $derived(data.query);
 
 		<form method="GET" action="/search" class="global-search-form">
 			<div class="global-search-input-wrap">
-				<svg
-					class="global-search-icon"
-					width="16"
-					height="16"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<circle cx="11" cy="11" r="8" />
-					<path d="m21 21-4.35-4.35" />
-				</svg>
 				<input
 					type="search"
 					name="q"
 					class="global-search-input"
 					placeholder="投稿・アニメ・アカウントを検索"
+					enterkeyhint="search"
 					bind:value={queryInput}
 					aria-label="検索"
 				>
+				<button type="submit" class="global-search-button" aria-label="検索" title="検索">
+					<span class="i-lucide-search" aria-hidden="true"></span>
+				</button>
 			</div>
 			<!-- 検索し直しても、開いているタブに留まる -->
 			{#if data.tab !== DEFAULT_SEARCH_TAB}
 				<input type="hidden" name="tab" value={data.tab}>
 			{/if}
-			<button type="submit" class="global-search-button">検索</button>
 		</form>
 
 		<!-- スマホのトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。PC は右の列に出る -->
@@ -73,7 +61,8 @@ let queryInput = $derived(data.query);
 		{/if}
 
 		{#if !data.query}
-			<div class="empty-state">
+			<!-- スマホはすぐ上にトレンドが出るので、この案内は出さない（検索欄の中の文字と同じ内容） -->
+			<div class="empty-state search-empty-hint">
 				<p>キーワードを入力して検索してください</p>
 			</div>
 		{:else}
@@ -287,6 +276,10 @@ let queryInput = $derived(data.query);
 	.mobile-search-trending {
 		display: block;
 		margin-bottom: 24px;
+	}
+
+	.search-empty-hint {
+		display: none;
 	}
 }
 </style>

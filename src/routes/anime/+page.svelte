@@ -567,28 +567,19 @@ $effect(() => {
 		<form method="GET" action="/anime" class="search-form search-form--mobile">
 			<div class="search-row">
 				<div class="search-input-wrap">
-					<svg
-						class="search-icon"
-						width="16"
-						height="16"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						aria-hidden="true"
-					>
-						<circle cx="11" cy="11" r="8" />
-						<path d="m21 21-4.35-4.35" />
-					</svg>
 					<input
 						type="text"
 						name="search"
-						class="search-input"
+						class="search-input search-input--submit"
 						placeholder="タイトルで検索..."
+						enterkeyhint="search"
+						aria-label="タイトル検索"
 						bind:value={mobileSearchInput}
 					>
+					<button type="submit" class="search-btn" aria-label="検索" title="検索">
+						<span class="i-lucide-search" aria-hidden="true"></span>
+					</button>
 				</div>
-				<button type="submit" class="search-btn">検索</button>
 				<button
 					type="button"
 					class="filter-icon-btn"
@@ -1152,17 +1143,31 @@ $effect(() => {
 	outline: 2px solid var(--color-accent);
 	outline-offset: 2px;
 }
+/* 送って探す欄（スマホ）は、左の記号の代わりに右端へ送るボタンを入れる */
+.search-input--submit {
+	padding: 9px 42px 9px 12px;
+}
 .search-btn {
-	padding: 9px 18px;
-	border-radius: var(--radius-sm);
+	position: absolute;
+	top: 4px;
+	right: 4px;
+	bottom: 4px;
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	border-radius: calc(var(--radius-sm) - 4px);
 	background: var(--color-accent);
 	color: var(--color-on-accent);
 	border: none;
-	font-size: 0.85rem;
-	font-weight: 600;
+	font-size: 16px;
 	cursor: pointer;
 	transition: opacity 0.15s;
-	white-space: nowrap;
+}
+/* 押せる範囲は検索欄の高さまで広げる */
+.search-btn::before {
+	position: absolute;
+	inset: -4px;
+	content: "";
 }
 .search-btn:hover {
 	opacity: 0.85;
