@@ -491,7 +491,7 @@ function currentEpisodeForSlot(
 			</nav>
 			{#if data.user}
 				<!-- 2択なので、開かずに押せるよう並べる -->
-				<div class="schedule-filter" role="group" aria-label="表示する作品">
+				<fieldset class="schedule-filter" aria-label="表示する作品">
 					{#each SCHEDULE_FILTERS as filter (filter)}
 						<button
 							type="button"
@@ -502,7 +502,7 @@ function currentEpisodeForSlot(
 							{SCHEDULE_FILTER_LABELS[filter]}
 						</button>
 					{/each}
-				</div>
+				</fieldset>
 			{/if}
 			{#if data.isAdmin}
 				<button
@@ -1037,6 +1037,9 @@ function currentEpisodeForSlot(
 /* 2択なので開かずに押せるよう並べる（ルームの並び順と同じ形） */
 .schedule-filter {
 	display: inline-flex;
+	/* fieldset がもともと持つ余白と最小幅を消す */
+	min-width: 0;
+	margin: 0;
 	padding: 2px;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-xs);
