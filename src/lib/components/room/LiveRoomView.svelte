@@ -609,7 +609,7 @@ function formatCompactDate(iso: string) {
 				<span class="room-on-air"><span class="i-lucide-radio" aria-hidden="true"></span>放送中</span>
 			{/if}
 			<!-- 2択なので、開かずに押せるよう並べる -->
-			<div class="post-order" role="group" aria-label="投稿の表示順">
+			<fieldset class="post-order" aria-label="投稿の表示順">
 				<button
 					type="button"
 					class="post-order-option"
@@ -626,7 +626,7 @@ function formatCompactDate(iso: string) {
 				>
 					新しい順
 				</button>
-			</div>
+			</fieldset>
 			<div class="room-header-meta">
 				{#if showTimer}
 					<span class="room-mobile-timer"><span class="room-mobile-timer-text">{timerLabel}</span></span>
@@ -1109,7 +1109,9 @@ function formatCompactDate(iso: string) {
 .post-order {
 	display: inline-flex;
 	grid-area: order;
-	margin-left: 12px;
+	/* fieldset がもともと持つ余白と最小幅を消す */
+	min-width: 0;
+	margin: 0 0 0 12px;
 	padding: 2px;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius-xs);
