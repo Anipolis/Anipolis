@@ -103,10 +103,11 @@ let pendingProducer = $state(data.producer ?? "");
 let pendingSource = $state(data.source ?? "");
 let sheetResultCount = $state<number | null>(null);
 let sheetCountLoading = $state(false);
-let hasActiveFilters = $derived(
+// 絞り込み（ジャンル・年・季節・スタジオなど）が掛かっているか。検索語は含めない。
+// 検索語は検索欄に見えているので、フィルターの印は絞り込みの条件だけで点ける
+let hasFilterConditions = $derived(
 	Boolean(
-		data.search ||
-			data.genre ||
+		data.genre ||
 			data.broadcastYear ||
 			data.broadcastSeason ||
 			data.broadcastSeasons?.length ||
@@ -114,6 +115,25 @@ let hasActiveFilters = $derived(
 			data.producer ||
 			data.source,
 	),
+);
+let hasActiveFilters = $derived(Boolean(data.search) || hasFilterConditions);
+// スマホの検索欄で送るとき、いまの絞り込みとタブを一緒に送る（PC と同じく、検索語と絞り込みを両方掛ける）
+let mobileSearchKeptParams = $derived.by(() => {
+	const params = new URLSearchParams(buildCurrentAnimeListUrl().split("?")[1] ?? "");
+	params.delete("search");
+	return [...params];
+});
+// 0 件のとき、絞り込みだけ外して同じ検索語で探し直す行き先
+let searchWithoutFiltersUrl = $derived(
+	buildAnimeFilterUrl({
+		search: data.search ?? "",
+		genres: [],
+		year: "",
+		seasons: [],
+		studio: "",
+		producer: "",
+		source: "",
+	}),
 );
 // ページネーションはサーバー駆動（data.page / data.total）。表示は data.animes（現在ページ分）を直接使う。
 let pageSize = $derived(data.pageSize || ANIME_SECTION_SIZE);
@@ -415,7 +435,7 @@ $effect(() => {
 				<button
 					type="button"
 					class="filter-drawer-toggle"
-					class:filter-drawer-toggle--active={filterDrawerOpen || hasActiveFilters}
+					class:filter-drawer-toggle--active={filterDrawerOpen || hasFilterConditions}
 					aria-expanded={filterDrawerOpen}
 					aria-controls="anime-filter-drawer-panel"
 					onclick={() => {
@@ -565,6 +585,9 @@ $effect(() => {
 		</section>
 
 		<form method="GET" action="/anime" class="search-form search-form--mobile">
+			{#each mobileSearchKeptParams as [name, value] (name)}
+				<input type="hidden" {name} {value}>
+			{/each}
 			<div class="search-row">
 				<div class="search-input-wrap">
 					<input
@@ -583,7 +606,7 @@ $effect(() => {
 				<button
 					type="button"
 					class="filter-icon-btn"
-					class:filter-icon-btn--active={hasActiveFilters}
+					class:filter-icon-btn--active={hasFilterConditions}
 					onclick={openFilterSheet}
 					aria-label="フィルターを開く"
 					title="フィルター"
@@ -599,7 +622,7 @@ $effect(() => {
 					>
 						<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
 					</svg>
-					{#if hasActiveFilters}
+					{#if hasFilterConditions}
 						<span class="filter-active-dot" aria-hidden="true"></span>
 					{/if}
 				</button>
@@ -704,6 +727,9 @@ $effect(() => {
 			<div class="anime-grid anime-grid--empty">
 				<div class="empty-state">
 					<p>アニメが見つかりません</p>
+					{#if data.search && hasFilterConditions}
+						<p><a href={searchWithoutFiltersUrl}>絞り込みを外して「{data.search}」を探す</a></p>
+					{/if}
 				</div>
 			</div>
 		{:else}
