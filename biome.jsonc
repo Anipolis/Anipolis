@@ -33,6 +33,19 @@
 				"noExplicitAny": "warn"
 			},
 			"style": {
+				// SvelteKit 3 の enhance は、送信のあと送り先の URL へ移動する（クエリのあるページから飛ばされる）。
+				// いまのページに留まる #lib/enhance.ts を使う
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"paths": {
+							"$app/forms": {
+								"importNames": ["enhance"],
+								"message": "enhance は #lib/enhance.ts から読み込む（$app/forms のものは、送信のあとクエリの無い URL へ移動する）"
+							}
+						}
+					}
+				},
 				"noNonNullAssertion": "warn",
 				// 既存の CSS は意図した詳細度と順序で組んでおり、無関係なセレクタ同士でも
 				// 警告になるため、このルールは無効にする
@@ -54,6 +67,16 @@
 	},
 	// scripts/ は tsc の対象外なので、未定義の変数参照だけはここで落とす（#335）
 	"overrides": [
+		{
+			"includes": ["src/lib/enhance.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": "off"
+					}
+				}
+			}
+		},
 		{
 			"includes": ["scripts/**"],
 			"linter": {

@@ -1,8 +1,8 @@
 <script lang="ts">
 import InfoTip from "#lib/components/InfoTip.svelte";
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
+import { enhance } from "#lib/enhance.ts";
 import { formatRelativeTime } from "#lib/utils/format.ts";
-import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 

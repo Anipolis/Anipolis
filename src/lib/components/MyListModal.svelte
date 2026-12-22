@@ -1,13 +1,13 @@
 <script lang="ts">
 import Modal from "#lib/components/Modal.svelte";
 import MyListRemoveConfirm from "#lib/components/MyListRemoveConfirm.svelte";
+import { enhance } from "#lib/enhance.ts";
 import { MYLIST_NOTE_MAX_LENGTH } from "#lib/mylist/entry-details.ts";
 import { savedEntryFromResult } from "#lib/mylist/entry-from-form.ts";
 import { ANIME_STATUS_OPTIONS } from "#lib/mylist/status.ts";
 import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import { jstDateKey } from "#lib/utils/jst.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 
 type Props = {

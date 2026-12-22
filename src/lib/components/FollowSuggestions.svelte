@@ -1,7 +1,7 @@
 <script lang="ts">
 import UserAvatar from "#lib/components/UserAvatar.svelte";
+import { enhance } from "#lib/enhance.ts";
 import type { FollowSuggestion } from "#lib/types.ts";
-import { enhance } from "$app/forms";
 
 /**
  * フォローのおすすめ（203）。理由は「共通の作品: 〇〇」、共通の作品が無い人は「最近よく投稿しています」。

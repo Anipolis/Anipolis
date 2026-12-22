@@ -1,9 +1,9 @@
 <script lang="ts">
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
+import { enhance } from "#lib/enhance.ts";
 import { registerPasskey } from "#lib/passkey.ts";
 import { formatRelativeTime } from "#lib/utils/format.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 import type { PageProps } from "./$types";
 

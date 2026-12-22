@@ -1,8 +1,8 @@
 <script lang="ts">
 import ReactionUsersModal from "#lib/components/ReactionUsersModal.svelte";
+import { enhance } from "#lib/enhance.ts";
 import { shareText, toAbsoluteUrl, xIntentUrl } from "#lib/seo.ts";
 import { visibleBounds } from "#lib/utils/visible-bounds.ts";
-import { enhance } from "$app/forms";
 import { page } from "$app/state";
 import type { PostController } from "./post-controller.svelte";
 import { announceRoomMuted, requestRoomMute } from "./room-mute.ts";

@@ -1,11 +1,11 @@
 <script lang="ts">
 import { tick, untrack } from "svelte";
 import MyListRemoveConfirm from "#lib/components/MyListRemoveConfirm.svelte";
+import { enhance } from "#lib/enhance.ts";
 import { savedEntryFromResult } from "#lib/mylist/entry-from-form.ts";
 import { ANIME_STATUS_OPTIONS } from "#lib/mylist/status.ts";
 import type { UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 
 /**

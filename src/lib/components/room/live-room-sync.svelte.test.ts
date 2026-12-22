@@ -7,7 +7,7 @@ import LiveRoomView from "./LiveRoomView.svelte";
 
 const submitters = vi.hoisted(() => new Map<string, unknown>());
 
-vi.mock("$app/forms", () => ({
+vi.mock("#lib/enhance.ts", () => ({
 	enhance: (form: HTMLFormElement, submit: unknown) => {
 		submitters.set(form.getAttribute("action") ?? "", submit);
 		return { destroy() {} };

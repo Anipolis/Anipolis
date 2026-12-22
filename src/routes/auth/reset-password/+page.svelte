@@ -1,7 +1,7 @@
 <script lang="ts">
+import { enhance } from "#lib/enhance.ts";
 import { FORGOT_PASSWORD_PATH, MIN_PASSWORD_LENGTH } from "#lib/utils/password-reset.ts";
 import type { SubmitFunction } from "$app/forms";
-import { enhance } from "$app/forms";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();

@@ -1,6 +1,6 @@
 <script lang="ts">
 import { COPYRIGHT_REVIEW_KIND_LABELS, COPYRIGHT_REVIEW_KINDS } from "#lib/copyright-reviews.ts";
-import { enhance } from "$app/forms";
+import { enhance } from "#lib/enhance.ts";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
