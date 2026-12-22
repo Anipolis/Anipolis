@@ -53,7 +53,7 @@ let queryInput = $derived(data.query);
 			{/if}
 		</form>
 
-		<!-- スマホのトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。PC は右の列に出る -->
+		<!-- 右の列が出ない幅のトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。広い幅は右の列に出る -->
 		{#if !data.query}
 			<div class="mobile-search-trending">
 				<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
@@ -272,7 +272,9 @@ let queryInput = $derived(data.query);
 	display: none;
 }
 
-@media (max-width: 768px) {
+/* 右の列が消える幅で出す。app.css の .sidebar-column を隠す幅（1160px 以下）と合わせる。
+   これより狭くすると、その間はトレンドがどこにも出ない */
+@media (max-width: 1160px) {
 	.mobile-search-trending {
 		display: block;
 		margin-bottom: 24px;

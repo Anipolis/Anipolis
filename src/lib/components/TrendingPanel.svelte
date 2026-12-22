@@ -108,8 +108,9 @@ const showFooterLinks = $derived(!page.data.user);
 	grid-column: 2;
 }
 
-/* スマホは1列で横に送る。段差があると送りにくいのでそろえる */
-@media (max-width: 768px) {
+/* 右の列が消える幅（1160px 以下、app.css の .sidebar-column）では、検索ページの本文の列に出る。
+   1列で横に送る。段差があると送りにくいのでそろえる */
+@media (max-width: 1160px) {
 	.anime-trending-grid {
 		display: flex;
 		gap: 8px;
