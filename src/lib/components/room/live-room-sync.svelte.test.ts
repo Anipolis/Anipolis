@@ -304,7 +304,7 @@ describe("表示", () => {
 	});
 
 	const notifyUrl = "/api/anime/7/broadcast-notification";
-	const bell = () => target.querySelector<HTMLButtonElement>('.room-side-action[aria-label="放送の通知"]');
+	const bell = () => target.querySelector<HTMLButtonElement>('.room-side-action[aria-label="放送前リマインダー"]');
 	const airingAnime = { ...listed, status: "airing", computed_broadcast_status: "airing" };
 	function stubNotify(initial: boolean, post: () => Response) {
 		fetchMock.mockImplementation(async (url: unknown, init?: RequestInit) => {
@@ -322,7 +322,7 @@ describe("表示", () => {
 		bell()?.click();
 		await vi.waitFor(() => expect(bell()?.getAttribute("aria-pressed")).toBe("true"));
 		expect(fetchMock.mock.calls.some(([url, init]) => url === notifyUrl && init?.method === "POST")).toBe(true);
-		expect(bell()?.querySelector(".i-lucide-bell-ring")).not.toBeNull();
+		expect(bell()?.querySelector(".i-lucide-alarm-clock-check")).not.toBeNull();
 	});
 
 	it("通知の切り替えに失敗したら、元の状態に戻す", async () => {

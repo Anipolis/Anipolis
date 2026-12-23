@@ -434,22 +434,9 @@ function currentEpisodeForSlot(
 }
 </script>
 
-<!-- ベルは放送前のお知らせだけを表す。付けているあいだは同じベルの中を塗る（別の記号には替えない） -->
-{#snippet bellIcon(on: boolean)}
-	<svg
-		width="13"
-		height="13"
-		viewBox="0 0 24 24"
-		fill={on ? "currentColor" : "none"}
-		stroke="currentColor"
-		stroke-width={on ? 1 : 2}
-		stroke-linecap="round"
-		stroke-linejoin="round"
-		aria-hidden="true"
-	>
-		<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-		<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-	</svg>
+<!-- リマインダーの記号は目覚まし時計（ベルは「通知」の記号なので使わない）。付けているあいだはチェックつきにし、ボタンを青くする -->
+{#snippet reminderIcon(on: boolean)}
+	<span class={on ? "i-lucide-alarm-clock-check" : "i-lucide-alarm-clock"} aria-hidden="true"></span>
 {/snippet}
 
 <SeoMeta
@@ -519,8 +506,8 @@ function currentEpisodeForSlot(
 	</header>
 
 	{#if $roomReminders.length > 0}
-		<!-- ベルを付けた番組の、鳴ったお知らせ。放送が終わると消える（通知のように履歴には残さない） -->
-		<section class="schedule-reminders" aria-label="放送前のお知らせ">
+		<!-- リマインダーを付けた番組の、鳴ったお知らせ。放送が終わると消える（通知のように履歴には残さない） -->
+		<section class="schedule-reminders" aria-label="放送前リマインダー">
 			<ul class="schedule-reminder-list">
 				{#each $roomReminders as reminder (reminder.id)}
 					<li>
@@ -646,10 +633,10 @@ function currentEpisodeForSlot(
 											class="notify-btn"
 											class:notify-btn--active={eventSubscribed}
 											aria-pressed={eventSubscribed}
-											aria-label="開始前にお知らせ"
-											title="開始前にお知らせ"
+											aria-label="開始前リマインダー"
+											title="開始前リマインダー"
 										>
-											{@render bellIcon(eventSubscribed)}
+											{@render reminderIcon(eventSubscribed)}
 										</button>
 									</form>
 								{/if}
@@ -768,10 +755,10 @@ function currentEpisodeForSlot(
 														class="notify-btn"
 														class:notify-btn--active={isSubscribed}
 														aria-pressed={isSubscribed}
-														aria-label="放送前にお知らせ"
-														title="放送前にお知らせ"
+														aria-label="放送前リマインダー"
+														title="放送前リマインダー"
 													>
-														{@render bellIcon(isSubscribed)}
+														{@render reminderIcon(isSubscribed)}
 													</button>
 												</form>
 											{/if}
@@ -1462,6 +1449,10 @@ function currentEpisodeForSlot(
 	content: "";
 	position: absolute;
 	inset: -4px -4px -14px -14px;
+}
+.notify-btn > span {
+	width: 14px;
+	height: 14px;
 }
 .notify-btn:hover {
 	background: var(--color-surface-hover);
