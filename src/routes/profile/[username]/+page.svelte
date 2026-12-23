@@ -103,6 +103,8 @@ const activeTab = $derived(
 		: "posts",
 );
 const bioRemaining = $derived(160 - editBio.length);
+// 表示名は上限（50文字）に届くことが少ないので、近づいたときだけ残りを出す
+const displayNameRemaining = $derived(50 - editDisplayName.length);
 const editableHeaderUrl = $derived(headerPreviewUrl ?? (headerPendingDelete ? null : profile.header_url));
 // 何か変えるまで「保存する」は押せない（ux-guidelines「色と強調」）
 const profileChanged = $derived(
@@ -875,6 +877,14 @@ function listButtonFor(anime: Anime) {
 								>
 								{#if form && "field" in form && form.field === "display_name"}
 									<p class="field-error-msg">{form.message}</p>
+								{:else}
+									<!-- 空のまま保存できる（表示名は任意）。消してしまったと思わせないよう、空だとどうなるかを書く（初期設定の画面と同じ文） -->
+									<p class="field-hint field-hint--split">
+										<span>空欄にすると、ユーザー名が表示されます</span>
+										{#if displayNameRemaining <= 10}
+											<span class="field-hint-count">残り {displayNameRemaining} 文字</span>
+										{/if}
+									</p>
 								{/if}
 							</div>
 
@@ -1182,6 +1192,15 @@ function listButtonFor(anime: Anime) {
 </div>
 
 <style>
+/* 入力欄の下の補足。左に説明、右に残り文字数 */
+.field-hint--split {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+.field-hint-count {
+	flex: none;
+}
 .load-more-btn {
 	display: block;
 	padding: 14px 16px;
