@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import { scrollableTabs } from "#lib/actions/scrollableTabs.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeStatusSection from "#lib/components/AnimeStatusSection.svelte";
+import DiscardChangesConfirm from "#lib/components/DiscardChangesConfirm.svelte";
 import FavoriteAnimeShelf from "#lib/components/FavoriteAnimeShelf.svelte";
 import ImageCropper from "#lib/components/ImageCropper.svelte";
 import Modal from "#lib/components/Modal.svelte";
@@ -286,8 +287,21 @@ function openProfileEditModal() {
 	showProfileEditModal = true;
 }
 
+// 保存していない変更があるまま閉じようとしたとき、破棄してよいかを尋ねる
+let discardAskOpen = $state(false);
+
+/** 「×」・Esc・背景のクリック・「キャンセル」。変更があれば尋ね、無ければそのまま閉じる */
+function requestCloseProfileEditModal() {
+	if (profileSubmitting || headerUploading || avatarUploading) return;
+	// 切り抜きの画面を開いている間は、後ろの編集画面を閉じない
+	if (avatarCropSource || headerCropSource) return;
+	if (profileChanged) discardAskOpen = true;
+	else closeProfileEditModal();
+}
+
 function closeProfileEditModal() {
 	if (profileSubmitting || headerUploading || avatarUploading) return;
+	discardAskOpen = false;
 	showProfileEditModal = false;
 	headerMessage = "";
 	avatarMessage = "";
@@ -729,7 +743,8 @@ function listButtonFor(anime: Anime) {
 		{#if showProfileEditModal && isOwn}
 			<!--
 				保存・画像の処理中は閉じない（closeProfileEditModal と同じ条件）。切り抜きの画面を開いている間も、
-				Esc や背景のクリックで後ろの編集画面まで閉じないようにする
+				Esc や背景のクリックで後ろの編集画面まで閉じないようにする。
+				保存していない変更があるときは、すぐには閉じず、破棄してよいかを尋ねる（ondismiss）
 			-->
 			<Modal
 				onclose={closeProfileEditModal}
@@ -738,15 +753,17 @@ function listButtonFor(anime: Anime) {
 					headerUploading ||
 					avatarUploading ||
 					avatarCropSource ||
-					headerCropSource
+					headerCropSource ||
+					profileChanged
 				)}
+				ondismiss={requestCloseProfileEditModal}
 				labelledby="profile-edit-title"
 			>
 				<div class="profile-edit-modal-card">
 					<ModalHeader
 						id="profile-edit-title"
 						title="プロフィールを編集"
-						onclose={closeProfileEditModal}
+						onclose={requestCloseProfileEditModal}
 						closeDisabled={profileSubmitting}
 					/>
 
@@ -915,7 +932,7 @@ function listButtonFor(anime: Anime) {
 								type="button"
 								class="btn btn-ghost"
 								disabled={profileSubmitting || headerUploading}
-								onclick={closeProfileEditModal}
+								onclick={requestCloseProfileEditModal}
 							>
 								キャンセル
 							</button>
@@ -952,6 +969,13 @@ function listButtonFor(anime: Anime) {
 						oncancel={() => {
 							headerCropSource = null;
 						}}
+					/>
+				{/if}
+
+				{#if discardAskOpen}
+					<DiscardChangesConfirm
+						oncontinue={() => (discardAskOpen = false)}
+						ondiscard={closeProfileEditModal}
 					/>
 				{/if}
 			</Modal>
