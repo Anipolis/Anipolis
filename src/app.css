@@ -287,6 +287,31 @@ textarea {
 	background: transparent;
 }
 
+/* iPhone の Safari は、文字が 16px 未満の入力欄を押すと画面を拡大し、打ち終わっても戻さない。
+   指で操作する端末では、文字を打つ欄と選ぶ欄を 16px にそろえる。
+   各画面の指定（13〜15px）は部品ごとのクラスで書かれていて、ここより強いので !important で上書きする */
+@media (pointer: coarse) {
+	input:not([type]),
+	input:is(
+		[type="text"],
+		[type="search"],
+		[type="email"],
+		[type="password"],
+		[type="url"],
+		[type="tel"],
+		[type="number"],
+		[type="date"],
+		[type="time"],
+		[type="datetime-local"],
+		[type="month"]
+	),
+	textarea,
+	select {
+		/* biome-ignore lint/complexity/noImportantStyles: 部品ごとのクラスの指定より強くする必要がある */
+		font-size: 16px !important;
+	}
+}
+
 /* キーボードで最初に Tab を押したときだけ出る「メインコンテンツへスキップ」（app.html）。
    普段は画面の上に隠し、フォーカス中だけ下ろす。青地に白い文字はダークテーマで読みにくい（#500）ので、面の色に本文の色で描き、青い枠で目立たせる */
 .skip-to-main {
