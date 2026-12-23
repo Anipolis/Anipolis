@@ -120,6 +120,9 @@ const roomNameLabel = $derived(
 		? data.room.title.slice(data.anime.title.length).trim()
 		: data.room.title,
 );
+// 特番ルーム。名前が「第3話」より長い（本番の中央値は17文字、最長45文字）ので、見出しでは作品名の下の行に置く
+// 入力欄の案内も、名前そのものではなく「特番の感想を投稿」にする（名前は見出しに出ている）
+const isSpecialRoom = $derived(isEpisodeRoom && Boolean(data.anime) && data.room.episode_number == null);
 // 共有したときのカード（#271）。作品のルームは作品ページと同じカード（/og/anime/[id]）を使い、
 // © の無いカバーの作品・作品の無いイベントは既定の画像にする
 const ogDescription = $derived(
@@ -565,13 +568,15 @@ function formatCompactDate(iso: string) {
 	<div class="feed-column">
 		<!-- 見出し: このルームが何か（作品・話数・前後の話）、いつ・どの局か、いまの状態、件数、並び順を1か所にまとめる -->
 		<header class="room-header">
-			<div class="room-header-title">
+			<div class="room-header-title" class:room-header-title--stacked={isSpecialRoom}>
 				<h1 class="room-title">
 					{#if data.anime}
 						<a href="/anime/{data.anime.id}" class="anime-title-link" title={data.anime.title}
 							>{data.anime.title}</a
 						><span class="hierarchy-separator" aria-hidden="true">❯</span
-						><span class="room-name-label">{roomNameLabel}</span>
+						><span class="room-name-label" title={isSpecialRoom ? roomNameLabel : undefined}
+							>{roomNameLabel}</span
+						>
 					{:else}
 						<span class="room-name-label room-name-label--solo">{data.room.title}</span>
 					{/if}
@@ -681,7 +686,7 @@ function formatCompactDate(iso: string) {
 				bind:this={composer}
 				{form}
 				{isEpisodeRoom}
-				{roomNameLabel}
+				roomNameLabel={isSpecialRoom ? "特番" : roomNameLabel}
 				onposted={handleComposerPosted}
 				onprogress={handleRoomProgress}
 			/>
@@ -1277,6 +1282,38 @@ function formatCompactDate(iso: string) {
 }
 .room-episode-step--next {
 	order: 5;
+}
+/* 特番ルームは名前が長いので、作品名の右に並べず下の行に置く（並べると、作品名も名前も「…」で切れる）。
+   1行目は「作品名 [放送中] …… [操作]」、2行目が特番の名前。名前は2行まで折り返し、3行目から省略する */
+.room-header-title--stacked {
+	display: grid;
+	grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr) auto;
+	row-gap: 2px;
+}
+.room-header-title--stacked .anime-title-link {
+	grid-area: 1 / 1;
+}
+.room-header-title--stacked .hierarchy-separator {
+	display: none;
+}
+.room-header-title--stacked .room-on-air {
+	grid-area: 1 / 2;
+}
+.room-header-title--stacked .room-header-actions {
+	grid-area: 1 / 4;
+}
+.room-header-title--stacked .room-name-label {
+	grid-area: 2 / 1 / 3 / -1;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	max-width: none;
+	/* 作品名（--text-lg）の副題なので一段小さく。スマホ幅でも2行で44文字ほど入る */
+	font-size: var(--text-md);
+	line-height: 1.4;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 .room-header-actions {
 	display: inline-flex;
