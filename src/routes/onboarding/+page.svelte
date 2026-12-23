@@ -207,7 +207,7 @@ onDestroy(clearSelectedAvatarFile);
 					{#if form && "field" in form && form.field === "display_name"}
 						<p class="field-error-msg">{form.message}</p>
 					{:else}
-						<p class="field-hint">空欄の場合はユーザー名が表示名として使われます。</p>
+						<p class="field-hint">空欄にすると、ユーザー名が表示されます</p>
 					{/if}
 				</div>
 
