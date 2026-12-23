@@ -29,11 +29,29 @@ const TAB_HREFS = { all: "/", following: "/?tab=following", activity: "/?tab=act
 let { data }: PageProps = $props();
 // 投稿欄で外した（または投稿した）コレクションのシェア。モーダルを開き直しても付け直さない
 let clearedCollectionShareId = $state<string | null>(null);
+// 投稿画面の「破棄する」で捨てた、引用やトレード共有の初期値。開き直しても入れ直さない
+let initialValuesDiscarded = $state(false);
 // 読み込み直したら（新しいシェアのリンクで開いたときなど）、外した覚えを消す
 $effect(() => {
 	void data.pageExtras;
 	clearedCollectionShareId = null;
+	initialValuesDiscarded = false;
 });
+
+type PageExtras = Awaited<PageProps["data"]["pageExtras"]>;
+
+/** 投稿欄に最初から入れておく引用・共有。破棄したあとは空にする（モーダルは開くたびに作り直されるため） */
+function composerInitialValues(extras: PageExtras) {
+	if (initialValuesDiscarded) {
+		return { initialAnime: null, initialContent: "", initialExchangeId: null, initialExchangeShare: null };
+	}
+	return {
+		initialAnime: extras.initialAnime,
+		initialContent: extras.initialContent,
+		initialExchangeId: extras.initialExchangeId,
+		initialExchangeShare: extras.initialExchangeShare,
+	};
+}
 
 // data.timeline は deferred Promise。load が再実行されて新しい Promise になっても、
 // 解決するまでは前回の一覧を表示し続ける（スケルトンは初回だけ、#100）。
@@ -89,6 +107,7 @@ function requestCloseModal() {
 
 function discardAndCloseModal() {
 	modalComposer?.discardDraft();
+	initialValuesDiscarded = true;
 	closeModal();
 }
 
@@ -161,10 +180,7 @@ $effect(() => {
 						username={data.profile.username}
 						displayName={data.profile.display_name}
 						avatarUrl={data.profile.avatar_url}
-						initialAnime={extras.initialAnime}
-						initialContent={extras.initialContent}
-						initialExchangeId={extras.initialExchangeId}
-						initialExchangeShare={extras.initialExchangeShare}
+						{...composerInitialValues(extras)}
 						initialCollectionShare={extras.initialCollectionShare?.id === clearedCollectionShareId
 							? null
 							: extras.initialCollectionShare}
@@ -397,10 +413,7 @@ $effect(() => {
 						username={data.profile.username}
 						displayName={data.profile.display_name}
 						avatarUrl={data.profile.avatar_url}
-						initialAnime={extras.initialAnime}
-						initialContent={extras.initialContent}
-						initialExchangeId={extras.initialExchangeId}
-						initialExchangeShare={extras.initialExchangeShare}
+						{...composerInitialValues(extras)}
 						initialCollectionShare={extras.initialCollectionShare?.id === clearedCollectionShareId
 							? null
 							: extras.initialCollectionShare}
