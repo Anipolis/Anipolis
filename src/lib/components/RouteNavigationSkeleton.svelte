@@ -86,8 +86,8 @@ const kind = $derived(resolveKind(pathname));
 					<div class="skeleton route-navigation-composer"></div>
 					<div class="skeleton route-navigation-tabs"></div>
 				{:else if kind === "profile"}
+					<!-- ヘッダー画像は未設定の人が多く、未設定なら場所を取らないので、仮表示にも入れない -->
 					<div class="route-navigation-profile">
-						<div class="skeleton route-navigation-profile-image"></div>
 						<div class="route-navigation-profile-body">
 							<div class="skeleton skeleton-circle" style="width: 72px; height: 72px;"></div>
 							<div class="skeleton" style="width: 160px; height: 18px;"></div>
@@ -143,12 +143,6 @@ const kind = $derived(resolveKind(pathname));
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius);
 	overflow: hidden;
-}
-
-.route-navigation-profile-image {
-	aspect-ratio: 3 / 1;
-	max-height: 240px;
-	border-radius: 0;
 }
 
 .route-navigation-profile-body {
