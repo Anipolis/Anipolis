@@ -501,10 +501,9 @@ function listButtonFor(anime: Anime) {
 <div class="page-container">
 	<div class="feed-column">
 		<div class="profile-header">
+			<!-- ヘッダー画像が未設定なら、場所も取らない（灰色の箱だけが出て、名前や投稿を下へ押し出していた） -->
 			{#if profile.header_url}
 				<img class="profile-header-image" src={profile.header_url} alt="{displayName}のヘッダー画像">
-			{:else}
-				<div class="profile-header-image profile-header-image--empty" aria-hidden="true"></div>
 			{/if}
 			<div class="profile-header-content">
 				<div class="profile-header-top">

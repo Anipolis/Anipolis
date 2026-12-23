@@ -1370,10 +1370,6 @@ textarea {
 	object-fit: cover;
 }
 
-.profile-header-image--empty {
-	background: var(--color-surface-hover);
-}
-
 .profile-header-content {
 	padding: 16px 24px 24px;
 }
