@@ -118,7 +118,7 @@ const handleDelete: SubmitFunction = ({ cancel }) => {
 </script>
 
 <Modal {onclose} dismissible={!submitting} labelledby="collection-form-title">
-	<div class="collection-form-card">
+	<div class="collection-form-card mobile-full-sheet">
 		<ModalHeader
 			id="collection-form-title"
 			title={mode === "create" ? "コレクションを作る" : "コレクションを編集"}
@@ -291,6 +291,12 @@ const handleDelete: SubmitFunction = ({ cancel }) => {
 }
 .collection-form-spacer {
 	flex: 1;
+}
+/* スマホの全画面（mobile-full-sheet）では、入力欄の場所を伸ばして、ボタンの行を下端に置く */
+@media (max-width: 640px) {
+	.collection-form-body {
+		flex: 1;
+	}
 }
 .collection-form {
 	display: flex;

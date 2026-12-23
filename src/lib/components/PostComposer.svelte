@@ -996,7 +996,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 <!-- アニメ検索モーダル。Esc は Modal がこのモーダルだけを閉じ、外側の投稿モーダルまで届かせない -->
 {#if animeSearchOpen}
 	<Modal onclose={closeAnimeSearch} labelledby="composer-anime-search-title">
-		<div class="anime-search-modal">
+		<div class="anime-search-modal mobile-full-sheet">
 			<ModalHeader id="composer-anime-search-title" title="アニメを選択" onclose={closeAnimeSearch} />
 			<input
 				type="search"
@@ -1029,7 +1029,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 <!-- CW（ネタバレ）作品検索モーダル -->
 {#if cwSearchOpen}
 	<Modal onclose={closeCwSearch} labelledby="composer-cw-search-title">
-		<div class="anime-search-modal">
+		<div class="anime-search-modal mobile-full-sheet">
 			<ModalHeader id="composer-cw-search-title" title="ネタバレ作品を選択" onclose={closeCwSearch} />
 			<input
 				type="search"

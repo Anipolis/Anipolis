@@ -15,6 +15,7 @@ import { type RoomReminder, unreadRoomReminderCount } from "#lib/room-reminders.
 import { isNoindexPath } from "#lib/seo.ts";
 import { composeOpen } from "#lib/stores/compose.ts";
 import { notificationCountsRefresh, roomReminders } from "#lib/stores/notifications.ts";
+import { installVisualViewportHeight } from "#lib/visual-viewport.ts";
 import { PUBLIC_POSTHOG_KEY, PUBLIC_POSTHOG_REGION } from "$app/env/public";
 import { afterNavigate, invalidate, invalidateAll } from "$app/navigation";
 import { navigating, page } from "$app/state";
@@ -179,6 +180,9 @@ $effect.pre(() => {
 $effect(() => {
 	identifyUser(data.user?.id ?? null);
 });
+
+// キーボードを除いた見えている高さを CSS に渡す（スマホの全画面の作品選びが、キーボードの上に収まるように）
+onMount(() => installVisualViewportHeight());
 
 onMount(() => {
 	initAnalytics({ key: PUBLIC_POSTHOG_KEY, region: analyticsRegion(PUBLIC_POSTHOG_REGION) });

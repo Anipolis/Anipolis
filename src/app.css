@@ -2992,6 +2992,28 @@ textarea {
 	overflow: hidden;
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
+/* スマホでは、文字を打つモーダルを全画面にする（Modal の中身のカードに mobile-full-sheet を付ける）。
+   作品選びは入力欄が一番上に来て、その下からキーボードまでが全部候補になる。
+   編集のモーダルは「保存する」の行がキーボードのすぐ上に来る。
+   中央に置くと、キーボードが出たときに候補が2〜3件しか見えず、保存のボタンも下に隠れる。
+   高さは、キーボードを除いた見えている分（--visual-viewport-height は +layout.svelte が入れる）。
+   カードの幅や高さは部品ごとのクラスで書かれているので、それより強い書き方にしている */
+@media (max-width: 640px) {
+	dialog.modal > .mobile-full-sheet {
+		position: fixed;
+		top: 0;
+		right: 0;
+		left: 0;
+		width: auto;
+		max-width: none;
+		height: var(--visual-viewport-height, 100dvh);
+		max-height: none;
+		padding-top: env(safe-area-inset-top);
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+}
 .anime-search-input {
 	margin: 10px 12px;
 	padding: 8px 12px;

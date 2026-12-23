@@ -157,7 +157,7 @@ async function save() {
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<!-- biome-ignore lint/a11y/noStaticElementInteractions: 検索中の Esc は検索をやめて一覧に戻るだけにする（keydown を止めると <dialog> は閉じない） -->
 	<div
-		class="picker-card"
+		class="picker-card mobile-full-sheet"
 		onkeydown={(event) => {
 			if (event.key !== "Escape" || !showingResults) return;
 			event.preventDefault();

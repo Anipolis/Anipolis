@@ -2,11 +2,14 @@
 import { type AnimePick, animePickMeta } from "#lib/anime-picker.ts";
 import { MAX_COLLECTION_ITEMS } from "#lib/collections.ts";
 import AnimeRow from "./AnimeRow.svelte";
+import AnimeSearchSheet from "./AnimeSearchSheet.svelte";
 
 /**
  * コレクションに作品を探して足す検索窓。結果は窓に重ねて出し、押すとすぐ足して閉じる。
  * ティア表は未分類の下に置いて上へ、ほかは見出しの歯車の横に置いて下へ開く。
  * 上に空きが足りないとき（未分類が少なくて検索窓が画面の上のほうにある PC など）は、下へ開く。
+ * スマホ（640px 以下）では、検索窓の形をしたボタンにして、押すと全画面の作品選びを開く
+ * （窓に重ねる形は、キーボードが出ると候補が2〜3件しか見えない）。足しても閉じず、続けて足せる。
  */
 let {
 	addedIds,
@@ -28,6 +31,8 @@ let input = $state<HTMLInputElement>();
 let query = $state("");
 // 結果の重なりは、作品を選ぶか、検索窓の外を押すか、Esc で閉じる（打った言葉は残す）
 let resultsOpen = $state(false);
+// スマホの全画面の作品選び
+let sheetOpen = $state(false);
 let results = $state<AnimePick[]>([]);
 let searching = $state(false);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -117,6 +122,17 @@ $effect(() => () => {
 />
 
 <div bind:this={root} class="collection-search collection-search--{direction}">
+	<button
+		type="button"
+		class="collection-search-trigger"
+		aria-label={label}
+		aria-haspopup="dialog"
+		disabled={full}
+		onclick={() => (sheetOpen = true)}
+	>
+		<span class="i-lucide-search" aria-hidden="true"></span>
+		<span>{full ? `${MAX_COLLECTION_ITEMS}作品まで入れられます` : "作品を探して足す"}</span>
+	</button>
 	<div bind:this={field} class="collection-search-field">
 		<span class="collection-search-icon i-lucide-search" aria-hidden="true"></span>
 		<input
@@ -163,6 +179,18 @@ $effect(() => () => {
 		</ul>
 	{/if}
 </div>
+
+{#if sheetOpen}
+	<AnimeSearchSheet
+		title="作品を足す"
+		inputLabel={label}
+		hint="作品名を入れて探します。押すと、すぐ足されます"
+		rowState={(anime: AnimePick) =>
+			addedIds.has(anime.id) ? { meta: "追加済み", disabled: true } : full ? { disabled: true } : undefined}
+		onpick={pick}
+		onclose={() => (sheetOpen = false)}
+	/>
+{/if}
 
 <style>
 .collection-search {
@@ -243,15 +271,33 @@ $effect(() => () => {
 	color: var(--color-text-muted);
 	font-size: 13px;
 }
-/* 狭い画面では、検索窓の右端から 420px 取ると画面の左へはみ出す（カバーが切れる）ので、幅を置き場所に合わせる */
+/* 検索窓の形をしたボタン。スマホでだけ出し、検索窓と重ねる結果は出さない */
+.collection-search-trigger {
+	display: none;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 44px;
+	padding: 8px 12px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: var(--color-bg);
+	color: var(--color-text-muted);
+	font-size: 14px;
+	text-align: left;
+	cursor: pointer;
+}
+.collection-search-trigger:disabled {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
 @media (max-width: 640px) {
-	.collection-search-results {
-		left: 0;
-		width: auto;
+	.collection-search-trigger {
+		display: flex;
 	}
-	/* 見出しの検索は歯車などと並んで狭い。結果は検索窓ではなく、道具の列（親が position: relative）の幅で出す */
-	.collection-search--down {
-		position: static;
+	.collection-search-field,
+	.collection-search-results {
+		display: none;
 	}
 }
 </style>

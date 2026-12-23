@@ -329,7 +329,7 @@ $effect(() => {
 
 <div class="page-container">
 	<div class="feed-column feed-column--wide collection-page">
-		<header class="collection-header">
+		<header class="collection-header" class:collection-header--own={data.isOwn}>
 			{#if data.isOwn}
 				<BackLink fallbackHref="/collections" class="collection-back" />
 			{/if}
@@ -347,6 +347,18 @@ $effect(() => {
 						</span>
 					{/if}
 				</h1>
+				{#if data.isOwn && !isTier}
+					<!-- 道具の列の外に置く（スマホでは題名の下で幅いっぱいにし、道具は「戻る」の行へ上げる） -->
+					<div class="collection-header-search">
+						<CollectionSearch
+							addedIds={liveIds}
+							full={liveIds.size >= MAX_COLLECTION_ITEMS}
+							direction="down"
+							label="作品を探して足す"
+							onpick={addFromSearch}
+						/>
+					</div>
+				{/if}
 				{#if data.isOwn}
 					<div class="collection-tools">
 						<span class="collection-save-state" aria-live="polite">{saving > 0 ? "保存中..." : ""}</span>
@@ -361,17 +373,6 @@ $effect(() => {
 							>
 								<span class="i-lucide-undo-2" aria-hidden="true"></span>
 							</button>
-						{/if}
-						{#if !isTier}
-							<div class="collection-header-search">
-								<CollectionSearch
-									addedIds={liveIds}
-									full={liveIds.size >= MAX_COLLECTION_ITEMS}
-									direction="down"
-									label="作品を探して足す"
-									onpick={addFromSearch}
-								/>
-							</div>
 						{/if}
 						{#if collection.is_public}
 							<ShareMenu title={shareTitle} />
@@ -526,18 +527,27 @@ $effect(() => {
 .collection-header-search {
 	width: 240px;
 }
-/* 狭い画面では、検索のある道具の列を題名の下へ回し、検索を広げる */
+/* スマホでは、共有・歯車などの道具を一番上の「戻る」の行の右へ上げ、検索は題名の下で幅いっぱいにする
+   （題名の下の行は、作品を足す操作だけにする） */
 @media (max-width: 640px) {
+	.collection-header--own {
+		position: relative;
+		padding-top: 10px;
+	}
+	.collection-header--own :global(.collection-back) {
+		min-height: 40px;
+		margin-bottom: 0;
+	}
+	.collection-header--own .collection-tools {
+		position: absolute;
+		top: 10px;
+		right: 16px;
+	}
 	.collection-title-row {
 		flex-wrap: wrap;
 	}
-	.collection-tools:has(.collection-header-search) {
-		/* 検索結果を、この列の幅いっぱいに重ねる（CollectionSearch の狭い画面の指定と組） */
-		position: relative;
-		flex: 1 1 100%;
-	}
 	.collection-header-search {
-		flex: 1;
+		flex: 1 1 100%;
 		width: auto;
 	}
 }
@@ -618,7 +628,10 @@ $effect(() => {
 }
 .collection-title {
 	display: flex;
+	/* 題名を伸ばして、検索と道具を右へ寄せる */
+	flex: 1;
 	flex-wrap: wrap;
+	min-width: 0;
 	align-items: center;
 	gap: 8px;
 	margin: 0;

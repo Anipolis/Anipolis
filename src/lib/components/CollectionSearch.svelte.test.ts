@@ -62,4 +62,49 @@ describe("コレクションの作品検索の、結果を出す向き", () => {
 		expect(results()?.style.maxHeight).toBe("246px");
 		await cleanup();
 	});
+
+	it("スマホ用のボタンを押すと全画面の作品選びが開き、足しても閉じない", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => new Response(JSON.stringify([ANIME]), { status: 200 })),
+		);
+		const picked: number[] = [];
+		const props = $state({
+			addedIds: new Set<number>(),
+			full: false,
+			direction: "down" as const,
+			label: "作品を探して足す",
+			onpick: (anime: { id: number }) => {
+				picked.push(anime.id);
+				props.addedIds = new Set([...props.addedIds, anime.id]);
+			},
+		});
+		const target = document.createElement("div");
+		document.body.appendChild(target);
+		const component = mount(CollectionSearch, { target, props });
+		flushSync();
+
+		target.querySelector<HTMLButtonElement>(".collection-search-trigger")?.click();
+		flushSync();
+		const sheet = () => target.querySelector<HTMLElement>(".anime-search-modal");
+		expect(sheet()).not.toBeNull();
+
+		const input = sheet()?.querySelector<HTMLInputElement>("input[type=search]");
+		if (!input) throw new Error("sheet input was not rendered");
+		input.value = "けい";
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		flushSync();
+		const row = () => sheet()?.querySelector<HTMLButtonElement>(".anime-search-results button");
+		row()?.click();
+		flushSync();
+
+		expect(picked).toEqual([ANIME.id]);
+		expect(sheet()).not.toBeNull();
+		expect(row()?.textContent).toContain("追加済み");
+		expect(row()?.disabled).toBe(true);
+
+		await unmount(component);
+		target.remove();
+	});
 });

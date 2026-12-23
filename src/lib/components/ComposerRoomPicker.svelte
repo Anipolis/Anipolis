@@ -141,7 +141,7 @@ function selectLobby(anime: AnimeResult, sessionId: string) {
 </script>
 
 <Modal {onclose} labelledby="composer-room-picker-title">
-	<div class="anime-search-modal room-picker">
+	<div class="anime-search-modal room-picker mobile-full-sheet">
 		<ModalHeader id="composer-room-picker-title" title={pickedAnime ? pickedAnime.title : "ルームを選択"} {onclose}>
 			{#snippet leading()}
 				{#if pickedAnime}
