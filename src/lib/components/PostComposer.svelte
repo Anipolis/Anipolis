@@ -434,7 +434,11 @@ onDestroy(() => {
 	cancelMentionSearch();
 });
 
+// 送信のキーの案内（「Ctrl + Enter で投稿」）。Mac は ⌘ なので、端末が分かってから出す（サーバーでは出さない）
+let submitKeyName = $state<string | null>(null);
+
 onMount(() => {
+	submitKeyName = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘" : "Ctrl";
 	// 初期値の反映（上の $effect）より後に走る宣言順なので、引用リンクの値が先に入る
 	if (draftKey) {
 		restoreDraft(draftKey);
@@ -950,6 +954,10 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					<span class="i-lucide-messages-square" aria-hidden="true"></span>
 					<span class="composer-tool-label">ルーム</span>
 				</button>
+				<!-- 実況ルームの投稿欄は Enter で送るので、こちらは Enter が改行だと分かるように書く。キーボードのある端末だけ -->
+				{#if submitKeyName}
+					<span class="composer-key-hint">{submitKeyName} + Enter で投稿</span>
+				{/if}
 			</fieldset>
 
 			<!-- 画像URLをフォームに含める -->
@@ -1161,6 +1169,21 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 	flex-wrap: wrap;
 	gap: 6px;
 	margin-top: 6px;
+}
+/* 送信のキーの案内。指で操作する端末（キーボードが無い）では出さない */
+.composer-key-hint {
+	display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.composer-key-hint {
+		display: block;
+		align-self: center;
+		margin-left: auto;
+		padding-right: 2px;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		white-space: nowrap;
+	}
 }
 .composer-tool-tile {
 	/* アイコンだけだと意味が伝わりにくい（スマホはホバーの説明も出ない）ので、短い文字を添える（#437） */

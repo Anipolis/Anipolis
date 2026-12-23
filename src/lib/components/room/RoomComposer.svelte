@@ -269,18 +269,38 @@ const handleUndoProgress: SubmitFunction = () => {
 			</div>
 		</div>
 	</form>
-	{#if isEpisodeRoom}
-		<!-- 注意は投稿欄の下に小さく出す（上に置くと、実況の一覧と投稿欄の間に割り込む。横に並べると、打つ場所の幅を削る） -->
-		<p class="composer-note">タイムラインにも表示されます</p>
-	{/if}
+	<!-- 注意は投稿欄の下に小さく出す（上に置くと、実況の一覧と投稿欄の間に割り込む。横に並べると、打つ場所の幅を削る） -->
+	<div class="composer-notes">
+		{#if isEpisodeRoom}
+			<p class="composer-note">タイムラインにも表示されます</p>
+		{/if}
+		<!-- ホームの投稿欄は Enter が改行なので、こちらは Enter で送ると分かるように書く。キーボードのある端末だけ -->
+		<p class="composer-note composer-key-hint">Enter で投稿・Shift + Enter で改行</p>
+	</div>
 </div>
 
 <style>
+.composer-notes {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
 .composer-note {
 	margin: 4px 0 0;
 	font-size: 11px;
 	line-height: 1.4;
 	color: var(--color-text-muted);
+}
+/* 送信のキーの案内。指で操作する端末（キーボードが無い）では出さない */
+.composer-key-hint {
+	display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.composer-key-hint {
+		display: block;
+		margin-left: auto;
+		white-space: nowrap;
+	}
 }
 
 .progress-advance {
