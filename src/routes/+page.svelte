@@ -1,11 +1,11 @@
 <script lang="ts">
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
+import CloseButton from "#lib/components/CloseButton.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
 import LiveRoomsStrip from "#lib/components/LiveRoomsStrip.svelte";
 import Modal from "#lib/components/Modal.svelte";
-import ModalHeader from "#lib/components/ModalHeader.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostComposer, { type ComposerStatus } from "#lib/components/PostComposer.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
@@ -366,25 +366,29 @@ $effect(() => {
 		labelledby="compose-modal-title"
 	>
 		<div class="compose-modal">
-			<div class="compose-modal-header">
-				<ModalHeader id="compose-modal-title" title="投稿する" onclose={requestCloseModal}>
-					{#snippet actions()}
-						{#if composeStatus && composeStatus.remaining <= 40}
-							<span class="char-count {composeStatus.countClass}" role="status" aria-label="残り文字数"
-								>{composeStatus.remaining}</span
-							>
-						{/if}
-						<button
-							type="submit"
-							form={COMPOSE_FORM_ID}
-							class="btn btn-primary compose-modal-submit"
-							disabled={!composeStatus?.canSubmit}
+			<!--
+				見出しの文字は出さない（すぐ右の「投稿」と重なる）。「×」は左、「投稿」は右に離す。
+				隣り合わせだと、閉じるつもりで投稿してしまう。題名は読み上げ用に残す
+			-->
+			<header class="compose-modal-header">
+				<CloseButton onclick={requestCloseModal} disabled={composeStatus?.submitting ?? false} />
+				<h2 id="compose-modal-title" class="sr-only">投稿する</h2>
+				<div class="compose-modal-actions">
+					{#if composeStatus && composeStatus.remaining <= 40}
+						<span class="char-count {composeStatus.countClass}" role="status" aria-label="残り文字数"
+							>{composeStatus.remaining}</span
 						>
-							{composeStatus?.submitting ? "投稿中…" : "投稿"}
-						</button>
-					{/snippet}
-				</ModalHeader>
-			</div>
+					{/if}
+					<button
+						type="submit"
+						form={COMPOSE_FORM_ID}
+						class="btn btn-primary compose-modal-submit"
+						disabled={!composeStatus?.canSubmit}
+					>
+						{composeStatus?.submitting ? "投稿中…" : "投稿"}
+					</button>
+				</div>
+			</header>
 			<div class="compose-modal-body">
 				{#if pageExtras.value}
 					{@const extras = pageExtras.value}
@@ -533,10 +537,33 @@ $effect(() => {
 	overscroll-behavior: contain;
 }
 
-/* スマホでは画面いっぱいに開くので、上の切り欠きのぶんだけ下げる */
+/* 「×」は左、「投稿」は右。スマホでは画面いっぱいに開くので、上の切り欠きのぶんだけ下げる */
 .compose-modal-header {
+	display: flex;
 	flex-shrink: 0;
-	padding-top: env(safe-area-inset-top);
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+	border-bottom: 1px solid var(--color-border);
+}
+
+.compose-modal-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .compose-modal-body {

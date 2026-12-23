@@ -20,8 +20,6 @@ interface Props {
 	leading?: Snippet;
 	/** 題名の右に添えるもの（件数など） */
 	children?: Snippet;
-	/** 「×」の左に置く操作（投稿画面の「投稿」ボタンなど）。題名の一部ではないので見出しの外に出す */
-	actions?: Snippet;
 }
 
 let {
@@ -33,7 +31,6 @@ let {
 	inset = false,
 	leading,
 	children,
-	actions,
 }: Props = $props();
 </script>
 
@@ -45,7 +42,6 @@ let {
 			<span class="modal-header-extra">{@render children()}</span>
 		{/if}
 	</h2>
-	{@render actions?.()}
 	<CloseButton onclick={onclose} label={closeLabel} disabled={closeDisabled} />
 </header>
 
