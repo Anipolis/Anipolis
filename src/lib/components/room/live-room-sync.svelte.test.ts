@@ -246,6 +246,33 @@ describe("表示", () => {
 		expect(target.querySelector(".room-mobile-timer")?.textContent).toMatch(/^開場まで 02:00:\d\d$/);
 	});
 
+	it("特番ルームは名前が長いので、見出しでは作品名の下の行に置き、入力欄の案内は「特番の感想を投稿」にする", async () => {
+		const anime = { id: "7", title: "作品", cover_url: null };
+		const label = "特番：10月スタート アニメ『作品』見どころ徹底紹介SP!";
+		await render(
+			roomData({ kind: "episode_room", title: `作品 ${label}` }, anime as unknown as LiveRoomData["anime"]),
+		);
+		const title = target.querySelector(".room-header-title");
+		expect(title?.classList.contains("room-header-title--stacked")).toBe(true);
+		expect(title?.querySelector(".room-name-label")?.textContent).toBe(label);
+		expect(title?.querySelector(".room-name-label")?.getAttribute("title")).toBe(label);
+		expect(target.querySelector("textarea")?.getAttribute("placeholder")).toBe("特番の感想を投稿");
+	});
+
+	it("話数ルームは「作品名 第2話」を1行に並べたままにする", async () => {
+		const anime = { id: "7", title: "作品", cover_url: null };
+		await render(
+			roomData(
+				{ kind: "episode_room", title: "作品 第2話", episode_number: 2 },
+				anime as unknown as LiveRoomData["anime"],
+			),
+		);
+		const title = target.querySelector(".room-header-title");
+		expect(title?.classList.contains("room-header-title--stacked")).toBe(false);
+		expect(title?.querySelector(".room-name-label")?.hasAttribute("title")).toBe(false);
+		expect(target.querySelector("textarea")?.getAttribute("placeholder")).toBe("第2話の感想を投稿");
+	});
+
 	it("前後の話・局・件数は見出しにまとめ、右の列にルームのカードは出さない", async () => {
 		const anime = { id: "7", title: "作品", cover_url: null, broadcast_station: ["TOKYO MX"] };
 		await render(
