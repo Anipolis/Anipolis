@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import { scrollableTabs } from "#lib/actions/scrollableTabs.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeStatusSection from "#lib/components/AnimeStatusSection.svelte";
+import DiscardChangesConfirm from "#lib/components/DiscardChangesConfirm.svelte";
 import FavoriteAnimeShelf from "#lib/components/FavoriteAnimeShelf.svelte";
 import ImageCropper from "#lib/components/ImageCropper.svelte";
 import Modal from "#lib/components/Modal.svelte";
@@ -103,6 +104,8 @@ const activeTab = $derived(
 		: "posts",
 );
 const bioRemaining = $derived(160 - editBio.length);
+// 表示名は上限（50文字）に届くことが少ないので、近づいたときだけ残りを出す
+const displayNameRemaining = $derived(50 - editDisplayName.length);
 const editableHeaderUrl = $derived(headerPreviewUrl ?? (headerPendingDelete ? null : profile.header_url));
 // 何か変えるまで「保存する」は押せない（ux-guidelines「色と強調」）
 const profileChanged = $derived(
@@ -284,8 +287,21 @@ function openProfileEditModal() {
 	showProfileEditModal = true;
 }
 
+// 保存していない変更があるまま閉じようとしたとき、破棄してよいかを尋ねる
+let discardAskOpen = $state(false);
+
+/** 「×」・Esc・背景のクリック・「キャンセル」。変更があれば尋ね、無ければそのまま閉じる */
+function requestCloseProfileEditModal() {
+	if (profileSubmitting || headerUploading || avatarUploading) return;
+	// 切り抜きの画面を開いている間は、後ろの編集画面を閉じない
+	if (avatarCropSource || headerCropSource) return;
+	if (profileChanged) discardAskOpen = true;
+	else closeProfileEditModal();
+}
+
 function closeProfileEditModal() {
 	if (profileSubmitting || headerUploading || avatarUploading) return;
+	discardAskOpen = false;
 	showProfileEditModal = false;
 	headerMessage = "";
 	avatarMessage = "";
@@ -727,7 +743,8 @@ function listButtonFor(anime: Anime) {
 		{#if showProfileEditModal && isOwn}
 			<!--
 				保存・画像の処理中は閉じない（closeProfileEditModal と同じ条件）。切り抜きの画面を開いている間も、
-				Esc や背景のクリックで後ろの編集画面まで閉じないようにする
+				Esc や背景のクリックで後ろの編集画面まで閉じないようにする。
+				保存していない変更があるときは、すぐには閉じず、破棄してよいかを尋ねる（ondismiss）
 			-->
 			<Modal
 				onclose={closeProfileEditModal}
@@ -736,15 +753,17 @@ function listButtonFor(anime: Anime) {
 					headerUploading ||
 					avatarUploading ||
 					avatarCropSource ||
-					headerCropSource
+					headerCropSource ||
+					profileChanged
 				)}
+				ondismiss={requestCloseProfileEditModal}
 				labelledby="profile-edit-title"
 			>
 				<div class="profile-edit-modal-card">
 					<ModalHeader
 						id="profile-edit-title"
 						title="プロフィールを編集"
-						onclose={closeProfileEditModal}
+						onclose={requestCloseProfileEditModal}
 						closeDisabled={profileSubmitting}
 					/>
 
@@ -875,6 +894,14 @@ function listButtonFor(anime: Anime) {
 								>
 								{#if form && "field" in form && form.field === "display_name"}
 									<p class="field-error-msg">{form.message}</p>
+								{:else}
+									<!-- 空のまま保存できる（表示名は任意）。消してしまったと思わせないよう、空だとどうなるかを書く（初期設定の画面と同じ文） -->
+									<p class="field-hint field-hint--split">
+										<span>空欄にすると、ユーザー名が表示されます</span>
+										{#if displayNameRemaining <= 10}
+											<span class="field-hint-count">残り {displayNameRemaining} 文字</span>
+										{/if}
+									</p>
 								{/if}
 							</div>
 
@@ -905,7 +932,7 @@ function listButtonFor(anime: Anime) {
 								type="button"
 								class="btn btn-ghost"
 								disabled={profileSubmitting || headerUploading}
-								onclick={closeProfileEditModal}
+								onclick={requestCloseProfileEditModal}
 							>
 								キャンセル
 							</button>
@@ -942,6 +969,13 @@ function listButtonFor(anime: Anime) {
 						oncancel={() => {
 							headerCropSource = null;
 						}}
+					/>
+				{/if}
+
+				{#if discardAskOpen}
+					<DiscardChangesConfirm
+						oncontinue={() => (discardAskOpen = false)}
+						ondiscard={closeProfileEditModal}
 					/>
 				{/if}
 			</Modal>
@@ -1182,6 +1216,15 @@ function listButtonFor(anime: Anime) {
 </div>
 
 <style>
+/* 入力欄の下の補足。左に説明、右に残り文字数 */
+.field-hint--split {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+.field-hint-count {
+	flex: none;
+}
 .load-more-btn {
 	display: block;
 	padding: 14px 16px;
