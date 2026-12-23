@@ -15,6 +15,8 @@ type Props = {
 	onclose: () => void;
 	/** false の間は Esc と背景のクリックで閉じない（送信中など） */
 	dismissible?: boolean;
+	/** dismissible が false の間に、Esc や背景のクリックで閉じようとした（書きかけを残すか尋ねる、など） */
+	ondismiss?: () => void;
 	labelledby?: string;
 	label?: string;
 	/** 本文の説明（取り消せない操作の確認などで、読み上げに見出しと一緒に伝える） */
@@ -24,7 +26,16 @@ type Props = {
 	children: Snippet;
 };
 
-let { onclose, dismissible = true, labelledby, label, describedby, role = "dialog", children }: Props = $props();
+let {
+	onclose,
+	dismissible = true,
+	ondismiss,
+	labelledby,
+	label,
+	describedby,
+	role = "dialog",
+	children,
+}: Props = $props();
 
 // 外す途中で自分から close() したときの close イベントは、親へ知らせない（親はもう閉じている）
 let unmounting = false;
@@ -46,7 +57,9 @@ const openModal: Attachment<HTMLDialogElement> = (dialog) => {
 };
 
 function handleCancel(event: Event) {
-	if (!dismissible) event.preventDefault();
+	if (dismissible) return;
+	event.preventDefault();
+	ondismiss?.();
 }
 
 function handleClose(event: Event) {
@@ -75,7 +88,10 @@ function handleClick(event: MouseEvent) {
 	// <dialog> は画面の上に出ても DOM では置いた場所にあるので、背景のクリックは親の要素（投稿の行など）へ伝わる。
 	// 背景のクリックはモーダルのための操作なので、ここで止める（中身のクリックは止めない。リンクの移動に要る）
 	if (event.target === dialog) event.stopPropagation();
-	if (dismissible && pressedOnDialog && event.target === dialog) dialog.close();
+	if (pressedOnDialog && event.target === dialog) {
+		if (dismissible) dialog.close();
+		else ondismiss?.();
+	}
 	pressedOnDialog = false;
 }
 </script>

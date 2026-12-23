@@ -218,6 +218,43 @@ describe("PostComposer draft persistence", () => {
 		await cleanup();
 	});
 
+	it("formId を渡すと、ボタンと「下書きを破棄」を中に出さず、破棄は外から呼べる", async () => {
+		localStorage.setItem(
+			key,
+			JSON.stringify({
+				v: 1,
+				savedAt: Date.now(),
+				content: "書きかけ",
+				imageUrls: [],
+				anime: null,
+				cwAnime: null,
+				room: null,
+			}),
+		);
+		const target = document.createElement("div");
+		document.body.appendChild(target);
+		const component = mount(PostComposer, {
+			target,
+			props: { username: "me", avatarUrl: null, draftKey: "user-1", formId: "compose-form" },
+		});
+		flushSync();
+		await tick();
+
+		const textarea = target.querySelector<HTMLTextAreaElement>("textarea[name=content]");
+		expect(textarea?.value).toBe("書きかけ");
+		expect(target.querySelector("form")?.id).toBe("compose-form");
+		expect(target.querySelector("button[type=submit]")).toBeNull();
+		expect(target.textContent).not.toContain("下書きを破棄");
+
+		component["discardDraft"]();
+		flushSync();
+		expect(textarea?.value).toBe("");
+		expect(localStorage.getItem(key)).toBeNull();
+
+		await unmount(component);
+		target.remove();
+	});
+
 	it("saves typed content under the user's key and drops it once the form is empty", async () => {
 		const { textarea, cleanup } = mountComposer({ draftKey: "user-1" });
 		await tick();

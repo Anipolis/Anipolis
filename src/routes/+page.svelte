@@ -7,7 +7,7 @@ import LiveRoomsStrip from "#lib/components/LiveRoomsStrip.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
-import PostComposer from "#lib/components/PostComposer.svelte";
+import PostComposer, { type ComposerStatus } from "#lib/components/PostComposer.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TimelineLiveRun from "#lib/components/TimelineLiveRun.svelte";
@@ -68,8 +68,28 @@ const profileIncomplete = $derived(
 let homeSidebarSlot = $state<HTMLElement | null>(null);
 let homeSidebarReady = $state(false);
 
+// スマホの投稿画面。「投稿」ボタンと残り文字数は見出しに出す（投稿欄の横に置くと、打つ場所が8文字ほどに狭まる）
+const COMPOSE_FORM_ID = "compose-modal-form";
+let modalComposer = $state<ReturnType<typeof PostComposer>>();
+let composeStatus = $state<ComposerStatus>();
+// 書きかけがあるまま閉じようとしたとき、残すか破棄するかを尋ねる
+let closeAskOpen = $state(false);
+
 function closeModal() {
+	closeAskOpen = false;
 	composeOpen.set(false);
+}
+
+/** 「×」・Esc・背景のクリック。書きかけがあれば尋ね、無ければそのまま閉じる */
+function requestCloseModal() {
+	if (composeStatus?.submitting) return;
+	if (composeStatus?.hasDraft) closeAskOpen = true;
+	else closeModal();
+}
+
+function discardAndCloseModal() {
+	modalComposer?.discardDraft();
+	closeModal();
 }
 
 function loadMoreHref(lastCreatedAt: string, lastPostId: string): string {
@@ -339,10 +359,31 @@ $effect(() => {
 		共通の Modal（<dialog>）で開く（#600）。フォーカスの閉じ込め・Esc・閉じたあと起点（FAB）へ戻すのは Modal に任せる。
 		内側の作品選択ダイアログやメンション候補は Esc を自分で処理して preventDefault するので、投稿画面までは閉じない。
 	-->
-	<Modal onclose={closeModal} labelledby="compose-modal-title">
+	<Modal
+		onclose={closeModal}
+		dismissible={!composeStatus?.hasDraft && !composeStatus?.submitting}
+		ondismiss={requestCloseModal}
+		labelledby="compose-modal-title"
+	>
 		<div class="compose-modal">
 			<div class="compose-modal-header">
-				<ModalHeader id="compose-modal-title" title="投稿する" onclose={closeModal} />
+				<ModalHeader id="compose-modal-title" title="投稿する" onclose={requestCloseModal}>
+					{#snippet actions()}
+						{#if composeStatus && composeStatus.remaining <= 40}
+							<span class="char-count {composeStatus.countClass}" role="status" aria-label="残り文字数"
+								>{composeStatus.remaining}</span
+							>
+						{/if}
+						<button
+							type="submit"
+							form={COMPOSE_FORM_ID}
+							class="btn btn-primary compose-modal-submit"
+							disabled={!composeStatus?.canSubmit}
+						>
+							{composeStatus?.submitting ? "投稿中…" : "投稿"}
+						</button>
+					{/snippet}
+				</ModalHeader>
 			</div>
 			<div class="compose-modal-body">
 				{#if pageExtras.value}
@@ -364,6 +405,9 @@ $effect(() => {
 						onsubmitsuccess={closeModal}
 						focusOnMount
 						draftKey={data.profile.id}
+						formId={COMPOSE_FORM_ID}
+						bind:this={modalComposer}
+						bind:status={composeStatus}
 					/>
 				{:else if pageExtras.error}
 					<div class="home-deferred-error" role="alert" data-deferred-error="true">
@@ -374,6 +418,32 @@ $effect(() => {
 				{/if}
 			</div>
 		</div>
+		<!-- 書きかけがあるまま閉じようとしたとき。Esc と背景のクリックは「書き続ける」と同じ -->
+		{#if closeAskOpen}
+			<Modal
+				onclose={() => (closeAskOpen = false)}
+				labelledby="compose-close-title"
+				describedby="compose-close-description"
+			>
+				<div class="compose-close-ask">
+					<h3 id="compose-close-title">書きかけの投稿があります</h3>
+					<p id="compose-close-description">残すと、次に開いたとき続きから書けます。</p>
+					<div class="compose-close-actions">
+						<button type="button" class="btn btn-primary" onclick={closeModal}>下書きに残す</button>
+						<button
+							type="button"
+							class="btn btn-secondary compose-close-discard"
+							onclick={discardAndCloseModal}
+						>
+							破棄する
+						</button>
+						<button type="button" class="btn btn-secondary" onclick={() => (closeAskOpen = false)}>
+							書き続ける
+						</button>
+					</div>
+				</div>
+			</Modal>
+		{/if}
 	</Modal>
 {/if}
 
@@ -472,6 +542,49 @@ $effect(() => {
 .compose-modal-body {
 	overflow-y: auto;
 	padding: 12px 12px 0;
+}
+
+/* 見出しの「投稿」。指で押す範囲は 40px 以上（ux-guidelines「スマホの余白と大きさ」） */
+.compose-modal-submit {
+	flex: none;
+	min-height: 40px;
+	padding: 6px 16px;
+}
+
+.compose-close-ask {
+	width: min(100%, 360px);
+	padding: 22px;
+	border: 1px solid var(--color-border-hover);
+	border-radius: var(--radius);
+	background: var(--color-surface);
+	text-align: center;
+}
+
+.compose-close-ask h3 {
+	margin: 0;
+	color: var(--color-text);
+	font-size: 1rem;
+}
+
+.compose-close-ask p {
+	margin: 10px 0 18px;
+	color: var(--color-text-muted);
+	font-size: 0.84rem;
+	line-height: 1.6;
+}
+
+.compose-close-actions {
+	display: grid;
+	gap: 8px;
+}
+
+.compose-close-actions .btn {
+	justify-content: center;
+	min-height: 40px;
+}
+
+.compose-close-discard {
+	color: var(--color-danger);
 }
 
 .composer-loading {

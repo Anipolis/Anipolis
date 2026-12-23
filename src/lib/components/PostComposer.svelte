@@ -1,3 +1,17 @@
+<script lang="ts" module>
+/** 投稿欄の外（モーダルの見出し）に「投稿」ボタンと残り文字数を出すための、投稿欄のいまの状態 */
+export interface ComposerStatus {
+	canSubmit: boolean;
+	submitting: boolean;
+	/** 残り文字数 */
+	remaining: number;
+	/** 残り文字数の色（.char-count に足すクラス） */
+	countClass: string;
+	/** 書きかけ（本文・画像・引用）があるか */
+	hasDraft: boolean;
+}
+</script>
+
 <script lang="ts">
 import { onDestroy, onMount } from "svelte";
 import { autosize } from "#lib/actions/autosize.ts";
@@ -78,6 +92,13 @@ interface Props {
 	 * 次回マウント時に復元する（GitLab #2）。未指定なら従来どおり保存しない。
 	 */
 	draftKey?: string | null;
+	/**
+	 * 「投稿」ボタンと残り文字数を投稿欄の外（モーダルの見出し）に出すときの、フォームの id。
+	 * 指定すると、投稿欄の中にはボタン・残り文字数・「下書きを破棄」を出さず、打つ場所を幅いっぱいに使う。
+	 * 外のボタンは <button type="submit" form={formId}> にし、状態は bind:status で受け取る
+	 */
+	formId?: string | null;
+	status?: ComposerStatus | undefined;
 }
 
 let {
@@ -95,6 +116,8 @@ let {
 	onsubmitsuccess,
 	focusOnMount = false,
 	draftKey = null,
+	formId = null,
+	status = $bindable(),
 }: Props = $props();
 
 const MAX_LENGTH = 280;
@@ -323,6 +346,10 @@ function currentDraft(): ComposeDraft {
 
 const hasDraft = $derived(!isDraftEmpty(currentDraft()));
 
+$effect(() => {
+	status = { canSubmit, submitting, remaining, countClass, hasDraft };
+});
+
 function restoreDraft(key: string) {
 	const draft = loadComposeDraft(getBrowserDraftStorage(), key);
 	if (draft) {
@@ -339,8 +366,8 @@ function restoreDraft(key: string) {
 	draftRestored = true;
 }
 
-/** 明示的な破棄操作。フォームを空にして保存済みの下書きも消す。 */
-function discardDraft() {
+/** 明示的な破棄操作。フォームを空にして保存済みの下書きも消す。親（投稿画面を閉じるときの確認）からも呼ぶ */
+export function discardDraft() {
 	roomRestoreGate.cancel();
 	deleteUploadedImages(imageUrls);
 	content = "";
@@ -653,7 +680,14 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 <div class="composer compact-composer">
 	<div class="composer-body">
 		<UserAvatar src={avatarUrl} username={displayName || username} size="sm" />
-		<form method="POST" action="?/createPost" use:enhance={handleSubmit} class="composer-form">
+		<form
+			method="POST"
+			action="?/createPost"
+			use:enhance={handleSubmit}
+			id={formId}
+			class="composer-form"
+			class:composer-form--external={formId !== null}
+		>
 			<div class="composer-input">
 				<textarea
 					bind:this={textareaEl}
@@ -916,18 +950,23 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 				<p class="flash-error" role="alert" style="margin-top: 8px;">{errorMessage}</p>
 			{/if}
 
-			<div class="composer-footer">
-				{#if draftKey && hasDraft}
-					<!-- 下書きの破棄は明示操作にする（閉じるだけでは消えない）: GitLab #2 -->
-					<button type="button" class="composer-draft-discard" onclick={discardDraft}>下書きを破棄</button>
-				{/if}
-				{#if remaining <= 40}
-					<span class="char-count {countClass}" role="status" aria-label="残り文字数">{remaining}</span>
-				{/if}
-				<button type="submit" class="btn btn-primary" disabled={!canSubmit}>
-					{submitting ? "投稿中…" : "投稿"}
-				</button>
-			</div>
+			<!-- formId があるときは、ボタンと残り文字数を親が見出しに出す（打つ場所を幅いっぱいに使う） -->
+			{#if formId === null}
+				<div class="composer-footer">
+					{#if draftKey && hasDraft}
+						<!-- 下書きの破棄は明示操作にする（閉じるだけでは消えない）: GitLab #2 -->
+						<button type="button" class="composer-draft-discard" onclick={discardDraft}>
+							下書きを破棄
+						</button>
+					{/if}
+					{#if remaining <= 40}
+						<span class="char-count {countClass}" role="status" aria-label="残り文字数">{remaining}</span>
+					{/if}
+					<button type="submit" class="btn btn-primary" disabled={!canSubmit}>
+						{submitting ? "投稿中…" : "投稿"}
+					</button>
+				</div>
+			{/if}
 		</form>
 	</div>
 </div>
@@ -1063,6 +1102,10 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 	grid-template-columns: minmax(0, 1fr) auto;
 	column-gap: 8px;
 	align-items: start;
+}
+/* ボタンを外に出したときは、右の列を作らない */
+.compact-composer .composer-form--external {
+	grid-template-columns: minmax(0, 1fr);
 }
 .compact-composer .composer-form > :not(.composer-input):not(.composer-footer) {
 	grid-column: 1 / -1;
