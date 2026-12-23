@@ -229,7 +229,7 @@ const notifyVisible = $derived.by(() => {
 	const status = data.anime.computed_broadcast_status ?? data.anime.status;
 	return notifySubscribed || status === "airing" || status === "upcoming";
 });
-const notifyLabel = $derived(notifySubscribed ? "放送の通知をオフにする" : "放送の通知をオンにする");
+const notifyLabel = $derived(notifySubscribed ? "放送前リマインダーをオフにする" : "放送前リマインダーをオンにする");
 
 $effect(() => {
 	const animeId = notifyAnimeId;
@@ -842,18 +842,18 @@ function formatCompactDate(iso: string) {
 							<span class="i-lucide-folder-plus" aria-hidden="true"></span>
 						</button>
 						{#if notifyVisible}
-							<!-- オンは bell-ring と濃い色（マイリストの登録済みと同じ示し方）。押すたびに切り替わる -->
+							<!-- 記号は目覚まし時計（ベルは「通知」の記号なので使わない）。オンはチェックつきと濃い色（マイリストの登録済みと同じ示し方）。押すたびに切り替わる -->
 							<button
 								type="button"
 								class="room-side-action"
 								class:room-side-action--on={!!notifySubscribed}
 								onclick={toggleNotify}
 								aria-pressed={!!notifySubscribed}
-								aria-label="放送の通知"
+								aria-label="放送前リマインダー"
 								title={notifyLabel}
 							>
 								<span
-									class={notifySubscribed ? "i-lucide-bell-ring" : "i-lucide-bell"}
+									class={notifySubscribed ? "i-lucide-alarm-clock-check" : "i-lucide-alarm-clock"}
 									aria-hidden="true"
 								></span>
 							</button>

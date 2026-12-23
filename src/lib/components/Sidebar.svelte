@@ -176,7 +176,7 @@ function isActive(path: string): boolean {
 		class="mobile-hamburger"
 		onclick={() => (drawerOpen = true)}
 		aria-label={session && unreadReminderCount > 0
-			? "メニューを開く（放送前のお知らせがあります）"
+			? "メニューを開く（放送前リマインダーがあります）"
 			: "メニューを開く"}
 	>
 		<svg
@@ -351,7 +351,7 @@ function isActive(path: string): boolean {
 					</svg>
 					カレンダー
 					{#if unreadReminderCount > 0}
-						<span class="mobile-drawer-dot" role="status" aria-label="放送前のお知らせがあります"></span>
+						<span class="mobile-drawer-dot" role="status" aria-label="放送前リマインダーがあります"></span>
 					{/if}
 				</a>
 
@@ -689,7 +689,7 @@ function isActive(path: string): boolean {
 					<path d="M3 10h18" />
 				</svg>
 				{#if unreadReminderCount > 0}
-					<span class="sidebar-indicator" role="status" aria-label="放送前のお知らせがあります"></span>
+					<span class="sidebar-indicator" role="status" aria-label="放送前リマインダーがあります"></span>
 				{/if}
 				<span class="sidebar-btn-label">カレンダー</span>
 			</a>

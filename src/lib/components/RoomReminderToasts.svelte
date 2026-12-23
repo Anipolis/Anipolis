@@ -119,7 +119,7 @@ $effect(() => () => {
 					</span>
 				</a>
 				<span class="room-reminder-toast-close">
-					<CloseButton label="お知らせを閉じる" onclick={() => dismiss(toast.id)} />
+					<CloseButton label="リマインダーを閉じる" onclick={() => dismiss(toast.id)} />
 				</span>
 			</div>
 		{/each}

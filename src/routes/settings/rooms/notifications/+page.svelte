@@ -66,7 +66,7 @@ const settingsSubmit: SubmitFunction = () => {
 						知らせるタイミング
 						<InfoTip label="放送前リマインダー">
 							<p>
-								リマインダーは、カレンダーの上と、画面の右下（スマホは上）に出ます。通知タブには届きません。
+								リマインダーは、カレンダーの上と、画面の右下（スマホは上）に出ます。通知には入りません。
 							</p>
 							<p>複数選ぶと、それぞれの時間に知らせます。</p>
 						</InfoTip>
@@ -79,7 +79,7 @@ const settingsSubmit: SubmitFunction = () => {
 						{/if}
 					</span>
 				</div>
-				<p class="settings-section-desc">カレンダーでベルを付けた番組が始まる前に知らせます。</p>
+				<p class="settings-section-desc">カレンダーでリマインダーを付けた番組が始まる前に知らせます。</p>
 				<form
 					method="POST"
 					action="?/updateNotificationSettings"

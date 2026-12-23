@@ -199,7 +199,7 @@ function isActive(path: string): boolean {
 					<path d="M3 10h18" />
 				</svg>
 				{#if unreadReminderCount > 0}
-					<span class="mobile-tab-dot" role="status" aria-label="放送前のお知らせがあります"></span>
+					<span class="mobile-tab-dot" role="status" aria-label="放送前リマインダーがあります"></span>
 				{/if}
 			</span>
 			<span class="mobile-tab-label">カレンダー</span>
