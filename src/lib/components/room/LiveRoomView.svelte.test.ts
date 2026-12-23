@@ -51,6 +51,8 @@ it("sends with Enter but preserves IME confirmation and Shift+Enter", async () =
 		const textarea = target.querySelector("textarea");
 		const form = target.querySelector("form");
 		if (!textarea || !form) throw new Error("Missing room composer");
+		// ホームの投稿欄と Enter の扱いが逆なので、投稿欄の下に書く
+		expect(target.querySelector(".composer-key-hint")?.textContent).toBe("Enter で投稿・Shift + Enter で改行");
 		const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
 		textarea.value = "きた";
 		textarea.dispatchEvent(new Event("input", { bubbles: true }));
