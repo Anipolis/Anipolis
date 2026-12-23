@@ -25,11 +25,22 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 	return { label: "有効", active: true };
 }
 
+// コピーできたコード。押したボタンをしばらく「コピーしました」にする（何も変わらないと、押せたのか分からない）
+let copiedCode = $state<string | null>(null);
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+
 async function copyLink(code: string) {
+	clearTimeout(copiedTimer);
 	try {
 		await navigator.clipboard.writeText(inviteUrl(code));
+		copiedCode = code;
+		copiedTimer = setTimeout(() => {
+			copiedCode = null;
+		}, 2000);
 	} catch {
-		// クリップボード API 非対応環境では何もしない（コードは画面に表示済み）
+		// クリップボードが使えない環境（http や権限なし）では、選んでコピーしてもらう（共有メニューと同じ）
+		copiedCode = null;
+		window.prompt("このリンクをコピーしてください", inviteUrl(code));
 	}
 }
 </script>
@@ -132,7 +143,10 @@ async function copyLink(code: string) {
 							</div>
 							<div class="invite-actions">
 								<button type="button" class="btn btn-outline" onclick={() => copyLink(invite.code)}>
-									リンクをコピー
+									<!-- 文字数が同じなので、切り替わってもボタンの幅は変わらない -->
+									<span aria-live="polite"
+										>{copiedCode === invite.code ? "コピーしました" : "リンクをコピー"}</span
+									>
 								</button>
 								{#if inviteState.active}
 									<form method="POST" action="?/revoke" use:enhance>
