@@ -10,6 +10,15 @@ export interface AnimePick {
 	aired_from?: string | null | undefined;
 }
 
+/** 検索 API の結果のうち、候補の行を描くのに要る分。id は画面によって数字でも文字でも持つ */
+export interface AnimeSearchItem {
+	id: number | string;
+	title: string;
+	cover_url: string | null;
+	type?: string | null | undefined;
+	aired_from?: string | null | undefined;
+}
+
 export function toAnimePick(anime: Anime): AnimePick {
 	return {
 		id: Number(anime.id),

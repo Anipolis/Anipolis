@@ -2967,6 +2967,25 @@ textarea {
 	overflow: hidden;
 	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
+/* スマホでは、作品を探すモーダルを全画面にする。入力欄が一番上に来て、その下からキーボードまでが全部候補になる
+   （中央に置くと入力欄が画面のまん中に来て、キーボードが出ると候補が2〜3件しか見えない）。
+   高さは、キーボードを除いた見えている分（--visual-viewport-height は +layout.svelte が入れる） */
+@media (max-width: 640px) {
+	.anime-search-modal:not(.live-room-picker-modal) {
+		position: fixed;
+		top: 0;
+		right: 0;
+		left: 0;
+		width: auto;
+		max-width: none;
+		height: var(--visual-viewport-height, 100dvh);
+		max-height: none;
+		padding-top: env(safe-area-inset-top);
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+}
 .anime-search-input {
 	margin: 10px 12px;
 	padding: 8px 12px;

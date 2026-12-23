@@ -3,6 +3,7 @@ import { onDestroy } from "svelte";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
+import AnimeSearchSheet from "#lib/components/AnimeSearchSheet.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import MyListModal from "#lib/components/MyListModal.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -37,6 +38,8 @@ let animeResults = $state<AnimeResult[]>([]);
 let exchangeComment = $state("");
 let selectedSubjectiveTags = $state<string[]>([]);
 let selectedAnime = $state<AnimeResult | null>(null);
+// スマホの全画面の作品選び（入力欄の下に重ねる形は、キーボードが出ると候補が2件しか見えない）
+let animeSheetOpen = $state(false);
 let animeSearching = $state(false);
 let searchDebounce = $state<ReturnType<typeof setTimeout> | null>(null);
 let searchController = $state<AbortController | null>(null);
@@ -360,6 +363,17 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 								bind:value={animeQuery}
 								oninput={handleAnimeQueryInput}
 							>
+							<!-- スマホでは入力欄の代わりにこのボタンを出し、全画面の作品選びを開く -->
+							<button
+								type="button"
+								class="exchange-input exchange-anime-trigger"
+								class:exchange-anime-trigger--empty={!selectedAnime}
+								aria-label="渡す作品を選ぶ"
+								aria-haspopup="dialog"
+								onclick={() => (animeSheetOpen = true)}
+							>
+								{selectedAnime ? selectedAnime.title : "タイトルで検索"}
+							</button>
 							{#if animeResults.length > 0}
 								<div class="anime-results">
 									{#each animeResults as anime (anime.id)}
@@ -572,6 +586,19 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	</aside>
 </div>
 
+{#if animeSheetOpen}
+	<AnimeSearchSheet
+		title="渡す作品を選ぶ"
+		inputLabel="渡す作品をタイトルで検索"
+		hint="作品名を入れて探します"
+		onpick={(anime: AnimeResult) => {
+			selectAnime(anime);
+			animeSheetOpen = false;
+		}}
+		onclose={() => (animeSheetOpen = false)}
+	/>
+{/if}
+
 <style>
 .exchange-page {
 	padding: 0;
@@ -767,6 +794,26 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 .exchange-comment-input:focus-visible {
 	outline: 2px solid var(--color-accent);
 	outline-offset: 2px;
+}
+
+/* 入力欄の形をしたボタン。スマホでだけ出す */
+.exchange-anime-trigger {
+	display: none;
+	text-align: left;
+	cursor: pointer;
+}
+.exchange-anime-trigger--empty {
+	color: var(--color-text-muted);
+}
+@media (max-width: 640px) {
+	.exchange-anime-trigger {
+		display: block;
+	}
+	#anime-query,
+	.anime-results,
+	.search-hint {
+		display: none;
+	}
 }
 
 .anime-results {
