@@ -32,8 +32,6 @@ let textareaEl: HTMLTextAreaElement | null = $state(null);
 let composerEl: HTMLDivElement | null = $state(null);
 let composerFormEl: HTMLFormElement | null = $state(null);
 let keepComposerFocused = $state(true);
-let isMobileViewport = $state(false);
-let mobileViewportQuery: MediaQueryList | null = null;
 // 投稿の失敗理由。SvelteKit の applyAction（form の更新）は成功時にフォーカスをリセットするので使わず、ここで持つ
 let composerError = $state<string | null>(null);
 // 投稿を送ったら、ほかの操作（投稿の削除など）の古い失敗メッセージ（form.message）は隠す。
@@ -94,19 +92,11 @@ function handleWindowPointerDown(event: PointerEvent) {
 	keepComposerFocused = false;
 }
 
-function handleMobileViewportChange(event: MediaQueryListEvent) {
-	isMobileViewport = event.matches;
-}
-
 onMount(() => {
-	mobileViewportQuery = window.matchMedia("(max-width: 960px)");
-	isMobileViewport = mobileViewportQuery.matches;
-	mobileViewportQuery.addEventListener("change", handleMobileViewportChange);
 	window.addEventListener("pointerdown", handleWindowPointerDown, true);
 });
 
 onDestroy(() => {
-	mobileViewportQuery?.removeEventListener("change", handleMobileViewportChange);
 	if (typeof window !== "undefined") window.removeEventListener("pointerdown", handleWindowPointerDown, true);
 });
 
@@ -247,11 +237,7 @@ const handleUndoProgress: SubmitFunction = () => {
 					bind:this={textareaEl}
 					class="composer-textarea room-composer-textarea"
 					name="content"
-					placeholder={isEpisodeRoom
-						? `${roomNameLabel}の感想を投稿`
-						: isMobileViewport
-							? "いまの感想を投稿..."
-							: "いまの感想を投稿... (Shift+Enterで改行)"}
+					placeholder={isEpisodeRoom ? `${roomNameLabel}の感想を投稿` : "いまの感想を投稿..."}
 					rows="1"
 					aria-label="実況の投稿内容"
 					use:autosize={postContent}
