@@ -33,8 +33,11 @@ const shareLeadingItems = $derived(
 			]
 		: [],
 );
-// 非公開のまま共有を押したとき、公開にするか尋ねる
-let publishAsking = $state(false);
+// 非公開のまま共有を押して、公開にするか尋ねているコレクション。
+// このページは別のコレクションへ移っても作り直されないので、尋ねた相手を ID で覚えておく
+// （確認を出したまま「戻る」で別のコレクションに移り、そちらを公開してしまわないように）
+let publishAskingId = $state<string | null>(null);
+const publishAsking = $derived(publishAskingId === collection.id);
 const updatedLabel = $derived(
 	new Date(collection.updated_at).toLocaleDateString("ja-JP", {
 		year: "numeric",
@@ -291,6 +294,9 @@ $effect.pre(() => {
 	const id = collection.id;
 	if (id === editingFor) return;
 	editingFor = id;
+	// 開いたままの設定・公開の確認も閉じる（前のコレクションの内容で、移った先を書き換えないように）
+	editingInfo = false;
+	publishAskingId = null;
 	latest = null;
 	undoTo = null;
 	saveError = "";
@@ -409,7 +415,7 @@ $effect(() => {
 							bind:this={shareMenu}
 							title={shareTitle}
 							leadingItems={shareLeadingItems}
-							onlocked={collection.is_public ? undefined : () => (publishAsking = true)}
+							onlocked={collection.is_public ? undefined : () => (publishAskingId = collection.id)}
 						/>
 						<button
 							type="button"
@@ -532,10 +538,10 @@ $effect(() => {
 
 {#if publishAsking}
 	<CollectionPublishConfirm
-		action="?/publishCollection"
-		onclose={() => (publishAsking = false)}
+		action="/collections/{collection.id}?/publishCollection"
+		onclose={() => (publishAskingId = null)}
 		onpublished={async () => {
-			publishAsking = false;
+			publishAskingId = null;
 			// 公開になった画面に描き直してから、続けて共有のメニューを開く
 			await tick();
 			shareMenu?.openMenu();

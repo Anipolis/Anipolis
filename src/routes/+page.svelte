@@ -29,20 +29,27 @@ const TAB_HREFS = { all: "/", following: "/?tab=following", activity: "/?tab=act
 let { data }: PageProps = $props();
 // 投稿欄で外した（または投稿した）コレクションのシェア。モーダルを開き直しても付け直さない
 let clearedCollectionShareId = $state<string | null>(null);
-// 投稿画面の「破棄する」で捨てた、引用やトレード共有の初期値。開き直しても入れ直さない
-let initialValuesDiscarded = $state(false);
-// 読み込み直したら（新しいシェアのリンクで開いたときなど）、外した覚えを消す
-$effect(() => {
-	void data.pageExtras;
-	clearedCollectionShareId = null;
-	initialValuesDiscarded = false;
-});
+// 投稿した、または投稿画面の「破棄する」で捨てた、引用やシェアの初期値。開き直しても入れ直さない
+let initialValuesSpent = $state(false);
 
 type PageExtras = Awaited<PageProps["data"]["pageExtras"]>;
 
-/** 投稿欄に最初から入れておく引用・共有。破棄したあとは空にする（モーダルは開くたびに作り直されるため） */
+/**
+ * リンクで渡された引用・シェアを見分ける鍵。
+ * URL の掃除（replaceState）はアドレスバーを書き換えるだけで、SvelteKit が覚えている URL には
+ * `?share_collection=…` などが残る。投稿やいいねのあとの読み直しでも同じ引用・シェアが返ってくるので、
+ * 「新しいリンクで開いた」のか「同じリンクのまま読み直しただけ」なのかを、この鍵で見分ける
+ */
+function initialShareKey(extras: PageExtras): string | null {
+	if (extras.initialExchangeShare) return `exchange:${extras.initialExchangeId ?? ""}`;
+	if (extras.initialCollectionShare) return `collection:${extras.initialCollectionShare.id}`;
+	if (extras.initialAnime) return `anime:${extras.initialAnime.id}`;
+	return null;
+}
+
+/** 投稿欄に最初から入れておく引用・共有。使い終えたあとは空にする（モーダルは開くたびに作り直されるため） */
 function composerInitialValues(extras: PageExtras) {
-	if (initialValuesDiscarded) {
+	if (initialValuesSpent) {
 		return { initialAnime: null, initialContent: "", initialExchangeId: null, initialExchangeShare: null };
 	}
 	return {
@@ -72,6 +79,19 @@ const pageExtras = createLatestResolved(
 	() => data.pageExtras,
 	() => data.user?.id ?? "",
 );
+
+// 別の引用・シェアのリンクで開いたときだけ、外した・使い終えた覚えを消す。
+// 読み直すたびに消すと、投稿した直後の読み直しで、いま投稿したシェアが投稿欄に付き直す
+let seenShareKey: string | null | undefined;
+$effect(() => {
+	const extras = pageExtras.value;
+	if (!extras) return;
+	const key = initialShareKey(extras);
+	if (key === seenShareKey) return;
+	seenShareKey = key;
+	clearedCollectionShareId = null;
+	initialValuesSpent = false;
+});
 
 // アクティビティ（181）。アクティビティのタブ以外では null
 const activity = createLatestResolved(
@@ -107,8 +127,20 @@ function requestCloseModal() {
 
 function discardAndCloseModal() {
 	modalComposer?.discardDraft();
-	initialValuesDiscarded = true;
+	initialValuesSpent = true;
 	closeModal();
+}
+
+/** 投稿欄に最初から付けておくコレクションのシェア。外した・使い終えたあとは付けない */
+function initialCollectionShareFor(extras: PageExtras) {
+	const share = extras.initialCollectionShare;
+	if (!share || initialValuesSpent || share.id === clearedCollectionShareId) return null;
+	return share;
+}
+
+/** 投稿できた。リンクで渡された引用・シェアは使い終えたので、投稿画面を開き直しても入れ直さない */
+function markInitialValuesSpent() {
+	initialValuesSpent = true;
 }
 
 function loadMoreHref(lastCreatedAt: string, lastPostId: string): string {
@@ -140,15 +172,18 @@ $effect(() => {
 	};
 });
 
+// 投稿画面を開いた（URL を掃除した）引用・シェアの鍵
+let openedShareKey: string | null = null;
 $effect(() => {
 	let active = true;
 	void data.pageExtras.then((extras) => {
-		if (
-			!active ||
-			!(extras.initialAnime || extras.initialExchangeShare || extras.initialCollectionShare) ||
-			!data.profile
-		)
-			return;
+		if (!active) return;
+		const key = initialShareKey(extras);
+		// 同じリンクのまま読み直しただけ（投稿やいいねのあと）なら、投稿画面を開き直さない。
+		// 開き直すと、投稿したのに画面が閉じず、同じシェアをもう一度投稿できてしまう
+		if (key === openedShareKey) return;
+		openedShareKey = key;
+		if (!key || !data.profile) return;
 		if (window.matchMedia("(max-width: 960px)").matches) {
 			composeOpen.set(true);
 		}
@@ -181,12 +216,11 @@ $effect(() => {
 						displayName={data.profile.display_name}
 						avatarUrl={data.profile.avatar_url}
 						{...composerInitialValues(extras)}
-						initialCollectionShare={extras.initialCollectionShare?.id === clearedCollectionShareId
-							? null
-							: extras.initialCollectionShare}
+						initialCollectionShare={initialCollectionShareFor(extras)}
 						oncollectionsharecleared={(id) => (clearedCollectionShareId = id)}
 						{clearedCollectionShareId}
 						watchingAnime={extras.watchingAnime}
+						onsubmitsuccess={markInitialValuesSpent}
 					/>
 				{:else if pageExtras.error}
 					<div class="home-deferred-error" role="alert" data-deferred-error="true">
@@ -414,13 +448,14 @@ $effect(() => {
 						displayName={data.profile.display_name}
 						avatarUrl={data.profile.avatar_url}
 						{...composerInitialValues(extras)}
-						initialCollectionShare={extras.initialCollectionShare?.id === clearedCollectionShareId
-							? null
-							: extras.initialCollectionShare}
+						initialCollectionShare={initialCollectionShareFor(extras)}
 						oncollectionsharecleared={(id) => (clearedCollectionShareId = id)}
 						{clearedCollectionShareId}
 						watchingAnime={extras.watchingAnime}
-						onsubmitsuccess={closeModal}
+						onsubmitsuccess={() => {
+							markInitialValuesSpent();
+							closeModal();
+						}}
 						focusOnMount
 						draftKey={data.profile.id}
 						formId={COMPOSE_FORM_ID}
