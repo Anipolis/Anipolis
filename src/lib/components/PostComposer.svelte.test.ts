@@ -450,3 +450,40 @@ describe("PostComposer の引用作品", () => {
 		await cleanup();
 	});
 });
+
+describe("PostComposer の Ctrl + Enter", () => {
+	function typeText(textarea: HTMLTextAreaElement, text: string) {
+		textarea.value = text;
+		textarea.dispatchEvent(new Event("input", { bubbles: true }));
+		flushSync();
+	}
+
+	it("本文があれば Ctrl + Enter と ⌘ + Enter で投稿し、Enter だけでは投稿しない", async () => {
+		const { textarea, cleanup } = mountComposer();
+		const requestSubmit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
+		typeText(textarea, "こんにちは");
+
+		expect(keydown(textarea, "Enter").defaultPrevented).toBe(false);
+		expect(requestSubmit).not.toHaveBeenCalled();
+
+		expect(keydown(textarea, "Enter", { ctrlKey: true }).defaultPrevented).toBe(true);
+		keydown(textarea, "Enter", { metaKey: true });
+		expect(requestSubmit).toHaveBeenCalledTimes(2);
+
+		requestSubmit.mockRestore();
+		await cleanup();
+	});
+
+	it("ボタンが押せない状態（本文が空）と IME の変換中は投稿しない", async () => {
+		const { textarea, cleanup } = mountComposer();
+		const requestSubmit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
+
+		keydown(textarea, "Enter", { ctrlKey: true });
+		typeText(textarea, "こんにちは");
+		keydown(textarea, "Enter", { ctrlKey: true, isComposing: true });
+		expect(requestSubmit).not.toHaveBeenCalled();
+
+		requestSubmit.mockRestore();
+		await cleanup();
+	});
+});

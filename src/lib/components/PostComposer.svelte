@@ -598,14 +598,23 @@ function handleContentInput() {
 /**
  * textarea 上のキー操作で候補を選ぶ（GitLab #4）。フォーカスは textarea に置いたまま
  * aria-activedescendant で選択中の候補を支援技術へ伝える。IME 変換中は何もしない。
+ * Ctrl / ⌘ + Enter は候補が開いていても投稿する。
  */
 function handleContentKeydown(e: KeyboardEvent) {
+	// keyCode 229 は一部ブラウザーで isComposing が立たない IME 確定 Enter の互換判定
+	const composing = e.isComposing || e.keyCode === 229;
+	// Ctrl / ⌘ + Enter で送る（返信欄と同じ）。Enter だけは改行のまま。
+	// requestSubmit() はボタンが押せない状態でも送ってしまうので、押せるときだけ呼ぶ
+	if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !composing) {
+		e.preventDefault();
+		if (canSubmit) textareaEl?.form?.requestSubmit();
+		return;
+	}
 	const action = resolveMentionKey(e.key, {
 		open: mentionDropdownOpen,
 		count: mentionResults.length,
 		activeIndex: mentionActiveIndex,
-		// keyCode 229 は一部ブラウザーで isComposing が立たない IME 確定 Enter の互換判定
-		composing: e.isComposing || e.keyCode === 229,
+		composing,
 	});
 	if (action.type === "none") return;
 	e.preventDefault();
@@ -962,7 +971,12 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					{#if remaining <= 40}
 						<span class="char-count {countClass}" role="status" aria-label="残り文字数">{remaining}</span>
 					{/if}
-					<button type="submit" class="btn btn-primary" disabled={!canSubmit}>
+					<button
+						type="submit"
+						class="btn btn-primary"
+						disabled={!canSubmit}
+						aria-keyshortcuts="Control+Enter Meta+Enter"
+					>
 						{submitting ? "投稿中…" : "投稿"}
 					</button>
 				</div>

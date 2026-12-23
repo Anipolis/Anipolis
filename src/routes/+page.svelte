@@ -384,6 +384,7 @@ $effect(() => {
 						form={COMPOSE_FORM_ID}
 						class="btn btn-primary compose-modal-submit"
 						disabled={!composeStatus?.canSubmit}
+						aria-keyshortcuts="Control+Enter Meta+Enter"
 					>
 						{composeStatus?.submitting ? "投稿中…" : "投稿"}
 					</button>
