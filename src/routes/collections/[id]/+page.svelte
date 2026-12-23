@@ -532,6 +532,8 @@ $effect(() => {
 		flex-wrap: wrap;
 	}
 	.collection-tools:has(.collection-header-search) {
+		/* 検索結果を、この列の幅いっぱいに重ねる（CollectionSearch の狭い画面の指定と組） */
+		position: relative;
 		flex: 1 1 100%;
 	}
 	.collection-header-search {
