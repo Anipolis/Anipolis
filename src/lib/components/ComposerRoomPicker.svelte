@@ -82,8 +82,8 @@ function handleQueryInput() {
 		const request = searchGate.start();
 		searching = true;
 		try {
-			// 話数ルームは最近の作品で使うことがほとんどなので、放送時期の新しい順に出す
-			const res = await fetch(`/api/anime/search?q=${encodeURIComponent(query.trim())}&order=recent`, {
+			// 並びは API が決める（検索語に近い順、その中は放送時期の新しい順）
+			const res = await fetch(`/api/anime/search?q=${encodeURIComponent(query.trim())}`, {
 				signal: request.signal,
 			});
 			const found = res.ok ? ((await res.json()) as AnimeResult[]) : [];

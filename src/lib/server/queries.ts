@@ -3642,6 +3642,17 @@ export function buildTitleSearchFilter(searchQuery: string): string {
 }
 
 /**
+ * 作品名（日本語題・英題・読み）が検索語と同じ（exact）、または検索語で始まる（prefix）作品の .or() フィルター。
+ * 候補を数件に絞る検索で、検索語に近い作品を先に並べるために使う。大文字・小文字は区別しない。
+ * 原作の名前（source）は見ない（題名に検索語が無い作品を、題名が合う作品より前に出さない）。
+ */
+export function buildTitleMatchFilter(searchQuery: string, match: "exact" | "prefix"): string {
+	const escaped = escapeIlikePattern(searchQuery);
+	const pattern = quoteOrFilterValue(match === "prefix" ? `${escaped}%` : escaped);
+	return `title.ilike.${pattern},title_en.ilike.${pattern},title_yomi.ilike.${pattern}`;
+}
+
+/**
  * 配列の列のどれかが value を含む、という .or() フィルター。
  * 配列リテラルの中身のエスケープに加えて、リテラル全体も引用符で包む。包まないと、値に `{` や `}` が
  * 入ったときに PostgREST がそこで値の終わりと読み、式が壊れて 400 になる。
