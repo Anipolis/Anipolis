@@ -146,6 +146,47 @@ describe("home page quote flow (#294)", () => {
 		composeOpen.set(false);
 	});
 
+	it("does not put the quote back after the draft was discarded and the modal reopened", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), media: query }));
+		const { composeOpen } = await import("#lib/stores/compose.ts");
+		const props = $state({ data: pageData(QUOTED_ANIME) });
+		const target = document.createElement("div");
+		document.body.appendChild(target);
+		const component = mount(HomePage, { target, props: props as never });
+		await settle();
+
+		const modalBody = () => target.querySelector<HTMLElement>(".compose-modal-body");
+		expect(modalBody()?.textContent).toContain("ぼっちざろっく");
+
+		// 「×」→ 書きかけ（引用）があるので尋ねる →「破棄する」
+		target.querySelector<HTMLButtonElement>(".compose-modal-header button")?.click();
+		await settle();
+		const discard = [...target.querySelectorAll<HTMLButtonElement>(".compose-close-actions button")].find(
+			(button) => button.textContent?.includes("破棄する"),
+		);
+		discard?.click();
+		await settle();
+		expect(modalBody()).toBeNull();
+
+		// 右下のボタンで開き直す。読み込み直してはいないので、引用の初期値は手元に残ったまま
+		composeOpen.set(true);
+		await settle();
+		expect(modalBody()).not.toBeNull();
+		expect(modalBody()?.textContent).not.toContain("ぼっちざろっく");
+
+		// 新しい引用リンクで読み込み直したら、また入る
+		composeOpen.set(false);
+		await settle();
+		props.data = pageData(QUOTED_ANIME);
+		await settle();
+		expect(modalBody()?.textContent).toContain("ぼっちざろっく");
+
+		await unmount(component);
+		target.remove();
+		composeOpen.set(false);
+		window.localStorage.clear();
+	});
+
 	it("drops the held composer when the account switches, so nothing carries over", async () => {
 		const props = $state({ data: pageData(QUOTED_ANIME) });
 		const target = document.createElement("div");
