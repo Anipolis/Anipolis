@@ -758,7 +758,7 @@ function listButtonFor(anime: Anime) {
 				ondismiss={requestCloseProfileEditModal}
 				labelledby="profile-edit-title"
 			>
-				<div class="profile-edit-modal-card">
+				<div class="profile-edit-modal-card mobile-full-sheet">
 					<ModalHeader
 						id="profile-edit-title"
 						title="プロフィールを編集"

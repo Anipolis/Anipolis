@@ -157,7 +157,7 @@ async function save() {
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<!-- biome-ignore lint/a11y/noStaticElementInteractions: 検索中の Esc は検索をやめて一覧に戻るだけにする（keydown を止めると <dialog> は閉じない） -->
 	<div
-		class="picker-card"
+		class="picker-card mobile-full-sheet"
 		onkeydown={(event) => {
 			if (event.key !== "Escape" || !showingResults) return;
 			event.preventDefault();
@@ -303,21 +303,6 @@ async function save() {
 	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
-}
-/* スマホでは全画面にし、検索欄を一番上、「保存する」をキーボードのすぐ上に置く（app.css の .anime-search-modal と同じ考え方） */
-@media (max-width: 640px) {
-	.picker-card {
-		position: fixed;
-		top: 0;
-		right: 0;
-		left: 0;
-		width: auto;
-		height: var(--visual-viewport-height, 100dvh);
-		padding-top: env(safe-area-inset-top);
-		border: 0;
-		border-radius: 0;
-		box-shadow: none;
-	}
 }
 .picker-footer {
 	display: flex;
