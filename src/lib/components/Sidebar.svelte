@@ -1,15 +1,12 @@
 <script lang="ts">
 import type { Session } from "@supabase/supabase-js";
 import CloseButton from "#lib/components/CloseButton.svelte";
-import { visibleLiveRoomCards } from "#lib/live-rooms.ts";
-import { minuteNow } from "#lib/minute-clock.svelte.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
-import type { LinkedAccountSummary, LiveRoomCard } from "#lib/types.ts";
+import type { LinkedAccountSummary } from "#lib/types.ts";
 import { browser } from "$app/env";
 import { goto, invalidateAll } from "$app/navigation";
 import { navigating, page } from "$app/state";
 import AnimeIcon from "./AnimeIcon.svelte";
-import LiveRoomPickerModal from "./LiveRoomPickerModal.svelte";
 import UserAvatar from "./UserAvatar.svelte";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"] | null;
@@ -59,55 +56,6 @@ function toggleTheme() {
 	} catch {
 		// 保存できないブラウザでは、開いている間だけ切り替わる
 	}
-}
-
-// スマホのヘッダーの「ライブ実況ルーム」。いま放送中のルームがあるときだけ、赤い点つきで出す
-// （ホーム以外のページからの入口。ホームではタイムラインの上の帯にも出る）。
-// 開く前に有無が要るので、ページを移るたびに読む（続けて移っても LIVE_ROOMS_REFRESH_MS に1回まで）
-const LIVE_ROOMS_REFRESH_MS = 3 * 60 * 1000;
-/** ヘッダーが出る幅（下の @media と同じ）。それより広い画面では読まない */
-const MOBILE_HEADER_QUERY = "(max-width: 960px)";
-let liveRoomModalOpen = $state(false);
-let liveRoomsLoaded = $state<LiveRoomCard[]>([]);
-let liveRoomsLoadedAt = 0;
-let liveRoomsLoading = false;
-const liveRooms = $derived(visibleLiveRoomCards(liveRoomsLoaded, minuteNow()));
-
-async function loadLiveRooms() {
-	if (liveRoomsLoading) return;
-	liveRoomsLoading = true;
-	liveRoomsLoadedAt = Date.now();
-	const controller = new AbortController();
-	const timeout = setTimeout(() => controller.abort(), 8000);
-	try {
-		const res = await fetch("/api/rooms/live", { signal: controller.signal });
-		// 読めなかったときは、前に読めた分のまま（終わった放送は時刻で外れる）
-		if (res.ok) liveRoomsLoaded = (await res.json()) as LiveRoomCard[];
-	} catch {
-		// 同上
-	} finally {
-		clearTimeout(timeout);
-		liveRoomsLoading = false;
-	}
-}
-
-$effect(() => {
-	// ページを移るたびに確かめ直す
-	void page.url.pathname;
-	if (!browser || !session || minimal) return;
-	if (!window.matchMedia(MOBILE_HEADER_QUERY).matches) return;
-	if (Date.now() - liveRoomsLoadedAt < LIVE_ROOMS_REFRESH_MS) return;
-	void loadLiveRooms();
-});
-
-function openLiveRoomPicker() {
-	liveRoomModalOpen = true;
-	// 一覧は読めている分をすぐ出し、裏で新しくする
-	void loadLiveRooms();
-}
-
-function closeLiveRoomPicker() {
-	liveRoomModalOpen = false;
 }
 
 const displayName = $derived(profile?.display_name || profile?.username || session?.user?.email?.split("@")[0] || "");
@@ -210,18 +158,6 @@ function isActive(path: string): boolean {
 		<span>Anipolis</span>
 	</svelte:element>
 	<div class="mobile-header-actions">
-		{#if session && !minimal && liveRooms.length > 0}
-			<button
-				type="button"
-				class="mobile-live-room-btn"
-				onclick={openLiveRoomPicker}
-				aria-haspopup="dialog"
-				aria-label="ライブ実況ルーム（放送中 {liveRooms.length} 件）"
-			>
-				<span class="i-lucide-radio" aria-hidden="true"></span>
-				<span class="mobile-live-room-dot" aria-hidden="true"></span>
-			</button>
-		{/if}
 		<button
 			type="button"
 			class="mobile-theme-btn"
@@ -268,8 +204,6 @@ function isActive(path: string): boolean {
 		</button>
 	</div>
 </header>
-
-<LiveRoomPickerModal open={liveRoomModalOpen} rooms={liveRooms} onclose={closeLiveRoomPicker} />
 
 <!-- Mobile drawer backdrop -->
 {#if drawerOpen}
@@ -1067,8 +1001,7 @@ function isActive(path: string): boolean {
 }
 
 .mobile-hamburger,
-.mobile-theme-btn,
-.mobile-live-room-btn {
+.mobile-theme-btn {
 	position: relative;
 	background: none;
 	border: none;
@@ -1085,26 +1018,6 @@ function isActive(path: string): boolean {
 	display: flex;
 	align-items: center;
 	gap: 4px;
-}
-
-.mobile-live-room-btn .i-lucide-radio {
-	width: 20px;
-	height: 20px;
-	font-size: 20px;
-}
-
-/* いま放送中のルームがあるしるし。ルームの「放送中」と同じ赤 */
-.mobile-live-room-dot {
-	position: absolute;
-	top: 6px;
-	right: 5px;
-	width: 8px;
-	height: 8px;
-	border: 2px solid var(--color-bg);
-	border-radius: 50%;
-	corner-shape: round;
-	background: var(--color-danger);
-	box-sizing: content-box;
 }
 
 .mobile-header-logo {
