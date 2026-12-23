@@ -32,8 +32,6 @@ let textareaEl: HTMLTextAreaElement | null = $state(null);
 let composerEl: HTMLDivElement | null = $state(null);
 let composerFormEl: HTMLFormElement | null = $state(null);
 let keepComposerFocused = $state(true);
-let isMobileViewport = $state(false);
-let mobileViewportQuery: MediaQueryList | null = null;
 // 投稿の失敗理由。SvelteKit の applyAction（form の更新）は成功時にフォーカスをリセットするので使わず、ここで持つ
 let composerError = $state<string | null>(null);
 // 投稿を送ったら、ほかの操作（投稿の削除など）の古い失敗メッセージ（form.message）は隠す。
@@ -94,19 +92,11 @@ function handleWindowPointerDown(event: PointerEvent) {
 	keepComposerFocused = false;
 }
 
-function handleMobileViewportChange(event: MediaQueryListEvent) {
-	isMobileViewport = event.matches;
-}
-
 onMount(() => {
-	mobileViewportQuery = window.matchMedia("(max-width: 960px)");
-	isMobileViewport = mobileViewportQuery.matches;
-	mobileViewportQuery.addEventListener("change", handleMobileViewportChange);
 	window.addEventListener("pointerdown", handleWindowPointerDown, true);
 });
 
 onDestroy(() => {
-	mobileViewportQuery?.removeEventListener("change", handleMobileViewportChange);
 	if (typeof window !== "undefined") window.removeEventListener("pointerdown", handleWindowPointerDown, true);
 });
 
@@ -247,11 +237,7 @@ const handleUndoProgress: SubmitFunction = () => {
 					bind:this={textareaEl}
 					class="composer-textarea room-composer-textarea"
 					name="content"
-					placeholder={isEpisodeRoom
-						? `${roomNameLabel}の感想を投稿`
-						: isMobileViewport
-							? "いまの感想を投稿..."
-							: "いまの感想を投稿... (Shift+Enterで改行)"}
+					placeholder={isEpisodeRoom ? `${roomNameLabel}の感想を投稿` : "いまの感想を投稿..."}
 					rows="1"
 					aria-label="実況の投稿内容"
 					use:autosize={postContent}
@@ -283,18 +269,38 @@ const handleUndoProgress: SubmitFunction = () => {
 			</div>
 		</div>
 	</form>
-	{#if isEpisodeRoom}
-		<!-- 注意は投稿欄の下に小さく出す（上に置くと、実況の一覧と投稿欄の間に割り込む。横に並べると、打つ場所の幅を削る） -->
-		<p class="composer-note">タイムラインにも表示されます</p>
-	{/if}
+	<!-- 注意は投稿欄の下に小さく出す（上に置くと、実況の一覧と投稿欄の間に割り込む。横に並べると、打つ場所の幅を削る） -->
+	<div class="composer-notes">
+		{#if isEpisodeRoom}
+			<p class="composer-note">タイムラインにも表示されます</p>
+		{/if}
+		<!-- ホームの投稿欄は Enter が改行なので、こちらは Enter で送ると分かるように書く。キーボードのある端末だけ -->
+		<p class="composer-note composer-key-hint">Enter で投稿・Shift + Enter で改行</p>
+	</div>
 </div>
 
 <style>
+.composer-notes {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
 .composer-note {
 	margin: 4px 0 0;
 	font-size: 11px;
 	line-height: 1.4;
 	color: var(--color-text-muted);
+}
+/* 送信のキーの案内。指で操作する端末（キーボードが無い）では出さない */
+.composer-key-hint {
+	display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.composer-key-hint {
+		display: block;
+		margin-left: auto;
+		white-space: nowrap;
+	}
 }
 
 .progress-advance {

@@ -434,7 +434,11 @@ onDestroy(() => {
 	cancelMentionSearch();
 });
 
+// 送信のキーの案内（「Ctrl + Enter で投稿」）。Mac は ⌘ なので、端末が分かってから出す（サーバーでは出さない）
+let submitKeyName = $state<string | null>(null);
+
 onMount(() => {
+	submitKeyName = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? "⌘" : "Ctrl";
 	// 初期値の反映（上の $effect）より後に走る宣言順なので、引用リンクの値が先に入る
 	if (draftKey) {
 		restoreDraft(draftKey);
@@ -598,14 +602,23 @@ function handleContentInput() {
 /**
  * textarea 上のキー操作で候補を選ぶ（GitLab #4）。フォーカスは textarea に置いたまま
  * aria-activedescendant で選択中の候補を支援技術へ伝える。IME 変換中は何もしない。
+ * Ctrl / ⌘ + Enter は候補が開いていても投稿する。
  */
 function handleContentKeydown(e: KeyboardEvent) {
+	// keyCode 229 は一部ブラウザーで isComposing が立たない IME 確定 Enter の互換判定
+	const composing = e.isComposing || e.keyCode === 229;
+	// Ctrl / ⌘ + Enter で送る（返信欄と同じ）。Enter だけは改行のまま。
+	// requestSubmit() はボタンが押せない状態でも送ってしまうので、押せるときだけ呼ぶ
+	if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !composing) {
+		e.preventDefault();
+		if (canSubmit) textareaEl?.form?.requestSubmit();
+		return;
+	}
 	const action = resolveMentionKey(e.key, {
 		open: mentionDropdownOpen,
 		count: mentionResults.length,
 		activeIndex: mentionActiveIndex,
-		// keyCode 229 は一部ブラウザーで isComposing が立たない IME 確定 Enter の互換判定
-		composing: e.isComposing || e.keyCode === 229,
+		composing,
 	});
 	if (action.type === "none") return;
 	e.preventDefault();
@@ -941,6 +954,10 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					<span class="i-lucide-messages-square" aria-hidden="true"></span>
 					<span class="composer-tool-label">ルーム</span>
 				</button>
+				<!-- 実況ルームの投稿欄は Enter で送るので、こちらは Enter が改行だと分かるように書く。キーボードのある端末だけ -->
+				{#if submitKeyName}
+					<span class="composer-key-hint">{submitKeyName} + Enter で投稿</span>
+				{/if}
 			</fieldset>
 
 			<!-- 画像URLをフォームに含める -->
@@ -962,7 +979,12 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 					{#if remaining <= 40}
 						<span class="char-count {countClass}" role="status" aria-label="残り文字数">{remaining}</span>
 					{/if}
-					<button type="submit" class="btn btn-primary" disabled={!canSubmit}>
+					<button
+						type="submit"
+						class="btn btn-primary"
+						disabled={!canSubmit}
+						aria-keyshortcuts="Control+Enter Meta+Enter"
+					>
 						{submitting ? "投稿中…" : "投稿"}
 					</button>
 				</div>
@@ -1147,6 +1169,21 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 	flex-wrap: wrap;
 	gap: 6px;
 	margin-top: 6px;
+}
+/* 送信のキーの案内。指で操作する端末（キーボードが無い）では出さない */
+.composer-key-hint {
+	display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+	.composer-key-hint {
+		display: block;
+		align-self: center;
+		margin-left: auto;
+		padding-right: 2px;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		white-space: nowrap;
+	}
 }
 .composer-tool-tile {
 	/* アイコンだけだと意味が伝わりにくい（スマホはホバーの説明も出ない）ので、短い文字を添える（#437） */
