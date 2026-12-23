@@ -568,7 +568,8 @@ function formatCompactDate(iso: string) {
 			<div class="room-header-title">
 				<h1 class="room-title">
 					{#if data.anime}
-						<a href="/anime/{data.anime.id}" class="anime-title-link">{data.anime.title}</a
+						<a href="/anime/{data.anime.id}" class="anime-title-link" title={data.anime.title}
+							>{data.anime.title}</a
 						><span class="hierarchy-separator" aria-hidden="true">❯</span
 						><span class="room-name-label">{roomNameLabel}</span>
 					{:else}
@@ -600,14 +601,14 @@ function formatCompactDate(iso: string) {
 						{/if}
 					</nav>
 				{/if}
+				<!-- 放送中だけ、話数の右に足す（見出しのほかの中身は入れ替えない）。赤は「いま放送中」にだけ使う -->
+				{#if onAir}
+					<span class="room-on-air"><span class="i-lucide-radio" aria-hidden="true"></span>放送中</span>
+				{/if}
 				{#if headerActions}
 					<div class="room-header-actions">{@render headerActions()}</div>
 				{/if}
 			</div>
-			<!-- 放送中だけ、並び順の左に足す（見出しのほかの中身は入れ替えない）。赤は「いま放送中」にだけ使う -->
-			{#if onAir}
-				<span class="room-on-air"><span class="i-lucide-radio" aria-hidden="true"></span>放送中</span>
-			{/if}
 			<!-- 2択なので、開かずに押せるよう並べる -->
 			<fieldset class="post-order" aria-label="投稿の表示順">
 				<button
@@ -1010,7 +1011,9 @@ function formatCompactDate(iso: string) {
 }
 /* 見出しの「放送中」。状態の表示なのでピル */
 .room-on-air {
-	grid-area: live;
+	order: 6;
+	flex-shrink: 0;
+	margin-left: 6px;
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
@@ -1148,10 +1151,12 @@ function formatCompactDate(iso: string) {
 /* 1段目: 作品名 ‹ 話数 ›・並び順。2段目: 状態・日時・局・件数 */
 .room-header {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, 1fr) auto;
+	/* 1段目は作品名と話数に使い、並び順は2段目の右に置く（どの幅でも同じ。1段目に並べると作品名が削られる）。
+	   「放送中」は1段目の話数の右（.room-header-title の中）。列を分けると、放送中でないときも幅を取る */
 	grid-template-areas:
-		"title live order"
-		"meta meta meta";
+		"title title"
+		"meta order";
 	align-items: center;
 	gap: 4px 10px;
 	order: 0;
@@ -1239,8 +1244,20 @@ function formatCompactDate(iso: string) {
 	display: contents;
 	font: inherit;
 }
+/* 作品名は2行まで折り返す（1行だとスマホで8文字ほどしか入らず、続編の「第2期」など末尾の違いが読めない）。
+   3行目からは「…」で省略する。「第10話」と前後の矢印は折り返さず、作品名の右に置く */
 .room-header-title .anime-title-link {
 	order: 1;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+	/* 上下の余白があると、省略した3行目の頭が余白の中に見える */
+	margin: 0 -2px;
+	padding: 0 2px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	line-height: 1.3;
 }
 .room-header-title .hierarchy-separator {
 	order: 2;
@@ -1263,7 +1280,7 @@ function formatCompactDate(iso: string) {
 }
 .room-header-actions {
 	display: inline-flex;
-	order: 6;
+	order: 7;
 	flex-shrink: 0;
 	margin-left: auto;
 	padding-left: 8px;
@@ -1357,15 +1374,6 @@ function formatCompactDate(iso: string) {
 	.room-episode-step {
 		width: 26px;
 		height: 26px;
-	}
-}
-/* 幅が狭いときは、1段目を作品名と話数に使い、並び順は2段目の右へ下ろす */
-@media (max-width: 640px) {
-	.room-header {
-		/* 並び順が2段目に来る幅では、「放送中」は1段目の右端に置く（2段目に並べると情報の行が狭くなる） */
-		grid-template-areas:
-			"title title live"
-			"meta order order";
 	}
 }
 .room-mobile-timer {
