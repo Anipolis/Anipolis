@@ -3007,6 +3007,8 @@ textarea {
 		width: auto;
 		max-width: none;
 		height: var(--visual-viewport-height, 100dvh);
+		/* 部品が決めた最小の高さ（ルーム選びの 420px など）も外す。見えている高さより高いと、下がキーボードに隠れる */
+		min-height: 0;
 		max-height: none;
 		padding-top: env(safe-area-inset-top);
 		border: 0;
