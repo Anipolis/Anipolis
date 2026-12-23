@@ -1,24 +1,46 @@
 <script lang="ts">
+import { tick } from "svelte";
 import { collectionKindPrefix } from "#lib/collections.ts";
 import CollectionFormModal from "#lib/components/CollectionFormModal.svelte";
+import CollectionPublishConfirm from "#lib/components/CollectionPublishConfirm.svelte";
+import ShareMenu, { type ShareMenuExtraItem } from "#lib/components/ShareMenu.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
+import { goto } from "$app/navigation";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
 
 let creating = $state(false);
-// 三点メニューを開いているコレクションと、編集中のコレクション（題名・説明・公開はここで直す）
-let menuOpenId = $state<string | null>(null);
+// 設定を開いているコレクション（題名・説明・公開はここで直す）
 let editingId = $state<string | null>(null);
 const editing = $derived(data.collections?.find((collection) => collection.id === editingId) ?? null);
-</script>
+// 非公開のまま共有を押して、公開にするか尋ねているコレクション
+let publishingId = $state<string | null>(null);
+// 行ごとの「…」のメニュー（公開にした直後に、続けて共有のメニューを開く）
+const menus = $state<Record<string, ReturnType<typeof ShareMenu> | undefined>>({});
+const ownerName = $derived(data.profile?.display_name || data.profile?.username || "");
 
-<svelte:window
-	onclick={() => (menuOpenId = null)}
-	onkeydown={(event) => {
-		if (event.key === "Escape") menuOpenId = null;
-	}}
-/>
+/** 「…」の中身は詳細の画面とそろえる: 設定 → 投稿でシェア（公開のときだけ、193）→ リンクの共有 */
+function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExtraItem[] {
+	const items: ShareMenuExtraItem[] = [
+		{
+			icon: "i-lucide-settings",
+			label: "設定",
+			onSelect: () => {
+				editingId = collection.id;
+			},
+		},
+	];
+	if (collection.is_public) {
+		items.push({
+			icon: "i-lucide-repeat-2",
+			label: "投稿でシェア",
+			onSelect: () => goto(`/?share_collection=${collection.id}#compose`),
+		});
+	}
+	return items;
+}
+</script>
 
 <svelte:head><title>コレクション - Anipolis</title></svelte:head>
 
@@ -82,42 +104,17 @@ const editing = $derived(data.collections?.find((collection) => collection.id ==
 							</span>
 						</a>
 						<div class="collection-menu">
-							<button
-								type="button"
-								class="collection-menu-btn"
-								aria-label="「{collection.title}」のメニュー"
-								aria-haspopup="menu"
-								aria-expanded={menuOpenId === collection.id}
-								onclick={(event) => {
-									event.stopPropagation();
-									menuOpenId = menuOpenId === collection.id ? null : collection.id;
-								}}
-							>
-								<span class="i-lucide-ellipsis-vertical" aria-hidden="true"></span>
-							</button>
-							{#if menuOpenId === collection.id}
-								<div class="collection-menu-dropdown" role="menu">
-									<button
-										type="button"
-										role="menuitem"
-										onclick={(event) => {
-											event.stopPropagation();
-											menuOpenId = null;
-											editingId = collection.id;
-										}}
-									>
-										<span class="i-lucide-pencil" aria-hidden="true"></span>
-										編集
-									</button>
-									<!-- アニポリスの投稿でシェア（193）。公開のときだけ。外へのリンク共有と紛れないよう、アイコンはリポストと同じ -->
-									{#if collection.is_public}
-										<a role="menuitem" href="/?share_collection={collection.id}#compose">
-											<span class="i-lucide-repeat-2" aria-hidden="true"></span>
-											投稿でシェア
-										</a>
-									{/if}
-								</div>
-							{/if}
+							<!-- 非公開でも「共有」は出す（押したら、公開にするか尋ねる） -->
+							<ShareMenu
+								bind:this={menus[collection.id]}
+								variant="more"
+								bare
+								menuLabel="「{collection.title}」のメニュー"
+								url="/collections/{collection.id}"
+								title="{collection.title}（{ownerName}のコレクション）"
+								leadingItems={menuItems(collection)}
+								onlocked={collection.is_public ? undefined : () => (publishingId = collection.id)}
+							/>
 						</div>
 					</li>
 				{/each}
@@ -125,6 +122,20 @@ const editing = $derived(data.collections?.find((collection) => collection.id ==
 		{/if}
 	</div>
 </div>
+
+{#if publishingId}
+	{@const id = publishingId}
+	<CollectionPublishConfirm
+		action="/collections/{id}?/publishCollection"
+		onclose={() => (publishingId = null)}
+		onpublished={async () => {
+			publishingId = null;
+			// 公開になった一覧に描き直してから、続けてその行のメニューを開く
+			await tick();
+			menus[id]?.openMenu();
+		}}
+	/>
+{/if}
 
 {#if editing}
 	<!-- 送り先はそのコレクションのページのアクション。削除するとこの一覧へ戻る -->
@@ -223,57 +234,6 @@ const editing = $derived(data.collections?.find((collection) => collection.id ==
 	position: relative;
 	flex-shrink: 0;
 	margin-right: 8px;
-}
-.collection-menu-btn {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 36px;
-	height: 36px;
-	border: 0;
-	border-radius: 999px;
-	corner-shape: round;
-	background: transparent;
-	color: var(--color-text-muted);
-	cursor: pointer;
-	font-size: 20px;
-}
-.collection-menu-btn:hover,
-.collection-menu-btn[aria-expanded="true"] {
-	background: var(--color-surface-hover);
-	color: var(--color-text);
-}
-.collection-menu-dropdown {
-	position: absolute;
-	top: calc(100% + 4px);
-	right: 0;
-	z-index: 100;
-	min-width: 140px;
-	overflow: hidden;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
-	background: var(--color-surface);
-	box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
-}
-.collection-menu-dropdown button,
-.collection-menu-dropdown a {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	width: 100%;
-	padding: 10px 14px;
-	border: 0;
-	background: transparent;
-	color: var(--color-text);
-	cursor: pointer;
-	font: inherit;
-	font-size: 14px;
-	text-align: left;
-	text-decoration: none;
-}
-.collection-menu-dropdown button:hover,
-.collection-menu-dropdown a:hover {
-	background: var(--color-surface-hover);
 }
 .collection-item-covers {
 	display: grid;

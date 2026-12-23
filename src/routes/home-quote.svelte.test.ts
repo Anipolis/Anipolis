@@ -29,7 +29,21 @@ const QUOTED_ANIME = {
 	official_hashtag: null,
 };
 
-function extras(initialAnime: typeof QUOTED_ANIME | null) {
+const OTHER_ANIME = { ...QUOTED_ANIME, id: "6", title: "けいおん" };
+
+const SHARED_COLLECTION = {
+	id: "c1",
+	title: "ラブコメの棚",
+	kind: "list" as const,
+	tiers: [],
+	count: 0,
+	items: [],
+};
+
+function extras(
+	initialAnime: typeof QUOTED_ANIME | null,
+	initialCollectionShare: typeof SHARED_COLLECTION | null = null,
+) {
 	return {
 		trending: [],
 		animeTrending: [],
@@ -37,6 +51,7 @@ function extras(initialAnime: typeof QUOTED_ANIME | null) {
 		initialAnime,
 		initialExchangeId: null,
 		initialExchangeShare: null,
+		initialCollectionShare,
 		initialContent: "",
 		watchingAnime: [],
 		welcome: { show: false, listEmpty: false, followsNobody: false, suggestions: [] },
@@ -174,12 +189,62 @@ describe("home page quote flow (#294)", () => {
 		expect(modalBody()).not.toBeNull();
 		expect(modalBody()?.textContent).not.toContain("ぼっちざろっく");
 
-		// 新しい引用リンクで読み込み直したら、また入る
+		// 同じリンクのまま読み直しただけ（いいねのあとなど。掃除したのはアドレスバーだけなので、
+		// 読み直しでも同じ引用が返ってくる）では、投稿画面を開き直さず、引用も入れ直さない
 		composeOpen.set(false);
 		await settle();
 		props.data = pageData(QUOTED_ANIME);
 		await settle();
-		expect(modalBody()?.textContent).toContain("ぼっちざろっく");
+		expect(modalBody()).toBeNull();
+		composeOpen.set(true);
+		await settle();
+		expect(modalBody()?.textContent).not.toContain("ぼっちざろっく");
+
+		// 別の引用リンクで開いたら、また入る
+		composeOpen.set(false);
+		await settle();
+		props.data = pageData(OTHER_ANIME);
+		await settle();
+		expect(modalBody()?.textContent).toContain("けいおん");
+
+		await unmount(component);
+		target.remove();
+		composeOpen.set(false);
+		window.localStorage.clear();
+	});
+
+	it("does not reopen the compose modal or re-attach the shared collection when the same share comes back on a reload", async () => {
+		vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), media: query }));
+		const { composeOpen } = await import("#lib/stores/compose.ts");
+		const shared = () => ({
+			...pageData(null),
+			pageExtras: Promise.resolve(extras(null, SHARED_COLLECTION)),
+		});
+		const props = $state({ data: shared() });
+		const target = document.createElement("div");
+		document.body.appendChild(target);
+		const component = mount(HomePage, { target, props: props as never });
+		await settle();
+
+		const modalBody = () => target.querySelector<HTMLElement>(".compose-modal-body");
+		expect(modalBody()?.textContent).toContain("ラブコメの棚");
+		expect(desktopComposer(target).textContent).toContain("ラブコメの棚");
+
+		// 投稿できたときと同じ順: シェアが外れる → 読み直し（同じシェアが返ってくる）→ 投稿画面が閉じる
+		modalBody()?.querySelector<HTMLButtonElement>('button[aria-label="コレクションのシェアを削除"]')?.click();
+		await settle();
+		props.data = shared();
+		await settle();
+		expect(modalBody()?.textContent).not.toContain("ラブコメの棚");
+		expect(desktopComposer(target).textContent).not.toContain("ラブコメの棚");
+		composeOpen.set(false);
+		await settle();
+
+		// そのあとの読み直し（いいねなど）でも、閉じた投稿画面は開き直さない
+		props.data = shared();
+		await settle();
+		expect(modalBody()).toBeNull();
+		expect(desktopComposer(target).textContent).not.toContain("ラブコメの棚");
 
 		await unmount(component);
 		target.remove();

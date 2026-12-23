@@ -121,7 +121,7 @@ const handleDelete: SubmitFunction = ({ cancel }) => {
 	<div class="collection-form-card mobile-full-sheet">
 		<ModalHeader
 			id="collection-form-title"
-			title={mode === "create" ? "コレクションを作る" : "コレクションを編集"}
+			title={mode === "create" ? "コレクションを作る" : "コレクションの設定"}
 			onclose={close}
 			closeDisabled={submitting}
 		/>

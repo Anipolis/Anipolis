@@ -505,8 +505,9 @@ function clearExchangeShare() {
 	selectedExchangeId = null;
 	selectedExchangeShare = null;
 
-	if (page.url.searchParams.has("share_exchange")) {
-		const url = new URL(page.url.href);
+	// いまのアドレスバーを見る（page.url は、replaceState で掃除したあとも元の URL のまま）
+	const url = new URL(window.location.href);
+	if (url.searchParams.has("share_exchange")) {
 		url.searchParams.delete("share_exchange");
 		replaceState(url, page.state);
 	}
@@ -523,8 +524,9 @@ function clearCollectionShare() {
 	if (selectedCollection) oncollectionsharecleared?.(selectedCollection.id);
 	selectedCollection = null;
 
-	if (page.url.searchParams.has("share_collection")) {
-		const url = new URL(page.url.href);
+	// いまのアドレスバーを見る（page.url は、replaceState で掃除したあとも元の URL のまま）
+	const url = new URL(window.location.href);
+	if (url.searchParams.has("share_collection")) {
 		url.searchParams.delete("share_collection");
 		replaceState(url, page.state);
 	}

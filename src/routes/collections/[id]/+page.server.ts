@@ -57,6 +57,28 @@ export const actions: Actions = {
 		return { updated: true };
 	},
 
+	/** 非公開のコレクションを公開にする（共有を押したときの「公開して共有する」）。題名などは変えない */
+	publishCollection: async ({ params, locals: { supabase, safeGetSession } }) => {
+		const { user } = await safeGetSession();
+		if (!user) return fail(401, { message: "ログインが必要です" });
+		const moderationFailure = await ensureAccountCanWrite(supabase, user.id);
+		if (moderationFailure) return moderationFailure;
+
+		const { data, error: updateError } = await supabase
+			.from("user_collections")
+			.update({ is_public: true })
+			.eq("id", params.id)
+			.eq("user_id", user.id)
+			.select("id")
+			.maybeSingle();
+		if (updateError) {
+			console.error("collection publish error:", updateError);
+			return fail(500, { message: "公開にできませんでした" });
+		}
+		if (!data) return fail(404, { message: "コレクションが見つかりません" });
+		return { published: true };
+	},
+
 	deleteCollection: async ({ params, locals: { supabase, safeGetSession } }) => {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { message: "ログインが必要です" });

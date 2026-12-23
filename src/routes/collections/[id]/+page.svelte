@@ -1,10 +1,11 @@
 <script lang="ts">
-import { onDestroy, untrack } from "svelte";
+import { onDestroy, tick, untrack } from "svelte";
 import type { AnimePick } from "#lib/anime-picker.ts";
 import { collectionKindPrefix, collectionTierColor, MAX_COLLECTION_ITEMS, orderByTier } from "#lib/collections.ts";
 import BackLink from "#lib/components/BackLink.svelte";
 import CollectionBoard from "#lib/components/CollectionBoard.svelte";
 import CollectionFormModal from "#lib/components/CollectionFormModal.svelte";
+import CollectionPublishConfirm from "#lib/components/CollectionPublishConfirm.svelte";
 import CollectionSearch from "#lib/components/CollectionSearch.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu from "#lib/components/ShareMenu.svelte";
@@ -19,6 +20,24 @@ let { data }: PageProps = $props();
 const collection = $derived(data.collection);
 const ownerName = $derived(collection.owner.display_name || collection.owner.username);
 const shareTitle = $derived(`${collection.title}（${ownerName}のコレクション）`);
+// 共有のメニュー。自分の公開のコレクションは、アニポリスの投稿でもシェアできる（193）ので、リンクの共有の前に並べる
+let shareMenu = $state<ReturnType<typeof ShareMenu>>();
+const shareLeadingItems = $derived(
+	collection.is_public
+		? [
+				{
+					icon: "i-lucide-repeat-2",
+					label: "投稿でシェア",
+					onSelect: () => goto(`/?share_collection=${collection.id}#compose`),
+				},
+			]
+		: [],
+);
+// 非公開のまま共有を押して、公開にするか尋ねているコレクション。
+// このページは別のコレクションへ移っても作り直されないので、尋ねた相手を ID で覚えておく
+// （確認を出したまま「戻る」で別のコレクションに移り、そちらを公開してしまわないように）
+let publishAskingId = $state<string | null>(null);
+const publishAsking = $derived(publishAskingId === collection.id);
 const updatedLabel = $derived(
 	new Date(collection.updated_at).toLocaleDateString("ja-JP", {
 		year: "numeric",
@@ -275,6 +294,9 @@ $effect.pre(() => {
 	const id = collection.id;
 	if (id === editingFor) return;
 	editingFor = id;
+	// 開いたままの設定・公開の確認も閉じる（前のコレクションの内容で、移った先を書き換えないように）
+	editingInfo = false;
+	publishAskingId = null;
 	latest = null;
 	undoTo = null;
 	saveError = "";
@@ -341,10 +363,24 @@ $effect(() => {
 				<h1 class="collection-title">
 					{collection.title}
 					{#if !collection.is_public}
-						<span class="collection-private-badge">
-							<span class="i-lucide-lock-keyhole" aria-hidden="true"></span>
-							非公開
-						</span>
+						{#if data.isOwn}
+							<!-- マイリストの「非公開」と同じく、押すと公開の設定が開く -->
+							<button
+								type="button"
+								class="collection-private-badge collection-private-badge--button"
+								aria-label="非公開（設定を開く）"
+								title="非公開（設定を開く）"
+								onclick={openEdit}
+							>
+								<span class="i-lucide-lock-keyhole" aria-hidden="true"></span>
+								非公開
+							</button>
+						{:else}
+							<span class="collection-private-badge">
+								<span class="i-lucide-lock-keyhole" aria-hidden="true"></span>
+								非公開
+							</span>
+						{/if}
 					{/if}
 				</h1>
 				{#if data.isOwn && !isTier}
@@ -374,9 +410,13 @@ $effect(() => {
 								<span class="i-lucide-undo-2" aria-hidden="true"></span>
 							</button>
 						{/if}
-						{#if collection.is_public}
-							<ShareMenu title={shareTitle} />
-						{/if}
+						<!-- 非公開でも共有の入口は出す（隠すと、共有できることに気づけない）。押したら、公開にするか尋ねる -->
+						<ShareMenu
+							bind:this={shareMenu}
+							title={shareTitle}
+							leadingItems={shareLeadingItems}
+							onlocked={collection.is_public ? undefined : () => (publishAskingId = collection.id)}
+						/>
 						<button
 							type="button"
 							class="collection-tool"
@@ -495,6 +535,19 @@ $effect(() => {
 		{/if}
 	</div>
 </div>
+
+{#if publishAsking}
+	<CollectionPublishConfirm
+		action="/collections/{collection.id}?/publishCollection"
+		onclose={() => (publishAskingId = null)}
+		onpublished={async () => {
+			publishAskingId = null;
+			// 公開になった画面に描き直してから、続けて共有のメニューを開く
+			await tick();
+			shareMenu?.openMenu();
+		}}
+	/>
+{/if}
 
 {#if editingInfo}
 	<CollectionFormModal
@@ -651,6 +704,23 @@ $effect(() => {
 	color: var(--color-text-muted);
 	font-size: 12px;
 	font-weight: 600;
+}
+/* 自分のコレクションでは、押すと設定が開く */
+.collection-private-badge--button {
+	position: relative;
+	background: transparent;
+	font-family: inherit;
+	cursor: pointer;
+}
+/* 見た目は小さいまま、指で押せる高さ（40px）まで押せる範囲を上下に広げる */
+.collection-private-badge--button::after {
+	content: "";
+	position: absolute;
+	inset: -10px 0;
+}
+.collection-private-badge--button:hover {
+	border-color: var(--color-text-muted);
+	color: var(--color-text);
 }
 .collection-description {
 	margin: 0;
