@@ -1,5 +1,5 @@
 <script lang="ts" module>
-/** 「…」のメニュー（variant="more"）に、共有のほかに並べる操作 */
+/** 共有のメニューに、共有のほかに並べる操作（leadingItems は共有の前、extraItems は後ろ） */
 export interface ShareMenuExtraItem {
 	/** 記号のクラス（i-lucide-…） */
 	icon: string;
@@ -21,6 +21,11 @@ import { page } from "$app/state";
  * - url: 共有するページ。省略時は今のページ（クエリと # を除く）
  * - title: 共有文の題名（「… - Anipolis」の形にそろえる）
  * - variant: "button" は枠つきのボタン、"icon" は同じ記号だけの丸いボタン（名前は aria-label で伝える）。
+ * - leadingItems: 共有の前に並べる操作（コレクションの「投稿でシェア」など）。あると、どの variant でもメニューを開く
+ *   （指で操作する端末でも、いきなり共有シートにしない）
+ * - onlocked: まだ共有できないとき（非公開のコレクションなど）に渡す。共有の入口は隠さず、押したらこれを呼ぶ
+ *   （「公開して共有しますか？」と尋ねる、など）。リンクのコピーなどは出さない
+ * - bare: 枠の無い「…」にする（一覧の行に並べるとき）
  *   "more" は「…」の丸いボタンで、共有のほかの操作（extraItems）も同じメニューに並べる。共有シートは「共有」の項目から開く。
  *   投稿の共有は、投稿の「…」メニュー（PostMoreMenu）が受け持つ
  */
@@ -31,14 +36,23 @@ let {
 	label = "共有",
 	variant = "button",
 	placement = "below",
+	leadingItems = [],
 	extraItems = [],
+	onlocked,
+	menuLabel = "その他の操作",
+	bare = false,
 }: {
 	url?: string | null;
 	title: string;
 	label?: string;
 	variant?: "button" | "icon" | "more";
 	placement?: "below" | "above";
+	leadingItems?: ShareMenuExtraItem[];
 	extraItems?: ShareMenuExtraItem[];
+	onlocked?: (() => void) | undefined;
+	/** variant="more" のボタンの名前（読み上げ用） */
+	menuLabel?: string;
+	bare?: boolean;
 } = $props();
 
 let open = $state(false);
@@ -58,9 +72,21 @@ function prefersNativeShare(): boolean {
 	);
 }
 
-// 「…」のメニューでは、指で操作する端末は「共有」の1項目にまとめる（投稿の「…」と同じ）
-const nativeShareItem = $derived(open && variant === "more" && prefersNativeShare());
-const triggerLabel = $derived(variant === "more" ? "その他の操作" : label);
+// ほかの操作と並べるときは、押したらメニューを開く
+const menuMode = $derived(variant === "more" || leadingItems.length > 0);
+// メニューでは、指で操作する端末は「共有」の1項目にまとめる（投稿の「…」と同じ）
+const nativeShareItem = $derived(open && menuMode && prefersNativeShare());
+const triggerLabel = $derived(variant === "more" ? menuLabel : label);
+
+/** 外からメニューを開く（公開にした直後に、続けて共有してもらうとき） */
+export function openMenu() {
+	open = true;
+}
+
+function shareLocked() {
+	close();
+	onlocked?.();
+}
 
 async function shareNatively() {
 	close();
@@ -82,7 +108,12 @@ async function runExtra(item: ShareMenuExtraItem) {
 }
 
 async function handleClick() {
-	if (variant !== "more" && prefersNativeShare()) {
+	// まだ共有できないとき。共有だけのボタンは、メニューを開かずに尋ねる
+	if (onlocked && !menuMode) {
+		onlocked();
+		return;
+	}
+	if (!menuMode && prefersNativeShare()) {
 		try {
 			await navigator.share({ title: text, url: shareUrl });
 			return;
@@ -127,6 +158,7 @@ function handleKeydown(event: KeyboardEvent) {
 		class={variant === "button"
 			? "btn btn-secondary share-menu-trigger"
 			: "btn btn-secondary share-menu-trigger share-menu-trigger--icon"}
+		class:share-menu-trigger--bare={bare}
 		aria-haspopup="menu"
 		aria-expanded={open}
 		aria-label={variant === "button" ? undefined : triggerLabel}
@@ -142,7 +174,18 @@ function handleKeydown(event: KeyboardEvent) {
 	{#if open}
 		<button type="button" class="share-menu-backdrop" aria-label="メニューを閉じる" onclick={close}></button>
 		<div class="share-menu-dropdown" class:share-menu-dropdown--above={placement === "above"} role="menu">
-			{#if nativeShareItem}
+			{#each leadingItems as item (item.icon)}
+				<button type="button" class="share-menu-item" role="menuitem" onclick={() => runExtra(item)}>
+					<span class={item.icon} aria-hidden="true"></span>
+					{item.label}
+				</button>
+			{/each}
+			{#if onlocked}
+				<button type="button" class="share-menu-item" role="menuitem" onclick={shareLocked}>
+					<span class="i-lucide-share-2" aria-hidden="true"></span>
+					共有
+				</button>
+			{:else if nativeShareItem}
 				<button type="button" class="share-menu-item" role="menuitem" onclick={shareNatively}>
 					<span class="i-lucide-share-2" aria-hidden="true"></span>
 					共有
@@ -194,6 +237,18 @@ function handleKeydown(event: KeyboardEvent) {
 	padding: 0;
 	border-radius: 50%;
 	corner-shape: round;
+}
+
+/* 一覧の行に並べる「…」。枠と面を消し、押したときだけ面を出す */
+.share-menu-trigger--bare {
+	border-color: transparent;
+	background: transparent;
+	color: var(--color-text-muted);
+}
+.share-menu-trigger--bare:hover,
+.share-menu-trigger--bare[aria-expanded="true"] {
+	background: var(--color-surface-hover);
+	color: var(--color-text);
 }
 
 .share-menu-trigger--icon [class^="i-lucide"] {
