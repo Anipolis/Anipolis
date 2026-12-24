@@ -134,6 +134,62 @@ describe("続きを下に足していく一覧", () => {
 		cleanup();
 	});
 
+	it("先頭のページの読み直しに失敗しても（null）、足した分と目印を持ったまま、次に読めたら続ける", async () => {
+		const fetchPage = vi.fn(async () => page(7, 5));
+		const { state, list, ids, cleanup } = setup(page(10, 8), fetchPage);
+		await list.loadMore();
+
+		// 読み直しに失敗した。画面は「読み込めませんでした」を出す（一覧は空）
+		state.first = null;
+		flushSync();
+		expect(ids()).toEqual([]);
+
+		// 次に読めた。足した分はそのまま、続きも足した分の目印から読める
+		state.first = page(10, 8);
+		flushSync();
+		expect(ids()).toEqual(["p010", "p009", "p008", "p007", "p006", "p005"]);
+		expect(list.nextCursor).toEqual(cursorOf(row(5)));
+		cleanup();
+	});
+
+	it("先頭のページが最後まで届いたあとで続きができたら、「さらに読み込む」が戻る", async () => {
+		const fetchPage = vi.fn(async () => page(7, 5));
+		const { state, list, ids, cleanup } = setup(page(10, 8), fetchPage);
+		await list.loadMore();
+
+		// 行が減って、先頭のページだけで最後まで届いた（続きなし）
+		state.first = page(10, 9, false);
+		flushSync();
+		expect(ids()).toEqual(["p010", "p009"]);
+		expect(list.nextCursor).toBeNull();
+
+		// 行が増えて、先頭のページにまた続きができた。その目印から足せる
+		state.first = page(12, 10);
+		flushSync();
+		expect(list.nextCursor).toEqual(cursorOf(row(10)));
+		fetchPage.mockResolvedValueOnce(page(9, 9, false));
+		await list.loadMore();
+		expect(fetchPage).toHaveBeenLastCalledWith(cursorOf(row(10)));
+		expect(ids()).toEqual(["p012", "p011", "p010", "p009"]);
+		cleanup();
+	});
+
+	it("読み込みの途中で先頭のページが最後まで届いたら、遅れて届いた続きは足さない", async () => {
+		let resolve!: (value: ListPage<Row>) => void;
+		const fetchPage = vi.fn(() => new Promise<ListPage<Row>>((done) => (resolve = done)));
+		const { state, list, ids, cleanup } = setup(page(10, 8), fetchPage);
+		const pending = list.loadMore();
+
+		state.first = page(10, 9, false);
+		flushSync();
+		expect(list.loading).toBe(false);
+		resolve(page(7, 5));
+		await pending;
+		expect(ids()).toEqual(["p010", "p009"]);
+		expect(list.nextCursor).toBeNull();
+		cleanup();
+	});
+
 	it("まだ足していないときは、読み直しで前のページの行を引き継がない", () => {
 		const { state, ids, cleanup } = setup(page(10, 8), async () => page(7, 5));
 		state.first = page(11, 9);

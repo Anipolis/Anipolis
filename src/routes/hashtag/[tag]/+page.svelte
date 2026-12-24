@@ -21,7 +21,10 @@ const timeline = createLatestResolved(
 );
 
 // 「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。別のタグに移ったら、足した分を捨てる
-const firstPage = $derived(timeline.value ? { items: timeline.value, nextCursor: data.nextCursor } : null);
+// 読み直しに失敗したときは null にして、足した分を持ったまま待つ（空のページを「最後まで届いた」と取り違えない）
+const firstPage = $derived(
+	timeline.value && !data.postsFailed ? { items: timeline.value, nextCursor: data.nextCursor } : null,
+);
 const list = createAppendedList<Post>({
 	first: () => firstPage,
 	key: () => `${data.tag}:${page.url.searchParams.get("before") ?? ""}`,

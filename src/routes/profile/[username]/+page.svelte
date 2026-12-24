@@ -113,7 +113,8 @@ function fetchMore<T>(tab: string, cursor: TimelineCursor) {
 	return fetchListPage<T>(`/api/users/${encodeURIComponent(profile.username)}/timeline`, cursor, { tab });
 }
 // 投稿・画像・いいね・ブックマーク
-const postsFirstPage = $derived({ items: data.listPosts, nextCursor: data.listNextCursor });
+// 読み直しに失敗したときは null にして、足した分を持ったまま待つ（空のページを「最後まで届いた」と取り違えない）
+const postsFirstPage = $derived(data.listFailed ? null : { items: data.listPosts, nextCursor: data.listNextCursor });
 const postList = createAppendedList<Post>({
 	first: () => postsFirstPage,
 	key: listKey,
@@ -1068,6 +1069,10 @@ function listButtonFor(anime: Anime) {
 						>すると投稿が見られます
 					</p>
 				</div>
+			{:else if data.listFailed}
+				<div class="empty-state" role="alert">
+					<p>投稿を読み込めませんでした。時間をおいて開き直してください</p>
+				</div>
 			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>まだ投稿がありません</p>
@@ -1094,6 +1099,10 @@ function listButtonFor(anime: Anime) {
 						<a href="/auth?next={encodeURIComponent(page.url.pathname + page.url.search)}">ログイン</a
 						>すると投稿が見られます
 					</p>
+				</div>
+			{:else if data.listFailed}
+				<div class="empty-state" role="alert">
+					<p>投稿を読み込めませんでした。時間をおいて開き直してください</p>
 				</div>
 			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
@@ -1211,6 +1220,10 @@ function listButtonFor(anime: Anime) {
 				<div class="empty-state profile-private-state">
 					<p>他のユーザーのいいねは表示できません</p>
 				</div>
+			{:else if data.listFailed}
+				<div class="empty-state" role="alert">
+					<p>投稿を読み込めませんでした。時間をおいて開き直してください</p>
+				</div>
 			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>いいねした投稿がありません</p>
@@ -1227,7 +1240,11 @@ function listButtonFor(anime: Anime) {
 
 		<!-- ブックマークタブ（自分だけ） -->
 		{#if activeTab === "bookmarks" && isOwn}
-			{#if listPosts.length === 0 && !postList.nextCursor}
+			{#if data.listFailed}
+				<div class="empty-state" role="alert">
+					<p>投稿を読み込めませんでした。時間をおいて開き直してください</p>
+				</div>
+			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>保存した投稿はまだありません</p>
 				</div>
