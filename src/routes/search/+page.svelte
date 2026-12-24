@@ -1,12 +1,15 @@
 <script lang="ts">
 import { scrollableTabs } from "#lib/actions/scrollableTabs.ts";
 import { animePickMeta } from "#lib/anime-picker.ts";
+import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
+import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
+import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
 import { DEFAULT_SEARCH_TAB, SEARCH_TAB_LABELS, SEARCH_TABS, searchTabHref } from "#lib/search-tabs.ts";
-import { timelineCursorHref } from "#lib/timeline-cursor.ts";
+import type { Post } from "#lib/types.ts";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
@@ -15,6 +18,22 @@ let { data }: PageProps = $props();
 // 検索欄の値。URL の検索語から作り直し、入力で書き換える。bind:value にして、ハイドレーション前に
 // 打った文字も取り込む（一方向の value= だと読み込み直後の入力を空で上書きする、#417）
 let queryInput = $derived(data.query);
+
+// 「最新」「画像」の「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。
+// 検索語やタブが変わったら、足した分を捨てる。「関連度順」は上限までで止めるので続きは無い
+const postsFirstPage = $derived({ items: data.posts, nextCursor: data.postsNextCursor });
+const postList = createAppendedList<Post>({
+	first: () => postsFirstPage,
+	key: () => `${data.query}:${data.tab}:${page.url.searchParams.get("before") ?? ""}`,
+	position: (post) => ({ createdAt: post.created_at, id: post.id }),
+	fetchPage: (cursor) =>
+		fetchListPage<Post>("/api/search/posts", cursor, {
+			q: data.query,
+			tab: data.tab === "images" ? "images" : "latest",
+		}),
+});
+// 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
+$effect(() => listenPostDeleted((id) => postList.remove(id)));
 </script>
 
 <!-- 投稿が出せないとき（未ログイン・0件）に、ほかのタブへ送る1行 -->
@@ -138,22 +157,20 @@ let queryInput = $derived(data.query);
 				</div>
 			{:else if data.postsFailed}
 				<p class="flash-error" role="alert">投稿を検索できませんでした。時間をおいてもう一度検索してください</p>
-			{:else if data.posts.length === 0 && !data.postsNextCursor}
+			{:else if postList.items.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>「{data.query}」の{data.tab === "images" ? "画像付きの投稿" : "投稿"}は見つかりませんでした</p>
 					{@render otherTabs()}
 				</div>
 			{:else}
-				{#each data.posts as post (post.id)}
+				{#each postList.items as post (post.id)}
 					<PostRow {post} currentUserId={data.user?.id ?? null} />
 				{/each}
-				{#if data.postsNextCursor}
-					<a href={timelineCursorHref(page.url, data.postsNextCursor)} class="load-more-btn"
-						>さらに読み込む</a
-					>
+				{#if postList.nextCursor}
+					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{:else if data.postsHasMore}
 					<!-- 関連度順は上限までで止める。続きは、新しい順に最後まで読める「最新」で -->
-					<a href={searchTabHref(data.query, "latest")} class="load-more-btn">新しい順でもっと見る</a>
+					<a href={searchTabHref(data.query, "latest")} class="search-latest-link">新しい順でもっと見る</a>
 				{/if}
 			{/if}
 		{/if}
@@ -242,8 +259,8 @@ let queryInput = $derived(data.query);
 	font-size: 14px;
 }
 
-/* プロフィールの一覧の「さらに読み込む」と同じ見た目 */
-.load-more-btn {
+/* 「さらに読み込む」（LoadMoreButton）と同じ見た目。こちらは「最新」のタブへ移るリンク */
+.search-latest-link {
 	display: block;
 	padding: 14px 16px;
 	text-align: center;
@@ -255,7 +272,7 @@ let queryInput = $derived(data.query);
 	transition: background 0.12s;
 }
 
-.load-more-btn:hover {
+.search-latest-link:hover {
 	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 

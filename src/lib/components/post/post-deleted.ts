@@ -9,6 +9,19 @@ export function announcePostDeleted(postId: string) {
 	window.dispatchEvent(new CustomEvent(POST_DELETED_EVENT, { detail: { id: postId } }));
 }
 
+/**
+ * 削除の知らせを聞いて、消えた投稿の ID を渡す。戻り値で聞くのをやめる（$effect の後片づけにそのまま返せる）。
+ * 続きを下に足す一覧は、これで足した分からも投稿を外す
+ */
+export function listenPostDeleted(onDeleted: (postId: string) => void): () => void {
+	const handle = (event: Event) => {
+		const id = deletedPostId(event);
+		if (id) onDeleted(id);
+	};
+	window.addEventListener(POST_DELETED_EVENT, handle);
+	return () => window.removeEventListener(POST_DELETED_EVENT, handle);
+}
+
 /** 知らせ（POST_DELETED_EVENT）から、削除された投稿の ID を取り出す */
 export function deletedPostId(event: Event): string | null {
 	const detail = (event as CustomEvent<{ id?: unknown }>).detail;

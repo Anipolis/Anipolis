@@ -1,11 +1,14 @@
 <script lang="ts">
+import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import BackLink from "#lib/components/BackLink.svelte";
+import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
+import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { createLatestResolved } from "#lib/latest-resolved.svelte.ts";
-import { timelineCursorHref } from "#lib/timeline-cursor.ts";
+import type { Post } from "#lib/types.ts";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
@@ -16,6 +19,17 @@ const timeline = createLatestResolved(
 	() => data.posts,
 	() => data.tag,
 );
+
+// 「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。別のタグに移ったら、足した分を捨てる
+const firstPage = $derived(timeline.value ? { items: timeline.value, nextCursor: data.nextCursor } : null);
+const list = createAppendedList<Post>({
+	first: () => firstPage,
+	key: () => `${data.tag}:${page.url.searchParams.get("before") ?? ""}`,
+	position: (post) => ({ createdAt: post.created_at, id: post.id }),
+	fetchPage: (cursor) => fetchListPage<Post>(`/api/hashtags/${encodeURIComponent(data.tag)}/posts`, cursor),
+});
+// 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
+$effect(() => listenPostDeleted((id) => list.remove(id)));
 </script>
 
 <SeoMeta title="#{data.tag} - Anipolis" description="#{data.tag} の投稿 - Anipolis" />
@@ -38,12 +52,12 @@ const timeline = createLatestResolved(
 				<PostCardSkeleton />
 			{/each}
 		{:else}
-			{@const posts = timeline.value}
+			{@const posts = list.items}
 			{#if data.postsFailed}
 				<div class="empty-state" role="alert">
 					<p>投稿を読み込めませんでした。時間をおいて開き直してください</p>
 				</div>
-			{:else if posts.length === 0 && !data.nextCursor}
+			{:else if posts.length === 0 && !list.nextCursor}
 				<div class="empty-state">
 					<p>
 						{data.isContinuation ? "これより前の投稿はありません" : `#${data.tag} の投稿はまだありません`}
@@ -54,8 +68,8 @@ const timeline = createLatestResolved(
 					<PostRow {post} currentUserId={data.user?.id ?? null} />
 				{/each}
 			{/if}
-			{#if !data.postsFailed && data.nextCursor}
-				<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
+			{#if !data.postsFailed && list.nextCursor}
+				<LoadMoreButton loading={list.loading} failed={list.failed} onclick={list.loadMore} />
 			{/if}
 		{/if}
 	</div>
@@ -64,22 +78,3 @@ const timeline = createLatestResolved(
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
 	</aside>
 </div>
-
-<style>
-/* プロフィールの一覧の「さらに読み込む」と同じ見た目 */
-.load-more-btn {
-	display: block;
-	padding: 14px 16px;
-	text-align: center;
-	font-size: 0.9rem;
-	font-weight: 500;
-	color: var(--color-accent);
-	text-decoration: none;
-	border-top: 1px solid var(--color-border);
-	transition: background 0.12s;
-}
-
-.load-more-btn:hover {
-	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-}
-</style>

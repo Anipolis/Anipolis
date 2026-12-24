@@ -8,6 +8,21 @@ export interface ListPage<T> {
 	nextCursor: TimelineCursor | null;
 }
 
+/**
+ * 続きの1ページを、一覧ごとの入口（/api/timeline など）から取る。params はタブなど、一覧を決める値。
+ * 取れなければ例外にする（createAppendedList が「読み込めませんでした」を出して、押し直せるようにする）
+ */
+export async function fetchListPage<T>(
+	path: string,
+	cursor: TimelineCursor,
+	params: Record<string, string> = {},
+): Promise<ListPage<T>> {
+	const query = new URLSearchParams({ ...params, before: cursor.createdAt, before_id: cursor.id });
+	const response = await fetch(`${path}?${query}`);
+	if (!response.ok) throw new Error(`${path} ${response.status}`);
+	return (await response.json()) as ListPage<T>;
+}
+
 interface AppendedListOptions<T> {
 	/** 先頭のページ（load の結果）。まだ読めていなければ null */
 	first: () => ListPage<T> | null;

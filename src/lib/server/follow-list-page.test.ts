@@ -78,6 +78,8 @@ describe("getFollowListPage（#244）", () => {
 		const { client } = fakeSupabase({ data: [row(1), row(2)], error: null }, [UUID(2)]);
 		const page = await getFollowListPage(client, "followers", "p", "viewer", undefined, 2);
 		expect(page.users.map((u) => u.username)).toEqual(["u1"]);
+		// 一覧での並びの位置（フォローした日時）を付ける。続きを下に足すときに使う
+		expect(page.users.map((u) => u.followed_at)).toEqual([row(1).created_at]);
 		expect(page.nextCursor).toEqual({ createdAt: row(2).created_at, id: UUID(2) });
 	});
 

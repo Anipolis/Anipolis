@@ -1,17 +1,21 @@
 <script lang="ts">
 import { untrack } from "svelte";
 import { scrollableTabs } from "#lib/actions/scrollableTabs.ts";
+import type { MylistActivity } from "#lib/activity.ts";
+import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeStatusSection from "#lib/components/AnimeStatusSection.svelte";
 import DiscardChangesConfirm from "#lib/components/DiscardChangesConfirm.svelte";
 import FavoriteAnimeShelf from "#lib/components/FavoriteAnimeShelf.svelte";
 import ImageCropper from "#lib/components/ImageCropper.svelte";
+import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
 import MylistSortSelect from "#lib/components/MylistSortSelect.svelte";
 import MylistStatusTabs from "#lib/components/MylistStatusTabs.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
+import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu from "#lib/components/ShareMenu.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -30,8 +34,8 @@ import {
 } from "#lib/mylist/sort.ts";
 import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import { crawlerSafeImage } from "#lib/seo.ts";
-import { timelineCursorHref } from "#lib/timeline-cursor.ts";
-import type { Anime, UserAnimeEntry } from "#lib/types.ts";
+import type { TimelineCursor } from "#lib/timeline-cursor.ts";
+import type { Anime, Post, UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { invalidateAll } from "$app/navigation";
 import { page } from "$app/state";
@@ -40,8 +44,6 @@ import type { PageProps } from "./$types";
 let { data, form }: PageProps = $props();
 
 const { profile, isOwn, canViewContent } = $derived(data);
-// 開いているタブ（投稿・画像・いいね・ブックマーク）の一覧。サーバーは開いているタブの分だけを読む（#250）
-const listPosts = $derived(data.listPosts);
 const displayName = $derived(profile.display_name ?? profile.username);
 // 共有したときのカード（#271）。鍵アカウントは自己紹介とアイコンを出さない
 const profileSocialImage = $derived(profile.is_private ? null : crawlerSafeImage(profile.avatar_url));
@@ -103,6 +105,35 @@ const activeTab = $derived(
 		? requestedTab
 		: "posts",
 );
+
+// 開いているタブの一覧。サーバーは開いているタブの分だけを読む（#250）。
+// 「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。別の人・別のタブに移ったら、足した分を捨てる
+const listKey = () => `${profile.id}:${data.user?.id ?? ""}:${activeTab}:${page.url.searchParams.get("before") ?? ""}`;
+function fetchMore<T>(tab: string, cursor: TimelineCursor) {
+	return fetchListPage<T>(`/api/users/${encodeURIComponent(profile.username)}/timeline`, cursor, { tab });
+}
+// 投稿・画像・いいね・ブックマーク
+const postsFirstPage = $derived({ items: data.listPosts, nextCursor: data.listNextCursor });
+const postList = createAppendedList<Post>({
+	first: () => postsFirstPage,
+	key: listKey,
+	// いいね・ブックマークはその日時、投稿タブのリポストはリポストされた時刻の位置に並ぶ
+	position: (post) => ({
+		createdAt: post.listed_at ?? post.repost_context?.created_at ?? post.created_at,
+		id: post.id,
+	}),
+	fetchPage: (cursor) => fetchMore<Post>(activeTab, cursor),
+});
+const listPosts = $derived(postList.items);
+const activityList = createAppendedList<MylistActivity>({
+	first: () => data.activity,
+	key: listKey,
+	position: (item) => ({ createdAt: item.created_at, id: item.id }),
+	fetchPage: (cursor) => fetchMore<MylistActivity>("activity", cursor),
+});
+// 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
+$effect(() => listenPostDeleted((id) => postList.remove(id)));
+
 const bioRemaining = $derived(160 - editBio.length);
 // 表示名は上限（50文字）に届くことが少ないので、近づいたときだけ残りを出す
 const displayNameRemaining = $derived(50 - editDisplayName.length);
@@ -1037,7 +1068,7 @@ function listButtonFor(anime: Anime) {
 						>すると投稿が見られます
 					</p>
 				</div>
-			{:else if listPosts.length === 0 && !data.listNextCursor}
+			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>まだ投稿がありません</p>
 				</div>
@@ -1045,8 +1076,8 @@ function listButtonFor(anime: Anime) {
 				{#each listPosts as post (post.id)}
 					<PostRow {post} currentUserId={data.user?.id ?? null} />
 				{/each}
-				{#if data.listNextCursor}
-					<a href={timelineCursorHref(page.url, data.listNextCursor)} class="load-more-btn">さらに読み込む</a>
+				{#if postList.nextCursor}
+					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{/if}
 			{/if}
 		{/if}
@@ -1064,7 +1095,7 @@ function listButtonFor(anime: Anime) {
 						>すると投稿が見られます
 					</p>
 				</div>
-			{:else if listPosts.length === 0 && !data.listNextCursor}
+			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>画像付きの投稿がありません</p>
 				</div>
@@ -1072,8 +1103,8 @@ function listButtonFor(anime: Anime) {
 				{#each listPosts as post (post.id)}
 					<PostRow {post} currentUserId={data.user?.id ?? null} />
 				{/each}
-				{#if data.listNextCursor}
-					<a href={timelineCursorHref(page.url, data.listNextCursor)} class="load-more-btn">さらに読み込む</a>
+				{#if postList.nextCursor}
+					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{/if}
 			{/if}
 		{/if}
@@ -1149,7 +1180,7 @@ function listButtonFor(anime: Anime) {
 				<div class="empty-state">
 					<p>アクティビティを読み込めませんでした。ページを再読み込みしてください</p>
 				</div>
-			{:else if data.activity.items.length === 0 && !data.activity.nextCursor}
+			{:else if activityList.items.length === 0 && !activityList.nextCursor}
 				<div class="empty-state">
 					<p>
 						{isOwn
@@ -1159,15 +1190,17 @@ function listButtonFor(anime: Anime) {
 				</div>
 			{:else}
 				<ActivityFeed
-					items={data.activity.items}
+					items={activityList.items}
 					canLike={Boolean(data.user)}
 					showUser={false}
 					viewerId={data.user?.id}
 				/>
-				{#if data.activity.nextCursor}
-					<a href={timelineCursorHref(page.url, data.activity.nextCursor)} class="load-more-btn"
-						>さらに読み込む</a
-					>
+				{#if activityList.nextCursor}
+					<LoadMoreButton
+						loading={activityList.loading}
+						failed={activityList.failed}
+						onclick={activityList.loadMore}
+					/>
 				{/if}
 			{/if}
 		{/if}
@@ -1178,7 +1211,7 @@ function listButtonFor(anime: Anime) {
 				<div class="empty-state profile-private-state">
 					<p>他のユーザーのいいねは表示できません</p>
 				</div>
-			{:else if listPosts.length === 0 && !data.listNextCursor}
+			{:else if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>いいねした投稿がありません</p>
 				</div>
@@ -1186,15 +1219,15 @@ function listButtonFor(anime: Anime) {
 				{#each listPosts as post (post.id)}
 					<PostRow {post} currentUserId={data.user?.id ?? null} />
 				{/each}
-				{#if data.listNextCursor}
-					<a href={timelineCursorHref(page.url, data.listNextCursor)} class="load-more-btn">さらに読み込む</a>
+				{#if postList.nextCursor}
+					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{/if}
 			{/if}
 		{/if}
 
 		<!-- ブックマークタブ（自分だけ） -->
 		{#if activeTab === "bookmarks" && isOwn}
-			{#if listPosts.length === 0 && !data.listNextCursor}
+			{#if listPosts.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>保存した投稿はまだありません</p>
 				</div>
@@ -1202,8 +1235,8 @@ function listButtonFor(anime: Anime) {
 				{#each listPosts as post (post.id)}
 					<PostRow {post} currentUserId={data.user?.id ?? null} />
 				{/each}
-				{#if data.listNextCursor}
-					<a href={timelineCursorHref(page.url, data.listNextCursor)} class="load-more-btn">さらに読み込む</a>
+				{#if postList.nextCursor}
+					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{/if}
 			{/if}
 		{/if}
@@ -1223,20 +1256,6 @@ function listButtonFor(anime: Anime) {
 }
 .field-hint-count {
 	flex: none;
-}
-.load-more-btn {
-	display: block;
-	padding: 14px 16px;
-	text-align: center;
-	font-size: 0.9rem;
-	font-weight: 500;
-	color: var(--color-accent);
-	text-decoration: none;
-	border-top: 1px solid var(--color-border);
-	transition: background 0.12s;
-}
-.load-more-btn:hover {
-	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 .profile-stat--link {
 	text-decoration: none;

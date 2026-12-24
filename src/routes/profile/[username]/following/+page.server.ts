@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
-import { type FollowListPage, getFollowCounts, getFollowListPage } from "#lib/server/queries.ts";
-import { attachFollowStates } from "#lib/server/user-rows.ts";
+import { getFollowListWithStates } from "#lib/server/follow-list.ts";
+import { type FollowListPage, getFollowCounts } from "#lib/server/queries.ts";
 import { parseTimelineCursor } from "#lib/timeline-cursor.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -21,19 +21,14 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	const cursor = parseTimelineCursor(url.searchParams);
 
 	// 50人ずつ（#244）。取得の失敗を「まだいません」と見せない
-	const listPromise: Promise<FollowListPage & { failed: boolean }> = getFollowListPage(
+	const listPromise: Promise<FollowListPage & { failed: boolean }> = getFollowListWithStates(
 		supabase,
 		"following",
 		profile.id,
 		user?.id ?? null,
 		cursor,
 	).then(
-		async (page) => ({
-			...page,
-			// 行の「フォローする」ボタンの状態
-			users: await attachFollowStates(supabase, user?.id ?? null, page.users, (row) => row.id),
-			failed: false,
-		}),
+		(page) => ({ ...page, failed: false }),
 		(err) => {
 			console.error("[profile/following] error:", err);
 			return { users: [], nextCursor: null, failed: true };

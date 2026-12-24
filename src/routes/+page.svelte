@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { MylistActivity } from "#lib/activity.ts";
-import { createAppendedList, type ListPage } from "#lib/appended-list.svelte.ts";
+import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import CloseButton from "#lib/components/CloseButton.svelte";
@@ -12,7 +12,7 @@ import Modal from "#lib/components/Modal.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostComposer, { type ComposerStatus } from "#lib/components/PostComposer.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
-import { deletedPostId, POST_DELETED_EVENT } from "#lib/components/post/post-deleted.ts";
+import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TimelineLiveRun from "#lib/components/TimelineLiveRun.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -154,11 +154,8 @@ function markInitialValuesSpent() {
 const listKey = () => `${data.user?.id ?? ""}:${data.tab}:${data.before ?? ""}`;
 
 /** 続きの1ページ（一覧だけ。右の列や投稿欄の分は取らない） */
-async function fetchMore<T>(tab: "all" | "following" | "activity", cursor: TimelineCursor): Promise<ListPage<T>> {
-	const params = new URLSearchParams({ tab, before: cursor.createdAt, before_id: cursor.id });
-	const response = await fetch(`/api/timeline?${params}`);
-	if (!response.ok) throw new Error(`timeline ${response.status}`);
-	return (await response.json()) as ListPage<T>;
+function fetchMore<T>(tab: "all" | "following" | "activity", cursor: TimelineCursor) {
+	return fetchListPage<T>("/api/timeline", cursor, { tab });
 }
 
 const postsFirstPage = $derived(
@@ -179,14 +176,7 @@ const activityList = createAppendedList<MylistActivity>({
 });
 
 // 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
-$effect(() => {
-	const onDeleted = (event: Event) => {
-		const id = deletedPostId(event);
-		if (id) postList.remove(id);
-	};
-	window.addEventListener(POST_DELETED_EVENT, onDeleted);
-	return () => window.removeEventListener(POST_DELETED_EVENT, onDeleted);
-});
+$effect(() => listenPostDeleted((id) => postList.remove(id)));
 
 $effect(() => {
 	if (!homeSidebarSlot) return;
