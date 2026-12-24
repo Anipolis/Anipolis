@@ -1,13 +1,36 @@
 <script lang="ts">
+import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
+import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import UserCardSkeleton from "#lib/components/UserCardSkeleton.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
-import { timelineCursorHref } from "#lib/timeline-cursor.ts";
+import { createLatestResolved } from "#lib/latest-resolved.svelte.ts";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
 const { profile } = $derived(data);
 const displayName = $derived(profile.display_name ?? profile.username);
+
+type ListUser = Awaited<PageProps["data"]["list"]>["users"][number];
+
+// 「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。別の人の一覧に移ったら、足した分を捨てる
+const listKey = () => `${profile.id}:${page.url.searchParams.get("before") ?? ""}`;
+const resolved = createLatestResolved(() => data.list, listKey);
+const firstPage = $derived(
+	resolved.value && !resolved.value.failed
+		? { items: resolved.value.users, nextCursor: resolved.value.nextCursor }
+		: null,
+);
+const list = createAppendedList<ListUser>({
+	first: () => firstPage,
+	key: listKey,
+	// フォローした日時の新しい順に並ぶ
+	position: (user) => ({ createdAt: user.followed_at, id: user.id }),
+	fetchPage: (cursor) =>
+		fetchListPage<ListUser>(`/api/users/${encodeURIComponent(profile.username)}/follows`, cursor, {
+			direction: "followers",
+		}),
+});
 </script>
 
 <svelte:head> <title>{displayName}のフォロワー - Anipolis</title> </svelte:head>
@@ -35,7 +58,7 @@ const displayName = $derived(profile.display_name ?? profile.username);
 			<p class="page-subtitle">{data.followCounts.followers}人</p>
 		</div>
 
-		{#await data.list}
+		{#if resolved.value === null}
 			<div class="posts-loading-spinner" role="status" aria-label="読み込み中">
 				<div class="spinner" aria-hidden="true"></div>
 				<span>読み込み中…</span>
@@ -43,26 +66,24 @@ const displayName = $derived(profile.display_name ?? profile.username);
 			{#each { length: 5 } as _, i (i)}
 				<UserCardSkeleton />
 			{/each}
-		{:then list}
-			{#if list.failed}
-				<div class="empty-state" role="alert">
-					<p>一覧を読み込めませんでした。時間をおいて開き直してください</p>
-				</div>
-			{:else if list.users.length === 0 && !list.nextCursor}
-				<div class="empty-state">
-					<p>{data.isContinuation ? "これより前はいません" : "まだフォロワーがいません"}</p>
-				</div>
-			{:else}
-				<div class="user-list">
-					{#each list.users as user (user.id)}
-						<UserRow {user} followState={user.follow_state} />
-					{/each}
-				</div>
-				{#if list.nextCursor}
-					<a href={timelineCursorHref(page.url, list.nextCursor)} class="load-more-btn">さらに読み込む</a>
-				{/if}
+		{:else if resolved.value.failed}
+			<div class="empty-state" role="alert">
+				<p>一覧を読み込めませんでした。時間をおいて開き直してください</p>
+			</div>
+		{:else if list.items.length === 0 && !list.nextCursor}
+			<div class="empty-state">
+				<p>{data.isContinuation ? "これより前はいません" : "まだフォロワーがいません"}</p>
+			</div>
+		{:else}
+			<div class="user-list">
+				{#each list.items as user (user.id)}
+					<UserRow {user} followState={user.follow_state} />
+				{/each}
+			</div>
+			{#if list.nextCursor}
+				<LoadMoreButton loading={list.loading} failed={list.failed} onclick={list.loadMore} />
 			{/if}
-		{/await}
+		{/if}
 	</div>
 </div>
 
@@ -109,21 +130,5 @@ const displayName = $derived(profile.display_name ?? profile.username);
 .user-list {
 	display: flex;
 	flex-direction: column;
-}
-
-/* プロフィールの一覧の「さらに読み込む」と同じ見た目 */
-.load-more-btn {
-	display: block;
-	padding: 14px 16px;
-	text-align: center;
-	font-size: 0.9rem;
-	font-weight: 500;
-	color: var(--color-accent);
-	text-decoration: none;
-	transition: background 0.12s;
-}
-
-.load-more-btn:hover {
-	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 </style>

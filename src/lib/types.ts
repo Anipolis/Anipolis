@@ -138,6 +138,8 @@ export interface Post {
 	cw_anime_id: string | null;
 	cw_anime: { id: string; title: string; cover_url: string | null } | null;
 	repost_context: RepostContext | null;
+	/** いいね・ブックマークの一覧での並びの位置（いいね・ブックマークした日時）。その一覧だけに付く */
+	listed_at?: string;
 }
 
 export type ReactionType = "like" | "repost";

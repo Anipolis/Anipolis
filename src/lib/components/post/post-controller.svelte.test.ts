@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Post } from "#lib/types.ts";
 import type { ActionResult } from "$app/forms";
 import { PostController } from "./post-controller.svelte";
+import { deletedPostId, POST_DELETED_EVENT } from "./post-deleted.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn(async () => {}) }));
 vi.mock("$app/navigation", () => ({ goto }));
@@ -175,6 +176,27 @@ describe("PostController delete", () => {
 		const update = await finish(callback, success({}));
 		expect(goto).not.toHaveBeenCalled();
 		expect(update).toHaveBeenCalled();
+	});
+
+	it("消せたら、画面の一覧へ知らせる（足した分からも外せるように）。失敗したら知らせない", async () => {
+		history.replaceState(null, "", "/");
+		const announced: (string | null)[] = [];
+		const onDeleted = (event: Event) => announced.push(deletedPostId(event));
+		window.addEventListener(POST_DELETED_EVENT, onDeleted);
+		const controller = new PostController(
+			() => makePost(),
+			() => "author",
+		);
+		await finish(start(controller.handleDelete as Submit).callback, {
+			type: "failure",
+			status: 500,
+			data: { message: "x" },
+		} as never);
+		expect(announced).toEqual([]);
+
+		await finish(start(controller.handleDelete as Submit).callback, success({}));
+		expect(announced).toEqual([makePost().id]);
+		window.removeEventListener(POST_DELETED_EVENT, onDeleted);
 	});
 });
 

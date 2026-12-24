@@ -1,13 +1,14 @@
 <script lang="ts">
 import { untrack } from "svelte";
 import { activityStatusPhrase } from "#lib/activity.ts";
+import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import InfoTip from "#lib/components/InfoTip.svelte";
+import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { notificationPostPreview } from "#lib/notification-post-preview.ts";
 import { requestNotificationCountsRefresh } from "#lib/stores/notifications.ts";
-import { timelineCursorHref } from "#lib/timeline-cursor.ts";
 import type { Notification } from "#lib/types.ts";
 import { formatRelativeTime } from "#lib/utils/format.ts";
 import { page } from "$app/state";
@@ -15,8 +16,27 @@ import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
 
-// アクティビティへのいいねは、サーバーで同じ記録への分を1件にまとめてある（ページをまたいで数える。#664）
-const entries = $derived(data.notifications as Notification[]);
+// 「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）
+const firstPage = $derived({ items: data.notifications as Notification[], nextCursor: data.nextCursor });
+const list = createAppendedList<Notification>({
+	first: () => firstPage,
+	key: () => page.url.searchParams.get("before") ?? "",
+	position: (notif) => ({ createdAt: notif.created_at, id: notif.id }),
+	fetchPage: (cursor) => fetchListPage<Notification>("/api/notifications", cursor),
+});
+
+// アクティビティへのいいねは、サーバーで同じ記録への分を1件にまとめてある（ページをまたいで数える。#664）。
+// 足したあとに先頭のページが読み直されて、同じ記録への新しいいいねが先頭に入ったときは、
+// 足した分に残っている前のまとまりを出さない（同じ記録の行が2つ並ばないように）
+const entries = $derived.by(() => {
+	const seenActivities = new Set<string>();
+	return list.items.filter((notif) => {
+		if (notif.type !== "activity_like" || !notif.activity_id) return true;
+		if (seenActivities.has(notif.activity_id)) return false;
+		seenActivities.add(notif.activity_id);
+		return true;
+	});
+});
 
 // 既読化はページが実際に描画された後にだけ行う。server load で既読化すると、
 // hover プリロードやブラウザの先読みで load が走っただけで未読が消える（#242）。
@@ -73,8 +93,8 @@ function notificationLabel(type: string): string {
 		{#if entries.length === 0}
 			<div class="notifications-empty">
 				<p>
-					{#if data.nextCursor}
-						このページに出す通知はありません
+					{#if list.nextCursor}
+						ここまでに出す通知はありません
 					{:else}
 						{data.isContinuation ? "これより前の通知はありません" : "通知はまだありません"}
 					{/if}
@@ -224,10 +244,10 @@ function notificationLabel(type: string): string {
 				{/each}
 			</ul>
 		{/if}
-		{#if data.nextCursor}
-			<!-- 50件ずつ（#249）。ほかの一覧と同じ「さらに読み込む」で、より前の通知のページへ進む。
-				 まとめたいいねを省いてページが空になっても、続きがあれば出す（#664） -->
-			<a href={timelineCursorHref(page.url, data.nextCursor)} class="load-more-btn">さらに読み込む</a>
+		{#if list.nextCursor}
+			<!-- 50件ずつ（#249）。ほかの一覧と同じ「さらに読み込む」で、より前の通知を下に足す。
+				 まとめたいいねを省いて1件も出せなくても、続きがあれば出す（#664） -->
+			<LoadMoreButton loading={list.loading} failed={list.failed} onclick={list.loadMore} />
 		{/if}
 	</div>
 
@@ -257,22 +277,6 @@ function notificationLabel(type: string): string {
 	text-align: center;
 	color: var(--color-text-muted, #94a3b8);
 	font-size: 0.9rem;
-}
-
-/* プロフィールの一覧の「さらに読み込む」と同じ見た目 */
-.load-more-btn {
-	display: block;
-	padding: 14px 16px;
-	text-align: center;
-	font-size: 0.9rem;
-	font-weight: 500;
-	color: var(--color-accent);
-	text-decoration: none;
-	transition: background 0.12s;
-}
-
-.load-more-btn:hover {
-	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 
 .notification-list {

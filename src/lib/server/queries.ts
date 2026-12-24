@@ -2384,7 +2384,8 @@ export async function getHashtagPostsPage(
 export const FOLLOW_LIST_PAGE_SIZE = 50;
 
 export type FollowListPage = {
-	users: (ProfileSummary & { follow_state?: FollowState | null })[];
+	/** followed_at はフォローした日時（一覧の並びの位置。続きを下に足すときに使う） */
+	users: (ProfileSummary & { followed_at: string; follow_state?: FollowState | null })[];
 	nextCursor: TimelineCursor | null;
 };
 
@@ -2432,7 +2433,7 @@ export async function getFollowListPage(
 	const rows = (data ?? []) as unknown as FollowRow[];
 	const users = rows.flatMap((row) => {
 		const user = Array.isArray(row.user) ? row.user[0] : row.user;
-		return user && !blockedUserIds.has(user.id) ? [user] : [];
+		return user && !blockedUserIds.has(user.id) ? [{ ...user, followed_at: row.created_at }] : [];
 	});
 	const nextCursor = buildTimelineNextCursor(rows, limit, (row) => ({
 		createdAt: row.created_at,
@@ -2846,10 +2847,16 @@ async function getReactedPostsPage(
 	const sorted = ((rawPosts ?? []) as unknown as RawPost[]).sort(
 		(a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0),
 	);
+	const posts = await enrichPostsWithCounts(supabase, sorted, currentUserId, {
+		// 自分のブックマーク・いいねは自分で選んだ投稿なので、ミュートした人の投稿も出す
+		includeMutedUsers: ownerId === currentUserId,
+	});
+	// この一覧での並びの位置（ブックマーク・いいねした日時）を付ける。続きを下に足すときに使う
+	const listedAt = new Map(rows.map((row) => [row.post_id, row.created_at]));
 	return {
-		posts: await enrichPostsWithCounts(supabase, sorted, currentUserId, {
-			// 自分のブックマーク・いいねは自分で選んだ投稿なので、ミュートした人の投稿も出す
-			includeMutedUsers: ownerId === currentUserId,
+		posts: posts.map((post) => {
+			const at = listedAt.get(post.id);
+			return at ? { ...post, listed_at: at } : post;
 		}),
 		error: null,
 		nextCursor,

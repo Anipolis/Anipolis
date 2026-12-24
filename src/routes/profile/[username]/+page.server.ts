@@ -14,20 +14,20 @@ import {
 	upsertUserAnimeEntry,
 } from "#lib/server/actions.ts";
 import {
+	canViewProfileActivity,
+	getProfileActivityPage,
+	getProfilePostsPage,
+	isProfilePostsTab,
+} from "#lib/server/profile-lists.ts";
+import {
 	checkIsFollowing,
-	fillTimelinePage,
 	getAnimeRankingTrending,
-	getBookmarkedPostsPage,
 	getFavoriteAnime,
 	getFollowCounts,
 	getFollowRequestStatus,
-	getLikedPostsPage,
 	getOwnEntriesForAnime,
-	getProfileImagePostsPage,
 	getProfilePostCount,
-	getProfileTimelinePage,
 	getTrendingHashtags,
-	getUserActivityPage,
 	getUserAnimeList,
 	isBlockedByMe,
 	isMutedByMe,
@@ -74,52 +74,27 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 			? requestedTab
 			: "posts";
 	const cursor = parseTimelineCursor(url.searchParams);
-	const viewerId = user?.id ?? null;
+	// 一覧を見せる相手の決め方は、続きを下に足す入口（/api/users/[username]/timeline）と同じ（profile-lists.ts）
+	const viewer = { id: user?.id ?? null, isOwn, canViewContent };
 
 	const loadActiveList = async (): Promise<{ posts: Post[]; nextCursor: TimelineCursor | null }> => {
 		// 投稿の一覧は登録した人だけに見せる（マイリスト・アクティビティは投稿ではないので見せる）
-		if (!canViewContent || !user) return EMPTY_PAGE;
-		let page: { posts: Post[]; error: unknown | null; nextCursor: TimelineCursor | null };
-		if (activeTab === "posts") {
-			const repostContext = {
-				id: profile.id,
-				username: profile.username,
-				display_name: profile.display_name,
-				avatar_url: profile.avatar_url,
-			};
-			page = await fillTimelinePage(
-				(next) => getProfileTimelinePage(supabase, repostContext, viewerId, { cursor: next }),
-				cursor,
-			);
-		} else if (activeTab === "images") {
-			page = await fillTimelinePage(
-				(next) => getProfileImagePostsPage(supabase, profile.id, viewerId, { cursor: next }),
-				cursor,
-			);
-		} else if (activeTab === "likes" && isOwn) {
-			page = await getLikedPostsPage(supabase, profile.id, viewerId, cursor);
-		} else if (activeTab === "bookmarks" && isOwn) {
-			page = await getBookmarkedPostsPage(supabase, profile.id, cursor);
-		} else {
-			return EMPTY_PAGE;
-		}
+		if (!isProfilePostsTab(activeTab)) return EMPTY_PAGE;
+		const page = await getProfilePostsPage(supabase, profile, viewer, activeTab, cursor);
 		if (page.error) console.error(`[profile] ${activeTab} query failed:`, page.error);
-		return { posts: page.posts, nextCursor: page.nextCursor };
+		return { posts: page.items, nextCursor: page.nextCursor };
 	};
 
 	// アクティビティ（181）はマイリストと同じ相手に見せる。読めなかったときは null にして、「まだ無い」と見せない
-	const canViewList = canViewContent && (isOwn || profile.list_is_public);
+	const canViewList = canViewProfileActivity(profile, viewer);
 	const loadActivity = async (): Promise<{ items: MylistActivity[]; nextCursor: TimelineCursor | null } | null> => {
-		if (activeTab !== "activity" || !canViewList) return { items: [], nextCursor: null };
-		const page = await fillTimelinePage(
-			(next) => getUserActivityPage(supabase, profile.id, viewerId, next ? { before: next } : {}),
-			cursor,
-		);
+		if (activeTab !== "activity") return { items: [], nextCursor: null };
+		const page = await getProfileActivityPage(supabase, profile, viewer, cursor);
 		if (page.error) {
 			console.error("[profile] activity query failed:", page.error);
 			return null;
 		}
-		return { items: page.posts, nextCursor: page.nextCursor };
+		return { items: page.items, nextCursor: page.nextCursor };
 	};
 
 	const [activeList, postCount, followCounts, trendingResult, animeTrending, animeList, favoriteAnime, activity] =

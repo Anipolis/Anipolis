@@ -5,6 +5,7 @@ import { isReactionFailure } from "#lib/reaction-feedback.ts";
 import type { Post, ReactionType, ReactionUser } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import { goto } from "$app/navigation";
+import { announcePostDeleted } from "./post-deleted.ts";
 import { getRoomMuteTarget, type RoomMuteTarget } from "./room-mute.ts";
 
 /** Per-post interaction state shared by the timeline row and the detail layout. */
@@ -195,6 +196,8 @@ export class PostController {
 					return;
 				}
 				this.deleteModalOpen = false;
+				// 足した分を画面側で持つ一覧（「さらに読み込む」）は、読み直しでは消えないので知らせる
+				announcePostDeleted(this.post.id);
 				// 詳細ページで消したら親（ホーム）へ。履歴を置き換えて、戻るで消した投稿に戻らないようにする
 				if (location.pathname === `/posts/${this.post.id}`) {
 					await goto("/", { replaceState: true });

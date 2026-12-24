@@ -224,6 +224,8 @@ describe("getBookmarkedPostsPage / getLikedPostsPage（#243）", () => {
 		});
 		const result = await getLikedPostsPage(client, "viewer", "viewer");
 		expect(result.posts.map((p) => p.id)).toEqual(["old", "new"]);
+		// 一覧での並びの位置（いいねした日時）を付ける。続きを下に足すとき、先頭のページから押し出された行を見分ける
+		expect(result.posts.map((p) => p.listed_at)).toEqual([minute(0), minute(1)]);
 		expect(result.nextCursor).toBeNull();
 	});
 
