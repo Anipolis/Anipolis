@@ -345,8 +345,10 @@ function userName(group: ActivityGroup): string {
 .activity-cover--md {
 	width: 60px;
 }
+/* たたんだ並びは、入るかぎり 44px。幅が足りないとき（スマホで5作品以上）だけ、そろって縮む */
 .activity-cover--sm {
-	width: 44px;
+	flex: 0 1 44px;
+	min-width: 0;
 }
 .activity-cover img {
 	display: block;
@@ -421,6 +423,7 @@ function userName(group: ActivityGroup): string {
 	min-width: 0;
 }
 .activity-cover-more {
+	flex-shrink: 0;
 	padding-left: 2px;
 	font-size: 12px;
 	font-weight: 700;
@@ -459,11 +462,7 @@ function userName(group: ActivityGroup): string {
 	width: 14px;
 	height: 14px;
 }
-/* スマホでは表紙を小さくして、いいねの合計と「広げる」を1行に収める */
 @media (max-width: 640px) {
-	.activity-cover--sm {
-		width: 26px;
-	}
 	.activity-collapsed {
 		gap: 8px;
 	}
