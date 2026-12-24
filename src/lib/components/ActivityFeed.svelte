@@ -7,7 +7,8 @@ import UserAvatar from "./UserAvatar.svelte";
 
 /**
  * 「アクティビティ」（181）。タイムラインでは自分とフォロー中の人の（195）、プロフィールではその人のマイリストの動きを並べる。
- * 同じ人が同じステータスに続けて入れた分は1行にまとめ、まとまりは広げてから作品ごとにいいねする
+ * 同じ人が同じステータスに続けて入れた分は1行にまとめる。3作品までは最初から作品ごとの行を並べ、
+ * 4作品以上は表紙の並びにたたんで、広げてから作品ごとにいいねする
  * （まとまり全体へのいいねは、何に共感したのかが伝わらないため置かない）
  */
 interface Props {
@@ -29,6 +30,11 @@ function isOwn(item: MylistActivity): boolean {
 const groups = $derived(groupActivities(items));
 const expanded = new SvelteSet<string>();
 
+/**
+ * この数以上のまとまりは、表紙の並びにたたむ。3作品までは、たたんでも節約できる高さが小さく、
+ * 作品名・スコア・いいねが隠れて「広げる」を押す手間だけが増えるので、最初から並べる
+ */
+const COLLAPSE_FROM = 4;
 /** このまとまりの表紙を並べる数（残りは「+3」） */
 const PREVIEW_COVERS = 5;
 
@@ -168,6 +174,7 @@ function userName(group: ActivityGroup): string {
 	{#each groups as group (group.key)}
 		{@const first = group.items[0]}
 		{@const isGroup = group.items.length > 1}
+		{@const collapsible = group.items.length >= COLLAPSE_FROM}
 		{@const isOpen = expanded.has(group.key)}
 		{#if first}
 			<li class="activity-item">
@@ -201,6 +208,12 @@ function userName(group: ActivityGroup): string {
 
 					{#if !isGroup}
 						{@render animeRow(first)}
+					{:else if !collapsible}
+						<div class="activity-expanded">
+							{#each group.items as item (item.id)}
+								{@render animeRow(item)}
+							{/each}
+						</div>
 					{:else if isOpen}
 						<div class="activity-expanded">
 							{#each group.items as item (item.id)}
@@ -345,8 +358,10 @@ function userName(group: ActivityGroup): string {
 .activity-cover--md {
 	width: 60px;
 }
+/* たたんだ並びは、入るかぎり 44px。幅が足りないとき（スマホで5作品以上）だけ、そろって縮む */
 .activity-cover--sm {
-	width: 44px;
+	flex: 0 1 44px;
+	min-width: 0;
 }
 .activity-cover img {
 	display: block;
@@ -421,6 +436,7 @@ function userName(group: ActivityGroup): string {
 	min-width: 0;
 }
 .activity-cover-more {
+	flex-shrink: 0;
 	padding-left: 2px;
 	font-size: 12px;
 	font-weight: 700;
@@ -459,11 +475,7 @@ function userName(group: ActivityGroup): string {
 	width: 14px;
 	height: 14px;
 }
-/* スマホでは表紙を小さくして、いいねの合計と「広げる」を1行に収める */
 @media (max-width: 640px) {
-	.activity-cover--sm {
-		width: 26px;
-	}
 	.activity-collapsed {
 		gap: 8px;
 	}
