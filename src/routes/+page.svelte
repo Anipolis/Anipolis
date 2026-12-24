@@ -1,20 +1,26 @@
 <script lang="ts">
+import type { MylistActivity } from "#lib/activity.ts";
+import { createAppendedList, type ListPage } from "#lib/appended-list.svelte.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import CloseButton from "#lib/components/CloseButton.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
 import LiveRoomsStrip from "#lib/components/LiveRoomsStrip.svelte";
+import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import PostCardSkeleton from "#lib/components/PostCardSkeleton.svelte";
 import PostComposer, { type ComposerStatus } from "#lib/components/PostComposer.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
+import { deletedPostId, POST_DELETED_EVENT } from "#lib/components/post/post-deleted.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import TimelineLiveRun from "#lib/components/TimelineLiveRun.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import WelcomeCard from "#lib/components/WelcomeCard.svelte";
 import { createLatestResolved } from "#lib/latest-resolved.svelte.ts";
 import { composeOpen } from "#lib/stores/compose.ts";
+import type { TimelineCursor } from "#lib/timeline-cursor.ts";
+import type { Post } from "#lib/types.ts";
 import { groupLiveRuns } from "#lib/utils/live-runs.ts";
 import { replaceState } from "$app/navigation";
 import type { PageProps } from "./$types";
@@ -143,11 +149,44 @@ function markInitialValuesSpent() {
 	initialValuesSpent = true;
 }
 
-function loadMoreHref(lastCreatedAt: string, lastPostId: string): string {
-	const base = TAB_HREFS[data.tab];
-	const separator = base.includes("?") ? "&" : "?";
-	return `${base}${separator}before=${encodeURIComponent(lastCreatedAt)}&before_id=${encodeURIComponent(lastPostId)}`;
+// 「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。
+// 先頭のページは load が返し、足した分は画面側で持つ。投稿や削除のあとの読み直しで取り直すのは先頭だけ
+const listKey = () => `${data.user?.id ?? ""}:${data.tab}:${data.before ?? ""}`;
+
+/** 続きの1ページ（一覧だけ。右の列や投稿欄の分は取らない） */
+async function fetchMore<T>(tab: "all" | "following" | "activity", cursor: TimelineCursor): Promise<ListPage<T>> {
+	const params = new URLSearchParams({ tab, before: cursor.createdAt, before_id: cursor.id });
+	const response = await fetch(`/api/timeline?${params}`);
+	if (!response.ok) throw new Error(`timeline ${response.status}`);
+	return (await response.json()) as ListPage<T>;
 }
+
+const postsFirstPage = $derived(
+	timeline.value ? { items: timeline.value.posts, nextCursor: timeline.value.nextCursor } : null,
+);
+const postList = createAppendedList<Post>({
+	first: () => postsFirstPage,
+	key: listKey,
+	// フォロー中では、リポストはリポストされた時刻の位置に並ぶ
+	position: (post) => ({ createdAt: post.repost_context?.created_at ?? post.created_at, id: post.id }),
+	fetchPage: (cursor) => fetchMore<Post>(data.tab === "following" ? "following" : "all", cursor),
+});
+const activityList = createAppendedList<MylistActivity>({
+	first: () => activity.value,
+	key: listKey,
+	position: (item) => ({ createdAt: item.created_at, id: item.id }),
+	fetchPage: (cursor) => fetchMore<MylistActivity>("activity", cursor),
+});
+
+// 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
+$effect(() => {
+	const onDeleted = (event: Event) => {
+		const id = deletedPostId(event);
+		if (id) postList.remove(id);
+	};
+	window.addEventListener(POST_DELETED_EVENT, onDeleted);
+	return () => window.removeEventListener(POST_DELETED_EVENT, onDeleted);
+});
 
 $effect(() => {
 	if (!homeSidebarSlot) return;
@@ -297,7 +336,7 @@ $effect(() => {
 					<span>読み込み中…</span>
 				</div>
 			{:else}
-				{@const page = activity.value}
+				{@const page = activityList}
 				{#if data.before}
 					<a href={TAB_HREFS.activity} class="timeline-back-link">← 新しいアクティビティに戻る</a>
 				{/if}
@@ -311,9 +350,7 @@ $effect(() => {
 				{:else}
 					<ActivityFeed items={page.items} canLike={Boolean(data.profile)} viewerId={data.user?.id} />
 					{#if page.nextCursor}
-						<a href={loadMoreHref(page.nextCursor.createdAt, page.nextCursor.id)} class="load-more-btn">
-							さらに読み込む
-						</a>
+						<LoadMoreButton loading={page.loading} failed={page.failed} onclick={page.loadMore} />
 					{/if}
 				{/if}
 			{/if}
@@ -337,8 +374,8 @@ $effect(() => {
 					<PostCardSkeleton />
 				{/each}
 			{:else}
-				{@const posts = timeline.value.posts}
-				{@const nextCursor = timeline.value.nextCursor}
+				{@const posts = postList.items}
+				{@const nextCursor = postList.nextCursor}
 				{#if data.before}
 					<a href={TAB_HREFS[data.tab]} class="timeline-back-link">← 新しい投稿に戻る</a>
 				{/if}
@@ -373,9 +410,11 @@ $effect(() => {
 						{/if}
 					{/each}
 					{#if nextCursor}
-						<a href={loadMoreHref(nextCursor.createdAt, nextCursor.id)} class="load-more-btn">
-							さらに読み込む
-						</a>
+						<LoadMoreButton
+							loading={postList.loading}
+							failed={postList.failed}
+							onclick={postList.loadMore}
+						/>
 					{/if}
 				{/if}
 			{/if}
@@ -736,21 +775,6 @@ $effect(() => {
 	border-bottom: 1px solid var(--color-border);
 }
 .timeline-back-link:hover {
-	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-}
-
-.load-more-btn {
-	display: block;
-	padding: 14px 16px;
-	text-align: center;
-	font-size: 0.9rem;
-	font-weight: 500;
-	color: var(--color-accent);
-	text-decoration: none;
-	border-top: 1px solid var(--color-border);
-	transition: background 0.12s;
-}
-.load-more-btn:hover {
 	background: color-mix(in srgb, var(--color-accent) 6%, transparent);
 }
 </style>

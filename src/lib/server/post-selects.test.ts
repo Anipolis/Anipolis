@@ -11,9 +11,16 @@ describe("buildPostCardSelect の CW（#317）", () => {
 	});
 
 	it("ホームのフォールバックにも CW を外した取得を残さない", () => {
-		const home = readFileSync(new URL("../../routes/+page.server.ts", import.meta.url), "utf8");
+		// ホームの先頭のページ（load）も、続きのページ（/api/timeline）も、取得は home-timeline.ts を通る
+		const home = readFileSync(new URL("./home-timeline.ts", import.meta.url), "utf8");
 		expect(home).not.toMatch(/cwAnime:/);
 		expect(home).toMatch(/POSTS_SELECT_WITH_EXCHANGE = buildPostCardSelect\(\{ exchangeShare: true \}\)/);
 		expect(home).toMatch(/POSTS_SELECT_BASE = buildPostCardSelect\(\{ exchangeShare: false \}\)/);
+		// load と API に、別の取得を書き足していない
+		for (const route of ["../../routes/+page.server.ts", "../../routes/api/timeline/+server.ts"]) {
+			const source = readFileSync(new URL(route, import.meta.url), "utf8");
+			expect(source).not.toMatch(/buildPostCardSelect|cwAnime:/);
+			expect(source).toMatch(/getHomePostsPage/);
+		}
 	});
 });

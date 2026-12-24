@@ -10,17 +10,13 @@ import {
 	toggleRepostAction,
 } from "#lib/server/actions.ts";
 import { episodeRoomPostFailure, resolveComposerEpisodeRoom } from "#lib/server/episode-room-page.ts";
+import { getHomeActivityPage, getHomePostsPage } from "#lib/server/home-timeline.ts";
 import { getLiveRoomCards } from "#lib/server/live-rooms.ts";
-import { buildPostCardSelect } from "#lib/server/post-selects.ts";
 import {
-	fillTimelinePage,
 	getAnime,
 	getAnimeExchangeShareForUser,
 	getAnimeRankingTrending,
-	getFollowingActivity,
-	getFollowingTimelinePosts,
 	getFollowSuggestions,
-	getHomeTimelinePosts,
 	getUserAnimeList,
 	type TimelineCursor,
 } from "#lib/server/queries.ts";
@@ -30,10 +26,6 @@ import { parseTimelineCursor } from "#lib/timeline-cursor.ts";
 import type { AnimeExchangeShare, FollowSuggestion, Post } from "#lib/types.ts";
 import { isWithinWelcomePeriod } from "#lib/welcome.ts";
 import type { Actions, PageServerLoad } from "./$types";
-
-// どちらも CW を含む。CW を外したフォールバックはネタバレ本文を出してしまうので用意しない（#317）
-const POSTS_SELECT_WITH_EXCHANGE = buildPostCardSelect({ exchangeShare: true });
-const POSTS_SELECT_BASE = buildPostCardSelect({ exchangeShare: false });
 
 /** はじめての人への案内（WelcomeCard）。suggestions は、誰もフォローしていない人へのフォローのおすすめ */
 interface HomeWelcome {
@@ -57,59 +49,26 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const shareCollectionId = url.searchParams.get("share_collection");
 	// before / before_id は PostgREST のフィルタに埋め込むので、形を厳密に確かめる（#243）
 	const before = parseTimelineCursor(url.searchParams);
-	// 続きの有無（nextCursor）はミュート除外前の取得行から決める。除外後の件数で判定すると
-	// ミュートで減ったページが「続きなし」になり、古い投稿へ進めなくなる（#35）。
 	type TimelinePage = { posts: Post[]; nextCursor: TimelineCursor | null };
-	// 1ページ分（除外前 50 件）を取る。交換シェアの列で失敗したら、その列なしで取り直す
-	const fetchTimelineBatch = async (cursor: TimelineCursor | undefined) => {
-		if (tab === "following" && user) {
-			let lastError: unknown = null;
-			for (const select of [POSTS_SELECT_WITH_EXCHANGE, POSTS_SELECT_BASE]) {
-				const result = await getFollowingTimelinePosts(supabase, user.id, {
-					select,
-					limit: 50,
-					...(cursor ? { before: cursor.createdAt, beforeId: cursor.id } : {}),
-				});
-				if (!result.error) return result;
-				lastError = result.error;
-			}
-			console.error("following timeline posts query failed for all select fallbacks");
-			return { posts: [], error: lastError, nextCursor: null };
-		}
-
-		const result = await getHomeTimelinePosts(supabase, user?.id ?? null, {
-			select: POSTS_SELECT_WITH_EXCHANGE,
-			limit: 50,
-			...(cursor ? { cursor } : {}),
-		});
-		if (!result.error) return result;
-
-		const baseFallback = await getHomeTimelinePosts(supabase, user?.id ?? null, {
-			select: POSTS_SELECT_BASE,
-			limit: 50,
-			...(cursor ? { cursor } : {}),
-		});
-		if (baseFallback.error) console.error("home posts query failed:", baseFallback.error);
-		return baseFallback;
-	};
 	const fetchTimeline = async (): Promise<TimelinePage> => {
-		// ミュートで数件しか残らないページは、続きを取り足して埋める
-		const page = await fillTimelinePage(fetchTimelineBatch, before);
+		const page = await getHomePostsPage(
+			supabase,
+			user?.id ?? null,
+			tab === "following" ? "following" : "all",
+			before,
+		);
 		// 取得の失敗を「投稿がありません」と見せない。Promise を失敗させ、画面の再読み込みの表示に任せる（#262）
 		if (page.error) failQuery(`homeTimeline:${tab}`, page.error);
-		return { posts: page.posts, nextCursor: page.nextCursor };
+		return { posts: page.items, nextCursor: page.nextCursor };
 	};
 
-	// アクティビティ（181）: フォロー中の人のマイリストの動き。ミュートで減ったページは投稿と同じく取り足す
+	// アクティビティ（181）: フォロー中の人のマイリストの動き
 	type ActivityPage = { items: MylistActivity[]; nextCursor: TimelineCursor | null };
 	const fetchActivity = async (): Promise<ActivityPage> => {
 		if (!user) return { items: [], nextCursor: null };
-		const page = await fillTimelinePage(
-			(cursor) => getFollowingActivity(supabase, user.id, cursor ? { before: cursor } : {}),
-			before,
-		);
+		const page = await getHomeActivityPage(supabase, user.id, before);
 		if (page.error) failQuery("homeTimeline:activity", page.error);
-		return { items: page.posts, nextCursor: page.nextCursor };
+		return { items: page.items, nextCursor: page.nextCursor };
 	};
 
 	const buildExchangeInitialContent = (_exchangeShare: AnimeExchangeShare | null) =>
