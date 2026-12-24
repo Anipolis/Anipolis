@@ -28,13 +28,17 @@ interface AppendedListOptions<T> {
  * - 先頭のページが読み直されて新しい行が入ると、前の先頭ページの末尾は50件の外へ押し出される。
  *   足した分とのあいだに穴が空かないよう、押し出された行（新しい先頭ページの続きの目印より古いもの）を引き継ぐ。
  *   目印より新しいのに新しい先頭ページに無い行は、消えた（削除・非表示）ものなので引き継がない。
+ *   足した分の中の行も、新しい先頭ページの範囲に入ったら手放す（先頭ページにあればそちらを出し、無ければ消えた行）。
+ * - 最初の「さらに読み込む」を押した時点で、続きの目印を固定する。応答が届く前に先頭のページがずれても、
+ *   押し出された行を引き継げるようにするため（固定しないと、ずれた分だけ穴が空く）。
  * - 足した分の中の行が消えたとき（自分で削除したなど）は、remove で外す。
  * - 読み込みの途中で別の一覧に切り替わったら、遅れて届いた結果は捨てる。
  */
 export function createAppendedList<T extends { id: string }>(options: AppendedListOptions<T>) {
 	// 先頭のページより後ろに並べる行（押し出された行 → 足したページの順）
 	let older = $state.raw<T[]>([]);
-	// 足したページの続きの目印。undefined は、まだ1ページも足していない（先頭のページの目印を使う）
+	// 足した分の続きの目印。undefined は、まだ一度も足そうとしていない（先頭のページの目印を使う）。
+	// 最初に押した時点で、そのとき使う目印に固定する（読み込み中・失敗のあいだも、先頭のページのずれに引きずられない）
 	let olderCursor = $state.raw<TimelineCursor | null | undefined>(undefined);
 	let loading = $state(false);
 	let failed = $state(false);
@@ -63,7 +67,7 @@ export function createAppendedList<T extends { id: string }>(options: AppendedLi
 			if (!first || first === lastFirst) return;
 			const previous = lastFirst;
 			lastFirst = first;
-			// まだ足していなければ、先頭のページだけで続きの目印まで揃っている
+			// まだ足そうとしていなければ、先頭のページだけで続きの目印まで揃っている
 			if (!previous || olderCursor === undefined) return;
 			const boundary = first.nextCursor;
 			if (!boundary) {
@@ -72,13 +76,18 @@ export function createAppendedList<T extends { id: string }>(options: AppendedLi
 				olderCursor = null;
 				return;
 			}
+			// 新しい先頭ページの続きの目印より古い行だけを、後ろに並べる
+			const isBeyond = (item: T) => compareTimelineDesc(options.position(item), boundary) > 0;
 			const fresh = new Set(first.items.map((item) => item.id));
+			// 足した分のうち、新しい先頭ページの範囲に入った行は手放す。先頭ページにあればそちらを出す。
+			// 無ければ、ほかの人の削除や非表示で消えた行（残すと、次の読み直しで出てきてしまう）
+			const kept = older.filter(isBeyond);
+			const held = new Set(kept.map((item) => item.id));
 			const pushedOut = previous.items.filter(
-				(item) => !fresh.has(item.id) && compareTimelineDesc(options.position(item), boundary) > 0,
+				(item) => !fresh.has(item.id) && !held.has(item.id) && isBeyond(item),
 			);
-			if (pushedOut.length === 0) return;
-			const held = new Set(older.map((item) => item.id));
-			older = [...pushedOut.filter((item) => !held.has(item.id)), ...older];
+			if (pushedOut.length === 0 && kept.length === older.length) return;
+			older = [...pushedOut, ...kept];
 		});
 	});
 
@@ -103,6 +112,8 @@ export function createAppendedList<T extends { id: string }>(options: AppendedLi
 		const startedIn = generation;
 		loading = true;
 		failed = false;
+		// 最初に押した時点の目印に固定する（応答が届く前に先頭のページがずれても、押し出された行を引き継ぐ）
+		if (olderCursor === undefined) olderCursor = cursor;
 		try {
 			const page = await options.fetchPage(cursor);
 			if (startedIn !== generation) return;

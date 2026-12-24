@@ -84,6 +84,56 @@ describe("続きを下に足していく一覧", () => {
 		cleanup();
 	});
 
+	it("足した行が先頭のページに繰り上がったあとで消えたら、足した分からも出てこない", async () => {
+		const { state, ids, list, cleanup } = setup(page(10, 8), async () => page(7, 5));
+		await list.loadMore();
+
+		// p009 が消えて p007 が先頭のページに繰り上がる
+		state.first = { items: [row(10), row(8), row(7)], nextCursor: cursorOf(row(7)) };
+		flushSync();
+		expect(ids()).toEqual(["p010", "p008", "p007", "p006", "p005"]);
+
+		// その p007 も、ほかの人の削除で消えた（先頭のページは p010・p008・p006）
+		state.first = { items: [row(10), row(8), row(6)], nextCursor: cursorOf(row(6)) };
+		flushSync();
+		expect(ids()).toEqual(["p010", "p008", "p006", "p005"]);
+		cleanup();
+	});
+
+	it("最初の読み込みが届く前に先頭のページがずれても、押し出された行を落とさない", async () => {
+		let resolve!: (value: ListPage<Row>) => void;
+		const fetchPage = vi.fn(() => new Promise<ListPage<Row>>((done) => (resolve = done)));
+		const { state, list, ids, cleanup } = setup(page(10, 8), fetchPage);
+		const pending = list.loadMore();
+
+		// 応答の前に p011 が入り、p008 が先頭のページの外へ押し出された
+		state.first = page(11, 9);
+		flushSync();
+		// 続きは、押した時点の目印（p008 より前）から取っている
+		resolve(page(7, 5));
+		await pending;
+		expect(fetchPage).toHaveBeenCalledWith(cursorOf(row(8)));
+		expect(ids()).toEqual(["p011", "p010", "p009", "p008", "p007", "p006", "p005"]);
+		cleanup();
+	});
+
+	it("最初の読み込みに失敗しても、押した時点の目印から押し直せる", async () => {
+		const fetchPage = vi
+			.fn<(cursor: TimelineCursor) => Promise<ListPage<Row>>>()
+			.mockRejectedValueOnce(new Error("503"))
+			.mockResolvedValueOnce(page(7, 5));
+		const { state, list, ids, cleanup } = setup(page(10, 8), fetchPage);
+		await list.loadMore();
+		state.first = page(11, 9);
+		flushSync();
+		expect(ids()).toEqual(["p011", "p010", "p009", "p008"]);
+
+		await list.loadMore();
+		expect(fetchPage).toHaveBeenLastCalledWith(cursorOf(row(8)));
+		expect(ids()).toEqual(["p011", "p010", "p009", "p008", "p007", "p006", "p005"]);
+		cleanup();
+	});
+
 	it("まだ足していないときは、読み直しで前のページの行を引き継がない", () => {
 		const { state, ids, cleanup } = setup(page(10, 8), async () => page(7, 5));
 		state.first = page(11, 9);
