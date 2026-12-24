@@ -2076,16 +2076,16 @@ textarea {
 	margin-left: 0;
 }
 
+/* 返信・リポスト・いいねは、重ねたときにアイコンの色だけを変える。背景は付けない
+   （いいねは押したときの輪の動きと重なるので背景が無い。ほかもそれにそろえる） */
 .post-reply-btn:hover {
 	color: var(--color-accent);
-	background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 	text-decoration: none;
 }
 
 /* 繝ｪ繝昴せ繝・*/
 .post-repost-btn:not(:disabled):hover {
 	color: #22c55e;
-	background: rgba(34, 197, 94, 0.1);
 }
 
 .post-repost-btn.active {
@@ -2351,10 +2351,6 @@ textarea {
 	background: none;
 }
 
-.post-reply-btn.reaction-icon-hitbox:hover::before {
-	background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
 .post-repost-count.reaction-count-hitbox:hover {
 	color: #22c55e;
 	background: rgba(34, 197, 94, 0.1);
@@ -2363,10 +2359,6 @@ textarea {
 .post-like-count.reaction-count-hitbox:hover {
 	color: #f43f5e;
 	background: rgba(244, 63, 94, 0.1);
-}
-
-.post-repost-btn.reaction-icon-hitbox:not(:disabled):hover::before {
-	background: rgba(34, 197, 94, 0.1);
 }
 
 .post-bookmark-btn.reaction-icon-hitbox:not(:disabled):hover::before {
