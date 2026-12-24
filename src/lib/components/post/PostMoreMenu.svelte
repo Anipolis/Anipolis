@@ -276,11 +276,12 @@ function handleKeydown(event: KeyboardEvent) {
 	background: none;
 	color: var(--color-text-muted);
 	cursor: pointer;
+	transition: color 0.15s;
 }
+/* 重ねたとき・開いている間は、記号を本文の色に一段濃くするだけ。青と背景は付けない（青は返信の色） */
 .post-more-btn:hover,
 .post-more-btn[aria-expanded="true"] {
-	color: var(--color-accent);
-	background: var(--accent-muted);
+	color: var(--color-text);
 }
 .post-more-btn [class^="i-lucide"] {
 	width: 16px;
