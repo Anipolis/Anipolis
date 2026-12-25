@@ -77,12 +77,17 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	// 一覧を見せる相手の決め方は、続きを下に足す入口（/api/users/[username]/timeline）と同じ（profile-lists.ts）
 	const viewer = { id: user?.id ?? null, isOwn, canViewContent };
 
-	const loadActiveList = async (): Promise<{ posts: Post[]; nextCursor: TimelineCursor | null }> => {
+	const loadActiveList = async (): Promise<{
+		posts: Post[];
+		nextCursor: TimelineCursor | null;
+		failed?: boolean;
+	}> => {
 		// 投稿の一覧は登録した人だけに見せる（マイリスト・アクティビティは投稿ではないので見せる）
 		if (!isProfilePostsTab(activeTab)) return EMPTY_PAGE;
 		const page = await getProfilePostsPage(supabase, profile, viewer, activeTab, cursor);
 		if (page.error) console.error(`[profile] ${activeTab} query failed:`, page.error);
-		return { posts: page.items, nextCursor: page.nextCursor };
+		// 読めなかったことも渡す（「まだ投稿がありません」と見せない。足した分も捨てない）
+		return { posts: page.items, nextCursor: page.nextCursor, failed: page.error != null };
 	};
 
 	// アクティビティ（181）はマイリストと同じ相手に見せる。読めなかったときは null にして、「まだ無い」と見せない
@@ -140,6 +145,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		// 開いているタブ（投稿・画像・いいね・ブックマーク）の一覧と、その続きの目印
 		listPosts: activeList.posts,
 		listNextCursor: activeList.nextCursor,
+		listFailed: activeList.failed === true,
 		postCount,
 		isOwn,
 		canViewContent,

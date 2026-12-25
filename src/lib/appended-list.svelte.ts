@@ -24,7 +24,10 @@ export async function fetchListPage<T>(
 }
 
 interface AppendedListOptions<T> {
-	/** 先頭のページ（load の結果）。まだ読めていなければ null */
+	/**
+	 * 先頭のページ（load の結果）。まだ読めていない・読み直しに失敗したときは null を返す。
+	 * 失敗を空のページ（nextCursor: null）で返すと、「最後まで届いた」と取り違えて足した分を捨ててしまう
+	 */
 	first: () => ListPage<T> | null;
 	/** 別の一覧に切り替わったら変わる値（タブ・アカウント）。変わったら、足した分を捨てる */
 	key: () => string;
@@ -46,6 +49,10 @@ interface AppendedListOptions<T> {
  *   足した分の中の行も、新しい先頭ページの範囲に入ったら手放す（先頭ページにあればそちらを出し、無ければ消えた行）。
  * - 最初の「さらに読み込む」を押した時点で、続きの目印を固定する。応答が届く前に先頭のページがずれても、
  *   押し出された行を引き継げるようにするため（固定しないと、ずれた分だけ穴が空く）。
+ * - 先頭のページの読み直しに失敗したとき（first が null）は、足した分と続きの目印を持ったまま待つ。
+ *   次に読めたとき、そこから続ける。
+ * - 新しい先頭のページが最後まで届いたら（nextCursor が null）、「まだ足していない」状態に戻す。
+ *   あとで行が増えて先頭のページに続きができたら、その目印からまた足せる。
  * - 足した分の中の行が消えたとき（自分で削除したなど）は、remove で外す。
  * - 読み込みの途中で別の一覧に切り替わったら、遅れて届いた結果は捨てる。
  */
@@ -86,9 +93,14 @@ export function createAppendedList<T extends { id: string }>(options: AppendedLi
 			if (!previous || olderCursor === undefined) return;
 			const boundary = first.nextCursor;
 			if (!boundary) {
-				// 新しい先頭のページが最後まで届いた。後ろに並べるものは無い
+				// 新しい先頭のページが最後まで届いた。後ろに並べるものは無いので、まだ足していない状態に戻す
+				// （null のまま固定すると、あとで先頭のページに続きができても「さらに読み込む」が戻らない）。
+				// 読み込みの途中なら、その結果は古い並びのものなので捨てる
+				generation += 1;
 				older = [];
-				olderCursor = null;
+				olderCursor = undefined;
+				loading = false;
+				failed = false;
 				return;
 			}
 			// 新しい先頭ページの続きの目印より古い行だけを、後ろに並べる

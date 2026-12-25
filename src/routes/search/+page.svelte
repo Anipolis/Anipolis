@@ -21,7 +21,8 @@ let queryInput = $derived(data.query);
 
 // 「最新」「画像」の「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。
 // 検索語やタブが変わったら、足した分を捨てる。「関連度順」は上限までで止めるので続きは無い
-const postsFirstPage = $derived({ items: data.posts, nextCursor: data.postsNextCursor });
+// 読み直しに失敗したときは null にして、足した分を持ったまま待つ（空のページを「最後まで届いた」と取り違えない）
+const postsFirstPage = $derived(data.postsFailed ? null : { items: data.posts, nextCursor: data.postsNextCursor });
 const postList = createAppendedList<Post>({
 	first: () => postsFirstPage,
 	key: () => `${data.query}:${data.tab}:${page.url.searchParams.get("before") ?? ""}`,
