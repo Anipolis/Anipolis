@@ -4626,22 +4626,16 @@ async function fetchReceivedExchangeEntries(
 	supabase: SupabaseClient<Database>,
 	entryIds: string[],
 ): Promise<Map<string, ReceivedExchangeEntry> | null> {
-	// 型ファイルは本番の DB から作る。227 を本番に流して型を作り直すまで、この関数は型に入っていない
-	const untyped = supabase as unknown as {
-		rpc: (
-			fn: string,
-			args: Record<string, unknown>,
-		) => PromiseLike<{ data: unknown; error: PostgrestError | null }>;
-	};
 	const result = new Map<string, ReceivedExchangeEntry>();
 	for (let i = 0; i < entryIds.length; i += RECEIVED_EXCHANGE_BATCH_SIZE) {
-		const { data, error } = await untyped.rpc("get_received_anime_exchange_entries", {
+		const { data, error } = await supabase.rpc("get_received_anime_exchange_entries", {
 			p_entry_ids: entryIds.slice(i, i + RECEIVED_EXCHANGE_BATCH_SIZE),
 		});
 		if (error || !Array.isArray(data)) {
 			if (error) logQueryFailure("fetchReceivedExchangeEntries", error);
 			return null;
 		}
+		// 生成された型は comment を string としているが、実際は NULL も返る。値はその場で確かめる
 		const rows = data as Record<string, unknown>[];
 		const animeIds = [...new Set(rows.map((row) => Number(row["anime_id"])).filter((id) => Number.isFinite(id)))];
 		if (animeIds.length === 0) continue;
