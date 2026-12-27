@@ -6,7 +6,7 @@ import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 
 /**
- * トレード1回ぶんの結果。渡した作品と届いた作品を左右に並べ（何と何を換えたかが一目で分かる）、
+ * アニメボトル1回ぶんの結果。流した作品と届いた作品を左右に並べ（何を流して何が届いたかが一目で分かる）、
  * どちらもアニメ一覧と同じカード（スコアとマイリストのボタン付き）で出す。
  * メッセージと主観タグは、広いときはカードの横、狭いときは下に全文で出す。
  * actions（「結果をシェアする」など）は、メッセージの長さによらず、いつも枠の右下に置く
@@ -50,52 +50,52 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	/>
 {/snippet}
 
-<article class="trade-result">
+<article class="bottle-result">
 	{#if date}
-		<time class="trade-result-date">{date}</time>
+		<time class="bottle-result-date">{date}</time>
 	{/if}
 
-	<div class="trade-result-layout">
-		<div class="trade-result-pair">
-			<div class="trade-result-side">
-				<p class="trade-result-label">渡した作品</p>
+	<div class="bottle-result-layout">
+		<div class="bottle-result-pair">
+			<div class="bottle-result-side">
+				<p class="bottle-result-label">流した作品</p>
 				{@render card(exchange.offered_anime)}
 			</div>
-			<span class="trade-result-arrow i-lucide-arrow-right" aria-hidden="true"></span>
-			<div class="trade-result-side">
-				<p class="trade-result-label trade-result-label--received">届いた作品</p>
+			<span class="bottle-result-arrow i-lucide-arrow-right" aria-hidden="true"></span>
+			<div class="bottle-result-side">
+				<p class="bottle-result-label bottle-result-label--received">届いた作品</p>
 				{#if received}
 					{@render card(received)}
 				{:else}
-					<p class="trade-result-empty">届いた作品の記録がありません</p>
+					<p class="bottle-result-empty">届いた作品の記録がありません</p>
 				{/if}
 			</div>
 		</div>
 
 		{#if hasBody}
-			<div class="trade-result-body">
+			<div class="bottle-result-body">
 				{#if hasReceivedNote}
-					<div class="trade-result-note">
-						<p class="trade-result-label">届いたメッセージ</p>
+					<div class="bottle-result-note">
+						<p class="bottle-result-label">届いたメッセージ</p>
 						{#if exchange.received_comment}
-							<p class="trade-result-message">{exchange.received_comment}</p>
+							<p class="bottle-result-message">{exchange.received_comment}</p>
 						{/if}
 						<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} />
 					</div>
 				{/if}
 
 				{#if hasOwnNote}
-					<div class="trade-result-note">
-						<p class="trade-result-label">あなたのメッセージ</p>
+					<div class="bottle-result-note">
+						<p class="bottle-result-label">あなたのメッセージ</p>
 						{#if exchange.comment}
-							<p class="trade-result-message trade-result-message--own">{exchange.comment}</p>
+							<p class="bottle-result-message bottle-result-message--own">{exchange.comment}</p>
 						{/if}
 						<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
 					</div>
 				{/if}
 
 				{#if actions}
-					<div class="trade-result-actions">
+					<div class="bottle-result-actions">
 						{@render actions()}
 					</div>
 				{/if}
@@ -105,11 +105,11 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 </article>
 
 <style>
-.trade-result {
-	--trade-arrow-size: 20px;
-	--trade-pair-gap: 8px;
-	--trade-label-height: 20px;
-	--trade-label-gap: 6px;
+.bottle-result {
+	--bottle-arrow-size: 20px;
+	--bottle-pair-gap: 8px;
+	--bottle-label-height: 20px;
+	--bottle-label-gap: 6px;
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
@@ -120,12 +120,12 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	container-type: inline-size;
 }
 
-.trade-result-date {
+.bottle-result-date {
 	color: var(--color-text-muted);
 	font-size: 0.78rem;
 }
 
-.trade-result-layout {
+.bottle-result-layout {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
@@ -133,52 +133,52 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 }
 
 /* 2枚のカードと、その間の矢印 */
-.trade-result-pair {
+.bottle-result-pair {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) var(--trade-arrow-size) minmax(0, 1fr);
-	gap: var(--trade-pair-gap);
+	grid-template-columns: minmax(0, 1fr) var(--bottle-arrow-size) minmax(0, 1fr);
+	gap: var(--bottle-pair-gap);
 	align-items: start;
 	container-type: inline-size;
 }
 
-.trade-result-side {
+.bottle-result-side {
 	display: flex;
 	flex-direction: column;
-	gap: var(--trade-label-gap);
+	gap: var(--bottle-label-gap);
 	min-width: 0;
 }
 
-.trade-result-label {
+.bottle-result-label {
 	margin: 0;
-	height: var(--trade-label-height);
+	height: var(--bottle-label-height);
 	color: var(--color-text-muted);
 	font-size: 0.78rem;
 	font-weight: 700;
-	line-height: var(--trade-label-height);
+	line-height: var(--bottle-label-height);
 	white-space: nowrap;
 }
 
-.trade-result-label--received {
+.bottle-result-label--received {
 	color: var(--color-text);
 }
 
 /* 矢印は画像（幅の 1.414 倍の高さ）の真ん中の高さに置く */
-.trade-result-arrow {
-	width: var(--trade-arrow-size);
-	height: var(--trade-arrow-size);
+.bottle-result-arrow {
+	width: var(--bottle-arrow-size);
+	height: var(--bottle-arrow-size);
 	margin-top: calc(
-		var(--trade-label-height) +
-		var(--trade-label-gap) +
-		(100cqw - var(--trade-arrow-size) - var(--trade-pair-gap) * 2) /
+		var(--bottle-label-height) +
+		var(--bottle-label-gap) +
+		(100cqw - var(--bottle-arrow-size) - var(--bottle-pair-gap) * 2) /
 		2 *
 		1.414 / 2 -
-		var(--trade-arrow-size) /
+		var(--bottle-arrow-size) /
 		2
 	);
 	color: var(--color-text-muted);
 }
 
-.trade-result-empty {
+.bottle-result-empty {
 	margin: 0;
 	color: var(--color-text-muted);
 	font-size: 0.88rem;
@@ -186,7 +186,7 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 }
 
 /* 横に並ぶときはカードと同じ高さまで伸ばし、ボタンを下端に寄せる */
-.trade-result-body {
+.bottle-result-body {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
@@ -194,7 +194,7 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	min-width: 0;
 }
 
-.trade-result-note {
+.bottle-result-note {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
@@ -202,7 +202,7 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 }
 
 /* 届いたメッセージが主役。全文を出す */
-.trade-result-message {
+.bottle-result-message {
 	margin: 0;
 	color: var(--color-text);
 	font-size: 0.95rem;
@@ -211,13 +211,13 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	white-space: pre-wrap;
 }
 
-.trade-result-message--own {
+.bottle-result-message--own {
 	color: var(--color-text-muted);
 	font-size: 0.85rem;
 	line-height: 1.5;
 }
 
-.trade-result-actions {
+.bottle-result-actions {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
@@ -227,13 +227,13 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 
 /* 幅があるときは、カードを 152px ずつに止めて、メッセージを横に置く */
 @container (min-width: 560px) {
-	.trade-result-layout {
+	.bottle-result-layout {
 		grid-template-columns: 340px minmax(0, 1fr);
 	}
 }
 
 @media (max-width: 640px) {
-	.trade-result {
+	.bottle-result {
 		padding: 12px;
 	}
 }

@@ -128,7 +128,7 @@ function openLightbox(event: MouseEvent, url: string) {
 		<button
 			type="button"
 			class="exchange-share-hitarea"
-			aria-label={`トレード結果を見る: ${post.exchange_share.offered_anime.title} から ${post.exchange_share.received_anime.title}`}
+			aria-label={`アニメボトルの結果を見る: 流した作品は ${post.exchange_share.offered_anime.title}、届いた作品は ${post.exchange_share.received_anime.title}`}
 			onclick={openExchangeModal}
 		></button>
 		<AnimeExchangeResult

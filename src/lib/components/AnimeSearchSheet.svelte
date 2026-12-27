@@ -6,7 +6,7 @@ import Modal from "./Modal.svelte";
 import ModalHeader from "./ModalHeader.svelte";
 
 /**
- * スマホで作品を探して選ぶ、全画面の画面（コレクションに足す・トレードで渡す作品を選ぶ）。
+ * スマホで作品を探して選ぶ、全画面の画面（コレクションに足す・アニメボトルで流す作品を選ぶ）。
  * 入力欄を一番上に固定し、その下からキーボードまでを全部候補にする。
  * 入力欄に小さな枠を重ねる形は、キーボードが出ると候補が2〜3件しか見えない（ux-guidelines「一覧から選ぶ画面」）。
  * 見た目は投稿画面の作品選び（.anime-search-modal）と同じ。全画面にするのは app.css の mobile-full-sheet で、640px より広い画面では中央のモーダルになる。

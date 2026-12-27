@@ -3,9 +3,9 @@ import { onDestroy } from "svelte";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import AnimeSearchSheet from "#lib/components/AnimeSearchSheet.svelte";
+import BottleResult from "#lib/components/BottleResult.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
-import TradeResult from "#lib/components/TradeResult.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { enhance } from "#lib/enhance.ts";
@@ -42,7 +42,7 @@ let exchangeSubmitting = $state(false);
 let exchangeError = $state("");
 let exchangeTagMessage = $state("");
 let enhancedActionHandled = $state(false);
-// いま届いたばかりのトレード。あるあいだは、フォームの代わりに届いた作品を出す
+// いま届いたばかりの1回ぶん。あるあいだは、フォームの代わりに届いた作品を出す
 let justTradedId = $state<string | null>(null);
 let quickEdit = $state<MyListQuickEdit>();
 
@@ -160,7 +160,8 @@ const handleExchangeSubmit: SubmitFunction = () => {
 	return async ({ result, update }) => {
 		if (result.type === "failure") {
 			exchangeSubmitting = false;
-			exchangeError = (result.data as { exchangeMessage?: string })?.exchangeMessage ?? "トレードに失敗しました";
+			exchangeError =
+				(result.data as { exchangeMessage?: string })?.exchangeMessage ?? "ボトルを流せませんでした";
 			// 回数の上限に達したときなど、残りの回数を読み直す
 			await update({ reset: false });
 			return;
@@ -168,7 +169,7 @@ const handleExchangeSubmit: SubmitFunction = () => {
 
 		if (result.type !== "success") {
 			exchangeSubmitting = false;
-			exchangeError = "トレードに失敗しました";
+			exchangeError = "ボトルを流せませんでした";
 			return;
 		}
 
@@ -189,23 +190,23 @@ function startAnotherTrade() {
 }
 </script>
 
-<svelte:head> <title>アニメトレード - Anipolis</title> </svelte:head>
+<svelte:head> <title>アニメボトル - Anipolis</title> </svelte:head>
 
 <div class="page-container">
 	<div class="feed-column exchange-page">
 		<div class="exchange-container">
 			<header class="exchange-header">
 				<div>
-					<h1>アニメトレード</h1>
+					<h1>アニメボトル</h1>
 				</div>
-				<!-- 見出しの横の操作は、ほかの画面（コレクションなど）と同じ灰色の枠のボタンにする。青は「トレードする」だけ -->
-				<a href="/exchange/history" class="btn btn-secondary">トレード履歴</a>
+				<!-- 見出しの横の操作は、ほかの画面（コレクションなど）と同じ灰色の枠のボタンにする。青は「ボトルを流す」だけ -->
+				<a href="/exchange/history" class="btn btn-secondary">ボトルの履歴</a>
 			</header>
 
 			{#if justTraded}
 				<section class="received-section" aria-live="polite">
 					<h2>作品が届きました</h2>
-					<TradeResult
+					<BottleResult
 						exchange={justTraded}
 						onlistedit={openListEdit}
 						listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
@@ -215,15 +216,13 @@ function startAnotherTrade() {
 								結果をシェアする
 							</a>
 						{/snippet}
-					</TradeResult>
+					</BottleResult>
 					<!-- 次の操作はカードの外に置く。カードの右下は、どの結果でも「結果をシェアする」だけ -->
 					{#if limitReached}
-						<p class="exchange-limit-note">
-							今日のトレードは{EXCHANGE_DAILY_LIMIT}回に達しました。明日また試せます。
-						</p>
+						<p class="exchange-limit-note">今日は{EXCHANGE_DAILY_LIMIT}本流しました。明日また流せます。</p>
 					{:else}
-						<button type="button" class="btn btn-primary trade-again-btn" onclick={startAnotherTrade}>
-							もう一度トレードする
+						<button type="button" class="btn btn-primary bottle-again-btn" onclick={startAnotherTrade}>
+							もう1本流す
 						</button>
 					{/if}
 				</section>
@@ -231,13 +230,13 @@ function startAnotherTrade() {
 				<section class="exchange-panel">
 					<div class="exchange-copy">
 						<h2 class="with-info-tip">
-							1作品を渡して、1作品を受け取る
-							<InfoTip label="アニメトレード">
-								<p>作品を1つ渡すと、ほかの人が渡した作品が1つ、その場で届きます。</p>
-								<p>渡した作品は、あとから来た誰かに届きます。</p>
-								<p>相手の名前は出ません。メッセージと主観タグは、受け取った人に表示されます。</p>
+							作品を1本流すと、1本届く
+							<InfoTip label="アニメボトル">
+								<p>作品にメッセージを添えて1本流すと、ほかの人が流した作品が1本、その場で届きます。</p>
+								<p>流した作品は、あとから来た誰かに届きます。</p>
+								<p>相手の名前は出ません。メッセージと主観タグは、届いた人に表示されます。</p>
 								<p>届いた作品は、自動ではマイリストに入りません。</p>
-								<p>トレードは1日{EXCHANGE_DAILY_LIMIT}回までです。</p>
+								<p>流せるのは1日{EXCHANGE_DAILY_LIMIT}本までです。</p>
 							</InfoTip>
 						</h2>
 					</div>
@@ -247,9 +246,7 @@ function startAnotherTrade() {
 					{/if}
 
 					{#if limitReached}
-						<p class="exchange-limit-note">
-							今日のトレードは{EXCHANGE_DAILY_LIMIT}回に達しました。明日また試せます。
-						</p>
+						<p class="exchange-limit-note">今日は{EXCHANGE_DAILY_LIMIT}本流しました。明日また流せます。</p>
 					{:else}
 						<form
 							method="POST"
@@ -259,7 +256,7 @@ function startAnotherTrade() {
 						>
 							<div class="anime-picker">
 								<!-- 主観タグと同じ見た目の見出しを付ける（プレースホルダーは入力を始めると消え、ラベルの代わりにならない） -->
-								<label class="exchange-field-label" for="anime-query">渡す作品</label>
+								<label class="exchange-field-label" for="anime-query">流す作品</label>
 								<input
 									id="anime-query"
 									class="exchange-input"
@@ -273,7 +270,7 @@ function startAnotherTrade() {
 									type="button"
 									class="exchange-input exchange-anime-trigger"
 									class:exchange-anime-trigger--empty={!selectedAnime}
-									aria-label={selectedAnime ? "渡す作品を選び直す" : "渡す作品を選ぶ"}
+									aria-label={selectedAnime ? "流す作品を選び直す" : "流す作品を選ぶ"}
 									aria-haspopup="dialog"
 									onclick={() => (animeSheetOpen = true)}
 								>
@@ -310,7 +307,7 @@ function startAnotherTrade() {
 								{#if showRepeatAnimeWarning}
 									<p class="exchange-repeat-warning" role="status">
 										<span class="i-lucide-megaphone" aria-hidden="true"></span>
-										前回のトレードで渡した作品と同じです。別の作品を渡してみませんか？
+										前回流した作品と同じです。別の作品を流してみませんか？
 									</p>
 								{/if}
 							</div>
@@ -364,7 +361,7 @@ function startAnotherTrade() {
 							</div>
 
 							<button type="submit" class="btn btn-primary exchange-submit" disabled={!canExchange}>
-								{exchangeSubmitting ? "トレード中…" : "トレードする"}
+								{exchangeSubmitting ? "流しています…" : "ボトルを流す"}
 							</button>
 						</form>
 					{/if}
@@ -373,7 +370,7 @@ function startAnotherTrade() {
 				{#if latestExchange}
 					<section class="received-section">
 						<h2>最近届いた作品</h2>
-						<TradeResult
+						<BottleResult
 							exchange={latestExchange}
 							onlistedit={openListEdit}
 							listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
@@ -383,7 +380,7 @@ function startAnotherTrade() {
 									結果をシェアする
 								</a>
 							{/snippet}
-						</TradeResult>
+						</BottleResult>
 					</section>
 				{/if}
 			{/if}
@@ -403,8 +400,8 @@ function startAnotherTrade() {
 
 {#if animeSheetOpen}
 	<AnimeSearchSheet
-		title="渡す作品を選ぶ"
-		inputLabel="渡す作品をタイトルで検索"
+		title="流す作品を選ぶ"
+		inputLabel="流す作品をタイトルで検索"
 		hint="作品名を入れて探します"
 		onpick={(anime: AnimeResult) => {
 			selectAnime(anime);
@@ -465,7 +462,7 @@ function startAnotherTrade() {
 	font-size: 1rem;
 }
 
-.trade-again-btn {
+.bottle-again-btn {
 	align-self: flex-start;
 }
 

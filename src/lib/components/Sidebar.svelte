@@ -330,12 +330,12 @@ function isActive(path: string): boolean {
 						stroke-linejoin="round"
 						aria-hidden="true"
 					>
-						<path d="m16 3 4 4-4 4" />
-						<path d="M20 7H4" />
-						<path d="m8 21-4-4 4-4" />
-						<path d="M4 17h16" />
+						<path
+							d="M10 3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a6 6 0 0 0 1.2 3.6l.6.8A6 6 0 0 1 17 13v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-8a6 6 0 0 1 1.2-3.6l.6-.8A6 6 0 0 0 10 5z"
+						/>
+						<path d="M17 13h-4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h4" />
 					</svg>
-					アニメトレード
+					アニメボトル
 				</a>
 
 				<a
@@ -686,8 +686,8 @@ function isActive(path: string): boolean {
 					href="/exchange"
 					class="sidebar-btn"
 					class:active={isActive("/exchange")}
-					aria-label="アニメトレード"
-					title="アニメトレード"
+					aria-label="アニメボトル"
+					title="アニメボトル"
 				>
 					<svg
 						width="22"
@@ -701,12 +701,12 @@ function isActive(path: string): boolean {
 						aria-hidden="true"
 						class="icon-lines"
 					>
-						<path d="m16 3 4 4-4 4" />
-						<path d="M20 7H4" />
-						<path d="m8 21-4-4 4-4" />
-						<path d="M4 17h16" />
+						<path
+							d="M10 3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2a6 6 0 0 0 1.2 3.6l.6.8A6 6 0 0 1 17 13v8a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-8a6 6 0 0 1 1.2-3.6l.6-.8A6 6 0 0 0 10 5z"
+						/>
+						<path d="M17 13h-4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h4" />
 					</svg>
-					<span class="sidebar-btn-label">アニメトレード</span>
+					<span class="sidebar-btn-label">アニメボトル</span>
 				</a>
 
 				<a

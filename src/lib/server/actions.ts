@@ -39,19 +39,19 @@ const moderationStatuses = new Set(["active", "restricted", "banned"]);
 const animeExchangeErrorMessages = {
 	ANIME_EXCHANGE_ANIME_NOT_FOUND: { status: 404, message: "アニメが見つかりません" },
 	// migration 130: RPC 側でβ参加とアカウント状態を検査する（画面の action を迂回された場合の防衛線）
-	ANIME_EXCHANGE_FORBIDDEN: { status: 403, message: "アニメトレードはクローズドβの参加者のみ利用できます" },
+	ANIME_EXCHANGE_FORBIDDEN: { status: 403, message: "アニメボトルはクローズドβの参加者のみ利用できます" },
 	ANIME_EXCHANGE_ACCOUNT_RESTRICTED: {
 		status: 403,
-		message: "このアカウントは制限中のためアニメトレードを開始できません",
+		message: "このアカウントは制限中のため、ボトルを流せません",
 	},
 	// migration 226: 1日の回数の上限（EXCHANGE_DAILY_LIMIT）と、棚に受け取れる作品がないとき
 	ANIME_EXCHANGE_DAILY_LIMIT: {
 		status: 429,
-		message: `トレードは1日${EXCHANGE_DAILY_LIMIT}回までです。明日また試してください`,
+		message: `ボトルを流せるのは1日${EXCHANGE_DAILY_LIMIT}本までです。明日また試してください`,
 	},
 	ANIME_EXCHANGE_SHELF_EMPTY: {
 		status: 409,
-		message: "いま受け取れる作品がありません。時間をおいて、もう一度試してください",
+		message: "いま届けられる作品がありません。時間をおいて、もう一度試してください",
 	},
 } as const;
 
@@ -317,7 +317,9 @@ export async function insertPostWithHashtags(
 		return fail(400, { message: "本文に表示できる文字がありません" });
 	}
 	if (!content && imageUrls.length === 0 && !animeId && !exchangeShare && !collectionId) {
-		return fail(400, { message: "本文、画像、アニメ引用、トレード結果、またはコレクションを追加してください" });
+		return fail(400, {
+			message: "本文、画像、アニメ引用、アニメボトルの結果、またはコレクションを追加してください",
+		});
 	}
 	if (content.length > 280) return fail(400, { message: "280文字以内で入力してください" });
 
@@ -353,7 +355,7 @@ export async function insertPostWithHashtags(
 		content.length > 0
 			? content
 			: exchangeShare
-				? "アニメトレードの結果を共有しました"
+				? "アニメボトルの結果を共有しました"
 				: collectionId
 					? "コレクションをシェアしました"
 					: content;
@@ -387,7 +389,7 @@ export async function insertPostWithHashtags(
 	if (postError || !post) {
 		console.error("post insert error:", postError);
 		return fail(500, {
-			message: exchangeShare ? "トレード結果つき投稿の保存に失敗しました" : "投稿に失敗しました",
+			message: exchangeShare ? "アニメボトルの結果つき投稿の保存に失敗しました" : "投稿に失敗しました",
 		});
 	}
 
@@ -1410,14 +1412,14 @@ export async function exchangeAnimeAction(supabase: SupabaseClient<Database>, re
 			return fail(mapped.status, { exchangeMessage: mapped.message });
 		}
 		console.error("anime exchange error:", error);
-		return fail(500, { exchangeMessage: "トレードに失敗しました" });
+		return fail(500, { exchangeMessage: "ボトルを流せませんでした" });
 	}
 
 	// 作品はその場で届く（migration 226）。届いた内容は、読み直した一覧の同じ id の行から出す
 	const exchangeId = data?.[0]?.exchange_id ?? null;
 	if (!exchangeId) {
 		console.error("anime exchange returned no entry");
-		return fail(500, { exchangeMessage: "トレードに失敗しました" });
+		return fail(500, { exchangeMessage: "ボトルを流せませんでした" });
 	}
 
 	return { exchangeSuccess: true, exchangeId };

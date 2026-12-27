@@ -155,7 +155,7 @@ function stopRowClick(event: MouseEvent) {
 			<div class="exchange-result-modal-card">
 				<ModalHeader
 					id="exchange-result-modal-title"
-					title="トレード結果"
+					title="アニメボトルの結果"
 					onclose={() => (controller.exchangeModalOpen = false)}
 				/>
 				<div class="exchange-result-modal-body">
@@ -170,7 +170,7 @@ function stopRowClick(event: MouseEvent) {
 					/>
 				</div>
 				<div class="exchange-result-modal-footer">
-					<a href="/exchange" class="exchange-result-modal-link">アニメトレードへ</a>
+					<a href="/exchange" class="exchange-result-modal-link">アニメボトルへ</a>
 				</div>
 			</div>
 		</Modal>

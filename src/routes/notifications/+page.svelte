@@ -107,24 +107,24 @@ function notificationLabel(type: string): string {
 					<li class="notification-item" class:notification-item--unread={!notif.read}>
 						{#if notif.type === "exchange_matched"}
 							<div class="notification-room-icon" aria-hidden="true">
-								<span class="i-lucide-arrow-left-right"></span>
+								<span class="i-lucide-bottle-wine"></span>
 							</div>
 							<div class="notification-body">
 								{#if !notif.read}
 									<span class="sr-only">未読</span>
 								{/if}
-								<p class="notification-text">アニメトレードで作品が届きました</p>
+								<p class="notification-text">アニメボトルで作品が届きました</p>
 								<a href="/exchange" class="notification-anime-preview notification-main-link">
 									{#if notif.exchange_anime_cover_url}
 										<img
 											src={coverThumbSrc(notif.exchange_anime_cover_url)}
 											{@attach coverThumbFallback(notif.exchange_anime_cover_url)}
-											alt={notif.exchange_anime_title ?? "受け取った作品"}
+											alt={notif.exchange_anime_title ?? "届いた作品"}
 										>
 									{/if}
 									<span>
-										<strong>{notif.exchange_anime_title ?? "受け取った作品"}</strong>
-										<small>を受け取りました</small>
+										<strong>{notif.exchange_anime_title ?? "届いた作品"}</strong>
+										<small>が届きました</small>
 									</span>
 								</a>
 								<span class="notification-time">{formatRelativeTime(notif.created_at)}</span>

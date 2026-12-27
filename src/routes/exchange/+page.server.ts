@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		user,
 		// 届いた作品のある行だけを出す（以前の仕組みで相手が見つからなかった行は、履歴のページにだけ出す）
 		exchanges: exchanges.filter((entry) => entry.received_anime),
-		/** 今日あと何回トレードできるか（数えられなかったときは null） */
+		/** 今日あと何本流せるか（数えられなかったときは null） */
 		remainingToday: exchangeRemainingToday(todayCount),
 		trending: trendingResult,
 		animeTrending,

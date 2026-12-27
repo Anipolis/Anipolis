@@ -1,6 +1,6 @@
 <script lang="ts">
+import BottleResult from "#lib/components/BottleResult.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
-import TradeResult from "#lib/components/TradeResult.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import type { AnimeExchangeAnime } from "#lib/types.ts";
 import type { PageProps } from "./$types";
@@ -30,21 +30,21 @@ function userEntryOf(animeId: string) {
 }
 </script>
 
-<svelte:head> <title>トレード履歴 - Anipolis</title> </svelte:head>
+<svelte:head> <title>ボトルの履歴 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
 	<div class="feed-column history-page">
 		<header class="history-header">
-			<a href="/exchange" class="back-link" aria-label="アニメトレードに戻る">← アニメトレード</a>
-			<h1>トレード履歴</h1>
+			<a href="/exchange" class="back-link" aria-label="アニメボトルに戻る">← アニメボトル</a>
+			<h1>ボトルの履歴</h1>
 		</header>
 
 		{#if data.exchanges.length === 0}
-			<p class="empty-history">まだトレード履歴はありません。</p>
+			<p class="empty-history">まだボトルを流していません。</p>
 		{:else}
 			<div class="history-list">
 				{#each data.exchanges as exchange (exchange.id)}
-					<TradeResult
+					<BottleResult
 						{exchange}
 						date={dateFormat.format(new Date(exchange.created_at))}
 						onlistedit={openListEdit}
@@ -61,7 +61,7 @@ function userEntryOf(animeId: string) {
 		/>
 	</div>
 
-	<!-- トレードのページと同じ並びにする（右の列がないと、見出しの位置と幅が変わる） -->
+	<!-- アニメボトルのページと同じ並びにする（右の列がないと、見出しの位置と幅が変わる） -->
 	<aside class="sidebar-column">
 		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
 	</aside>

@@ -852,7 +852,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 						type="button"
 						class="composer-anime-remove"
 						onclick={clearExchangeShare}
-						aria-label="トレード結果の共有を削除"
+						aria-label="アニメボトルの結果の共有を削除"
 					>
 						✕
 					</button>

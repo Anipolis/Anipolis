@@ -2279,7 +2279,7 @@ type CountQuery = {
 	then: Promise<{ count: number | null }>["then"];
 };
 
-// アニメトレードのプール在庫用に SQL で直接投入されたダミーアカウント
+// アニメボトルの棚の在庫用に SQL で直接投入されたダミーアカウント
 // （pool_dummy_01〜50）が profiles に存在するため、ユーザー数の集計から
 // username パターンで除外する。
 const DUMMY_USERNAME_PATTERN = "pool_dummy_%";
@@ -4553,7 +4553,7 @@ export async function getAnimeExchangeEntries(
 }
 
 /**
- * 今日（日本時間）すでにトレードした回数。数えられなかったときは null。
+ * 今日（日本時間）すでにボトルを流した回数。数えられなかったときは null。
  * DB の関数（226）と同じく、受け取りまで済んだ行だけを数える
  */
 export async function getAnimeExchangeTodayCount(

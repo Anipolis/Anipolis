@@ -206,7 +206,7 @@ const SHELF_STOCK_NOTES: { comment: string | null; tags: string[] }[] = [
 ];
 
 /**
- * アニメトレードの棚に在庫を入れる（226）。トレードは棚の作品を1つ受け取る形なので、
+ * アニメボトルの棚に在庫を入れる（226）。アニメボトルは棚の作品を1つ受け取る形なので、
  * 棚が空だと誰も始められない。在庫（待機の行）が減っていたら、足りない分だけ足す
  */
 async function seedExchangeShelf() {
@@ -224,7 +224,7 @@ async function seedExchangeShelf() {
 		.eq("status", "waiting");
 	const missing = SHELF_STOCK_SIZE - (count ?? 0);
 	if (missing <= 0) {
-		console.log(`トレードの棚: 在庫は足りています（${count}件）`);
+		console.log(`アニメボトルの棚: 在庫は足りています（${count}件）`);
 		return;
 	}
 
@@ -253,8 +253,8 @@ async function seedExchangeShelf() {
 			status: "waiting",
 		};
 	});
-	await must("トレードの棚の在庫", admin.from("anime_exchange_entries").insert(rows));
-	console.log(`トレードの棚: 在庫を${rows.length}件入れました`);
+	await must("アニメボトルの棚の在庫", admin.from("anime_exchange_entries").insert(rows));
+	console.log(`アニメボトルの棚: 在庫を${rows.length}件入れました`);
 }
 
 /** 招待コードは最後に作るので、全員そろっていて招待コードもあれば最後まで作り終えている */
