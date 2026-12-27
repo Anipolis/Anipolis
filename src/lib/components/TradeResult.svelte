@@ -8,7 +8,8 @@ import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 /**
  * トレード1回ぶんの結果。渡した作品と届いた作品を左右に並べ（何と何を換えたかが一目で分かる）、
  * どちらもアニメ一覧と同じカード（スコアとマイリストのボタン付き）で出す。
- * メッセージと主観タグは、広いときはカードの横、狭いときは下に全文で出す
+ * メッセージと主観タグは、広いときはカードの横、狭いときは下に全文で出す。
+ * actions（「結果をシェアする」など）は、メッセージの長さによらず、いつも枠の右下に置く
  */
 type Props = {
 	exchange: AnimeExchangeItem;
@@ -184,10 +185,12 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	line-height: 1.6;
 }
 
+/* 横に並ぶときはカードと同じ高さまで伸ばし、ボタンを下端に寄せる */
 .trade-result-body {
 	display: flex;
 	flex-direction: column;
 	gap: 16px;
+	align-self: stretch;
 	min-width: 0;
 }
 
@@ -217,7 +220,9 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 .trade-result-actions {
 	display: flex;
 	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 8px;
+	margin-top: auto;
 }
 
 /* 幅があるときは、カードを 152px ずつに止めて、メッセージを横に置く */

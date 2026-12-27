@@ -211,23 +211,20 @@ function startAnotherTrade() {
 						listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
 					>
 						{#snippet actions()}
-							<button
-								type="button"
-								class="btn btn-primary"
-								onclick={startAnotherTrade}
-								disabled={limitReached}
-							>
-								もう一度トレードする
-							</button>
 							<a href="/?share_exchange={justTraded.id}#compose" class="btn btn-secondary">
 								結果をシェアする
 							</a>
 						{/snippet}
 					</TradeResult>
+					<!-- 次の操作はカードの外に置く。カードの右下は、どの結果でも「結果をシェアする」だけ -->
 					{#if limitReached}
 						<p class="exchange-limit-note">
 							今日のトレードは{EXCHANGE_DAILY_LIMIT}回に達しました。明日また試せます。
 						</p>
+					{:else}
+						<button type="button" class="btn btn-primary trade-again-btn" onclick={startAnotherTrade}>
+							もう一度トレードする
+						</button>
 					{/if}
 				</section>
 			{:else}
@@ -466,6 +463,10 @@ function startAnotherTrade() {
 .exchange-copy h2,
 .received-section h2 {
 	font-size: 1rem;
+}
+
+.trade-again-btn {
+	align-self: flex-start;
 }
 
 .exchange-form {
