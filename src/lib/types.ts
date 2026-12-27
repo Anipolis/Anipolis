@@ -44,8 +44,6 @@ export interface AnimeExchangeShareAnime {
 	title: string;
 	title_en: string | null;
 	cover_url: string | null;
-	/** みんなの平均スコア（enrichPostsWithCounts で付加。投稿欄のプレビューや、評価が無いときは付かない） */
-	avg_score?: number | null;
 }
 
 export interface AnimeExchangeShare {
@@ -672,7 +670,7 @@ export function buildAnimeRoomLabel(
 	return anime.episode_number != null ? `${tag}　${anime.episode_number}話` : tag;
 }
 
-export function toAnimeExchangeShare(value: unknown): AnimeExchangeShare | null {
+function toAnimeExchangeShare(value: unknown): AnimeExchangeShare | null {
 	if (!value || typeof value !== "object") return null;
 	const raw = value as AnimeExchangeShareRaw;
 	if (raw.type !== "anime_exchange") return null;

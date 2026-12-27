@@ -6,6 +6,7 @@ import type { AnimeExchangeShare, AnimeExchangeShareAnime } from "#lib/types.ts"
 /**
  * 投稿に付けたアニメボトルの結果。「流した作品とその文 ↓ 届いた作品とその文」を縦に並べる。
  * 1組は作品引用のカード（AnimeQuoteCard）と同じ大きさで、押すと作品ページへ進む。
+ * 平均スコアは出さない（主役はメッセージで、数字が2つ並ぶと読む場所が増える）。
  * 投稿欄のプレビューでは linked を false にしてリンクにしない
  */
 interface Props {
@@ -31,15 +32,6 @@ let { share, linked = true }: Props = $props();
 	<div class="bottle-share-text">
 		<span class="bottle-share-label">{label}</span>
 		<span class="anime-quote-title">{anime.title}</span>
-		{#if anime.avg_score != null}
-			<span class="anime-quote-meta">
-				<span class="anime-quote-score">
-					<span class="anime-quote-star" aria-hidden="true">★</span>
-					<span class="sr-only">平均スコア</span>
-					{anime.avg_score.toFixed(2)}
-				</span>
-			</span>
-		{/if}
 		{#if comment}
 			<span class="bottle-share-message">{comment}</span>
 		{/if}
@@ -101,10 +93,11 @@ a.bottle-share-side:hover {
 	line-height: 1.4;
 }
 
+/* 題名は太字の --color-text、文は引用枠の本文（.quoted-post-content）と同じ 13px の --color-text-secondary */
 .bottle-share-message {
 	margin-top: 3px;
-	color: var(--color-text);
-	font-size: 14px;
+	color: var(--color-text-secondary);
+	font-size: 13px;
 	line-height: 1.6;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;

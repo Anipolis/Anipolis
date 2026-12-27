@@ -25,44 +25,13 @@ const room = $derived(getPostRoomContext(first));
 	<PostRow post={first} {currentUserId}>
 		{#snippet actionsEnd()}
 			{#if room}
-				<a href={room.href} class="live-run-more" title={room.title}>
+				<a href={room.href} class="post-row-end-link" title={room.title}>
 					<span>続きの実況 {restCount} 件</span>
 					<span class="i-lucide-chevron-right" aria-hidden="true"></span>
 				</a>
 			{:else}
-				<span class="live-run-more">続きの実況 {restCount} 件</span>
+				<span class="post-row-end-link">続きの実況 {restCount} 件</span>
 			{/if}
 		{/snippet}
 	</PostRow>
 </div>
-
-<style>
-/* 操作の行の右端。押せる範囲は返信・リポストと同じ高さにそろえる */
-.live-run-more {
-	display: inline-flex;
-	align-items: center;
-	gap: 2px;
-	min-height: 28px;
-	padding: 2px 4px 2px 8px;
-	margin-right: -4px;
-	border-radius: var(--radius-xs);
-	color: var(--color-text-muted);
-	font-size: 12px;
-	font-weight: 500;
-	text-decoration: none;
-	white-space: nowrap;
-}
-a.live-run-more:hover {
-	background: var(--color-surface-hover);
-	color: var(--color-accent);
-}
-.live-run-more [class^="i-lucide"] {
-	width: 14px;
-	height: 14px;
-}
-@media (max-width: 960px) {
-	.live-run-more {
-		min-height: 40px;
-	}
-}
-</style>

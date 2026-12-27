@@ -55,7 +55,7 @@ import type {
 	RoomAiring,
 	UserAnimeEntry,
 } from "#lib/types.ts";
-import { toAnimeExchangeShare, toPost } from "#lib/types.ts";
+import { toPost } from "#lib/types.ts";
 import { isUnwatchedEpisodePost, unwatchedEpisodeCandidateAnimeIds } from "#lib/unwatched-episodes.ts";
 import { animeIsScheduledForRoomDate } from "#lib/utils/broadcast-room.ts";
 import { escapeIlikePattern } from "#lib/utils/search.ts";
@@ -653,18 +653,7 @@ export async function enrichPostsWithCounts(
 	const { counts: countsByPostId } = await fetchPostCountsById(supabase, postIds, userId);
 
 	// ── アニメ引用のカードに出す平均スコアを一括取得（一覧カード・作品ページと同じ anime_top_rated）──
-	// アニメボトルの結果（exchange_share）の2作品にも同じ平均スコアを出す。exchange_share は投稿した人が
-	// 書ける JSON なので、bigint に入らない桁の ID は問い合わせに混ぜない（混ぜると全体が失敗する）
-	const animeIds = Array.from(
-		new Set([
-			...visibleRawPosts.map((p) => p.anime_id).filter((n): n is number => n != null),
-			...visibleRawPosts.flatMap((p) => {
-				const share = toAnimeExchangeShare(p.exchange_share);
-				if (!share) return [];
-				return [Number(share.offered_anime.id), Number(share.received_anime.id)].filter(Number.isSafeInteger);
-			}),
-		]),
-	);
+	const animeIds = Array.from(new Set(visibleRawPosts.map((p) => p.anime_id).filter((n): n is number => n != null)));
 	const avgScoreMap = new Map<string, number | null>();
 	if (animeIds.length > 0) {
 		const { data: rows, error } = await supabase
@@ -701,11 +690,6 @@ export async function enrichPostsWithCounts(
 		});
 		if (post.anime_quote && post.anime_id) {
 			post.anime_quote.avg_score = avgScoreMap.get(post.anime_id) ?? null;
-		}
-		for (const anime of post.exchange_share
-			? [post.exchange_share.offered_anime, post.exchange_share.received_anime]
-			: []) {
-			anime.avg_score = avgScoreMap.get(anime.id) ?? null;
 		}
 		if (post.image_urls.length > 0) {
 			post.image_urls = post.image_urls
