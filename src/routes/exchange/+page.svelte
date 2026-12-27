@@ -146,6 +146,7 @@ function openListEdit(e: MouseEvent, anime: AnimeExchangeAnime) {
 function userEntryOf(animeId: string) {
 	for (const entry of data.exchanges) {
 		if (entry.received_anime?.id === animeId) return entry.received_anime.user_entry;
+		if (entry.offered_anime.id === animeId) return entry.offered_anime.user_entry;
 	}
 	return null;
 }

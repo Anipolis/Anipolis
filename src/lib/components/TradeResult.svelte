@@ -6,12 +6,13 @@ import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 
 /**
- * トレード1回ぶんの結果。届いた作品はアニメ一覧と同じカード（スコアとマイリストのボタン付き）で出し、
- * 届いたメッセージと主観タグ、自分が渡した作品をその横に並べる
+ * トレード1回ぶんの結果。渡した作品と届いた作品を左右に並べ（何と何を換えたかが一目で分かる）、
+ * どちらもアニメ一覧と同じカード（スコアとマイリストのボタン付き）で出す。
+ * メッセージと主観タグは、広いときはカードの横、狭いときは下に全文で出す
  */
 type Props = {
 	exchange: AnimeExchangeItem;
-	/** 見出しの横に出す日付（履歴で使う） */
+	/** 上に出す日付（履歴で使う） */
 	date?: string | undefined;
 	/** カードのマイリストのボタンを押したとき。渡さなければボタンを出さない */
 	onlistedit?: ((e: MouseEvent, anime: AnimeExchangeAnime) => void) | undefined;
@@ -23,61 +24,80 @@ type Props = {
 let { exchange, date, onlistedit, listEditOpenFor, actions }: Props = $props();
 
 const received = $derived(exchange.received_anime);
-const receivedStatus = $derived(received?.user_entry?.status);
+const hasReceivedNote = $derived(
+	Boolean(received) && (Boolean(exchange.received_comment) || (exchange.received_subjective_tags?.length ?? 0) > 0),
+);
+const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_tags?.length ?? 0) > 0);
+const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 </script>
 
-<article class="trade-result" class:trade-result--no-card={!received}>
-	{#if received}
-		<div class="trade-result-card">
-			<AnimeCard
-				anime={received}
-				href="/anime/{encodeURIComponent(received.id)}"
-				score={{ kind: "average", value: received.avg_score ?? null, count: received.score_count }}
-				titleOnlyOnPhone
-				listButton={onlistedit
-					? {
-							status: receivedStatus,
-							label: receivedStatus
-								? `マイリスト: ${ANIME_STATUS_LABELS[receivedStatus]}`
-								: "マイリストに追加",
-							expanded: listEditOpenFor?.(received.id) ?? false,
-							onclick: (e) => onlistedit(e, received),
-						}
-					: null}
-			/>
-		</div>
+{#snippet card(anime: AnimeExchangeAnime)}
+	{@const status = anime.user_entry?.status}
+	<AnimeCard
+		{anime}
+		href="/anime/{encodeURIComponent(anime.id)}"
+		score={{ kind: "average", value: anime.avg_score ?? null, count: anime.score_count }}
+		titleOnlyOnPhone
+		listButton={onlistedit
+			? {
+					status,
+					label: status ? `マイリスト: ${ANIME_STATUS_LABELS[status]}` : "マイリストに追加",
+					expanded: listEditOpenFor?.(anime.id) ?? false,
+					onclick: (e) => onlistedit(e, anime),
+				}
+			: null}
+	/>
+{/snippet}
+
+<article class="trade-result">
+	{#if date}
+		<time class="trade-result-date">{date}</time>
 	{/if}
 
-	<div class="trade-result-body">
-		<p class="trade-result-label">
-			<span>届いた作品</span>
-			{#if date}
-				<time class="trade-result-date">{date}</time>
-			{/if}
-		</p>
-		{#if received}
-			{#if exchange.received_comment}
-				<p class="trade-result-message">{exchange.received_comment}</p>
-			{/if}
-			<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} />
-		{:else}
-			<p class="trade-result-empty">届いた作品の記録がありません</p>
-		{/if}
-
-		<div class="trade-result-offered">
-			<p class="trade-result-label">渡した作品</p>
-			<a class="trade-result-offered-title" href="/anime/{encodeURIComponent(exchange.offered_anime.id)}">
-				{exchange.offered_anime.title}
-			</a>
-			{#if exchange.comment}
-				<p class="trade-result-offered-message">{exchange.comment}</p>
-			{/if}
-			<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
+	<div class="trade-result-layout">
+		<div class="trade-result-pair">
+			<div class="trade-result-side">
+				<p class="trade-result-label">渡した作品</p>
+				{@render card(exchange.offered_anime)}
+			</div>
+			<span class="trade-result-arrow i-lucide-arrow-right" aria-hidden="true"></span>
+			<div class="trade-result-side">
+				<p class="trade-result-label trade-result-label--received">届いた作品</p>
+				{#if received}
+					{@render card(received)}
+				{:else}
+					<p class="trade-result-empty">届いた作品の記録がありません</p>
+				{/if}
+			</div>
 		</div>
 
-		{#if actions}
-			<div class="trade-result-actions">
-				{@render actions()}
+		{#if hasBody}
+			<div class="trade-result-body">
+				{#if hasReceivedNote}
+					<div class="trade-result-note">
+						<p class="trade-result-label">届いたメッセージ</p>
+						{#if exchange.received_comment}
+							<p class="trade-result-message">{exchange.received_comment}</p>
+						{/if}
+						<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} />
+					</div>
+				{/if}
+
+				{#if hasOwnNote}
+					<div class="trade-result-note">
+						<p class="trade-result-label">あなたのメッセージ</p>
+						{#if exchange.comment}
+							<p class="trade-result-message trade-result-message--own">{exchange.comment}</p>
+						{/if}
+						<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
+					</div>
+				{/if}
+
+				{#if actions}
+					<div class="trade-result-actions">
+						{@render actions()}
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -85,43 +105,100 @@ const receivedStatus = $derived(received?.user_entry?.status);
 
 <style>
 .trade-result {
-	display: grid;
-	grid-template-columns: 152px minmax(0, 1fr);
-	gap: 16px;
-	align-items: start;
+	--trade-arrow-size: 20px;
+	--trade-pair-gap: 8px;
+	--trade-label-height: 20px;
+	--trade-label-gap: 6px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
 	padding: 16px;
 	border: 1px solid var(--color-border);
 	border-radius: var(--radius);
 	background: var(--color-surface);
+	container-type: inline-size;
 }
 
-.trade-result--no-card {
+.trade-result-date {
+	color: var(--color-text-muted);
+	font-size: 0.78rem;
+}
+
+.trade-result-layout {
+	display: grid;
 	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	align-items: start;
+}
+
+/* 2枚のカードと、その間の矢印 */
+.trade-result-pair {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) var(--trade-arrow-size) minmax(0, 1fr);
+	gap: var(--trade-pair-gap);
+	align-items: start;
+	container-type: inline-size;
+}
+
+.trade-result-side {
+	display: flex;
+	flex-direction: column;
+	gap: var(--trade-label-gap);
+	min-width: 0;
+}
+
+.trade-result-label {
+	margin: 0;
+	height: var(--trade-label-height);
+	color: var(--color-text-muted);
+	font-size: 0.78rem;
+	font-weight: 700;
+	line-height: var(--trade-label-height);
+	white-space: nowrap;
+}
+
+.trade-result-label--received {
+	color: var(--color-text);
+}
+
+/* 矢印は画像（幅の 1.414 倍の高さ）の真ん中の高さに置く */
+.trade-result-arrow {
+	width: var(--trade-arrow-size);
+	height: var(--trade-arrow-size);
+	margin-top: calc(
+		var(--trade-label-height) +
+		var(--trade-label-gap) +
+		(100cqw - var(--trade-arrow-size) - var(--trade-pair-gap) * 2) /
+		2 *
+		1.414 / 2 -
+		var(--trade-arrow-size) /
+		2
+	);
+	color: var(--color-text-muted);
+}
+
+.trade-result-empty {
+	margin: 0;
+	color: var(--color-text-muted);
+	font-size: 0.88rem;
+	line-height: 1.6;
 }
 
 .trade-result-body {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 16px;
 	min-width: 0;
 }
 
-.trade-result-label {
+.trade-result-note {
 	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 8px;
-	margin: 0;
-	color: var(--color-text-muted);
-	font-size: 0.78rem;
-	font-weight: 700;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
 }
 
-.trade-result-date {
-	font-weight: 500;
-}
-
-/* メッセージが主役。全文を出す */
+/* 届いたメッセージが主役。全文を出す */
 .trade-result-message {
 	margin: 0;
 	color: var(--color-text);
@@ -131,58 +208,28 @@ const receivedStatus = $derived(received?.user_entry?.status);
 	white-space: pre-wrap;
 }
 
-.trade-result-empty {
-	margin: 0;
-	color: var(--color-text-muted);
-	font-size: 0.88rem;
-}
-
-.trade-result-offered {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	margin-top: 4px;
-	padding-top: 12px;
-	border-top: 1px solid var(--color-border);
-}
-
-.trade-result-offered-title {
-	color: var(--color-text);
-	font-size: 0.9rem;
-	font-weight: 700;
-	text-decoration: none;
-	overflow-wrap: anywhere;
-}
-
-.trade-result-offered-title:hover {
-	text-decoration: underline;
-}
-
-.trade-result-offered-message {
-	margin: 0;
+.trade-result-message--own {
 	color: var(--color-text-muted);
 	font-size: 0.85rem;
 	line-height: 1.5;
-	overflow-wrap: anywhere;
-	white-space: pre-wrap;
 }
 
 .trade-result-actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
-	margin-top: 8px;
+}
+
+/* 幅があるときは、カードを 152px ずつに止めて、メッセージを横に置く */
+@container (min-width: 560px) {
+	.trade-result-layout {
+		grid-template-columns: 340px minmax(0, 1fr);
+	}
 }
 
 @media (max-width: 640px) {
 	.trade-result {
-		grid-template-columns: 112px minmax(0, 1fr);
-		gap: 12px;
 		padding: 12px;
-	}
-
-	.trade-result--no-card {
-		grid-template-columns: minmax(0, 1fr);
 	}
 }
 </style>
