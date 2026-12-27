@@ -40,9 +40,9 @@ import { createSearchGate } from "#lib/utils/search-gate.ts";
 import type { SubmitFunction } from "$app/forms";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
-import AnimeExchangeResult from "./AnimeExchangeResult.svelte";
 import AnimeQuoteCard from "./AnimeQuoteCard.svelte";
 import AnimeRow from "./AnimeRow.svelte";
+import BottleShareCard from "./BottleShareCard.svelte";
 import CollectionShareCard from "./CollectionShareCard.svelte";
 import ComposerRoomPicker from "./ComposerRoomPicker.svelte";
 import Modal from "./Modal.svelte";
@@ -839,15 +839,7 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 
 			{#if selectedExchangeShare}
 				<div class="composer-exchange-preview">
-					<AnimeExchangeResult
-						offeredAnime={selectedExchangeShare.offered_anime}
-						receivedAnime={selectedExchangeShare.received_anime}
-						offeredComment={selectedExchangeShare.offered_comment}
-						receivedComment={selectedExchangeShare.received_comment}
-						offeredSubjectiveTags={selectedExchangeShare.offered_subjective_tags}
-						receivedSubjectiveTags={selectedExchangeShare.received_subjective_tags}
-						mode="timeline"
-					/>
+					<BottleShareCard share={selectedExchangeShare} linked={false} />
 					<button
 						type="button"
 						class="composer-anime-remove"
@@ -1291,20 +1283,14 @@ const handleSubmit: SubmitFunction = ({ cancel }) => {
 	font-size: 0.8rem;
 	color: var(--color-text-muted);
 }
-.composer-exchange-preview {
-	position: relative;
-	margin-top: 10px;
-	padding: 10px;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
-	background: var(--color-bg);
-}
+.composer-exchange-preview,
 .composer-collection-preview,
 .composer-anime-preview {
 	position: relative;
 }
 /* ✕と題名が重ならないよう、カードの右に✕の分を空ける */
-.composer-anime-preview :global(.anime-quote-card) {
+.composer-anime-preview :global(.anime-quote-card),
+.composer-exchange-preview :global(.bottle-share-side:first-child) {
 	padding-right: 40px;
 }
 .composer-anime-preview .composer-anime-remove,

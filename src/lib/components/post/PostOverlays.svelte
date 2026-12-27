@@ -1,5 +1,4 @@
 <script lang="ts">
-import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
@@ -145,32 +144,6 @@ function stopRowClick(event: MouseEvent) {
 					>
 						{controller.quoteSubmitting ? "投稿中…" : "リポスト"}
 					</button>
-				</div>
-			</div>
-		</Modal>
-	{/if}
-
-	{#if controller.exchangeModalOpen && post.exchange_share}
-		<Modal onclose={() => (controller.exchangeModalOpen = false)} labelledby="exchange-result-modal-title">
-			<div class="exchange-result-modal-card">
-				<ModalHeader
-					id="exchange-result-modal-title"
-					title="アニメボトルの結果"
-					onclose={() => (controller.exchangeModalOpen = false)}
-				/>
-				<div class="exchange-result-modal-body">
-					<AnimeExchangeResult
-						offeredAnime={post.exchange_share.offered_anime}
-						receivedAnime={post.exchange_share.received_anime}
-						offeredComment={post.exchange_share.offered_comment}
-						receivedComment={post.exchange_share.received_comment}
-						offeredSubjectiveTags={post.exchange_share.offered_subjective_tags}
-						receivedSubjectiveTags={post.exchange_share.received_subjective_tags}
-						framed={false}
-					/>
-				</div>
-				<div class="exchange-result-modal-footer">
-					<a href="/exchange" class="exchange-result-modal-link">アニメボトルへ</a>
 				</div>
 			</div>
 		</Modal>
