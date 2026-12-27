@@ -329,12 +329,9 @@ const posterOnly = $derived(variant === "poster-only");
 	font-style: italic;
 	color: var(--color-text-secondary, var(--color-text));
 	line-height: 1.45;
+	/* メッセージは全文を出す（2行で切ると、届いた120文字を読む手段がなかった）。空のときも2行ぶんの高さは保つ */
 	min-height: calc(1.45em * 2 + 6px);
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	overflow: hidden;
+	overflow-wrap: anywhere;
 }
 
 /* keep slot height when empty, but hide the divider */

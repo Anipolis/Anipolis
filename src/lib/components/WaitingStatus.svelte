@@ -95,7 +95,8 @@ let {
 	overflow: hidden;
 	container-type: inline-size;
 	--trade-card-padding: 10px;
-	--trade-center-width: 46px;
+	/* 「マッチング成立」が1行で収まる幅（46px では両端がカードの下に隠れていた） */
+	--trade-center-width: 96px;
 	--trade-side-gap: 16px;
 	--trade-card-width: min(220px, calc((100cqw - var(--trade-center-width) - (var(--trade-side-gap) * 2)) / 2));
 	--trade-cover-width: calc(var(--trade-card-width) - (var(--trade-card-padding) * 2));

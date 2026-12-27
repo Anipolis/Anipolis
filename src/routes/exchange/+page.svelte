@@ -10,6 +10,7 @@ import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import WaitingStatus from "#lib/components/WaitingStatus.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { enhance } from "#lib/enhance.ts";
+import { waitingExchangeBecameMatched } from "#lib/exchange-match.ts";
 import { EXCHANGE_SUBJECTIVE_TAG_OPTIONS, MAX_EXCHANGE_SUBJECTIVE_TAGS } from "#lib/exchange-tags.ts";
 import type { UserAnimeEntry } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
@@ -132,7 +133,11 @@ $effect(() => {
 		trackedInitialWaitingExchange = true;
 		return;
 	}
-	if (lastWaitingExchangeId && !currentWaitingExchangeId && data.latestMatchedExchange?.received_anime) {
+	// 待機が消えた理由が取り消しのときは、成立の表示にしない（前回の結果が「マッチング成立」と出ていた）
+	if (
+		data.latestMatchedExchange &&
+		waitingExchangeBecameMatched(lastWaitingExchangeId, currentWaitingExchangeId, data.latestMatchedExchange)
+	) {
 		activeMatchedExchangeId = data.latestMatchedExchange.id;
 	}
 	lastWaitingExchangeId = currentWaitingExchangeId;
