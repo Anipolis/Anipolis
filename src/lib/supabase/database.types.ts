@@ -541,6 +541,7 @@ export type Database = {
 					received_entry_id: string | null;
 					status: string;
 					subjective_tags: string[];
+					taken_at: string | null;
 					user_id: string;
 				};
 				ComputedFields: never;
@@ -553,6 +554,7 @@ export type Database = {
 					received_entry_id?: string | null;
 					status?: string;
 					subjective_tags?: string[];
+					taken_at?: string | null;
 					user_id: string;
 				};
 				Update: {
@@ -564,6 +566,7 @@ export type Database = {
 					received_entry_id?: string | null;
 					status?: string;
 					subjective_tags?: string[];
+					taken_at?: string | null;
 					user_id?: string;
 				};
 				Relationships: [
@@ -3884,13 +3887,6 @@ export type Database = {
 				Args: { profile_id: string };
 				Returns: boolean;
 			};
-			cancel_anime_exchange: {
-				Args: Record<PropertyKey, never>;
-				Returns: {
-					cancelled: boolean;
-					cancelled_count: number;
-				}[];
-			};
 			check_invite_code: { Args: { p_code: string }; Returns: boolean };
 			collection_preview: {
 				Args: {
@@ -4093,6 +4089,15 @@ export type Database = {
 					reacted_at: string;
 					user_id: string;
 					username: string;
+				}[];
+			};
+			get_received_anime_exchange_entries: {
+				Args: { p_entry_ids: string[] };
+				Returns: {
+					anime_id: number;
+					comment: string;
+					entry_id: string;
+					subjective_tags: string[];
 				}[];
 			};
 			get_trending_hashtags: {
