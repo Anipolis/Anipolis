@@ -36,7 +36,7 @@ interface Props {
 	onExpand?: () => void;
 	expanded?: boolean;
 	children?: Snippet;
-	/** 操作の行の右端に足すもの（タイムラインの「続きの実況 5 件」） */
+	/** 操作の行の右端に足すもの（タイムラインの「続きの実況 5 件」）。見た目は .post-row-end-link */
 	actionsEnd?: Snippet;
 	/** 最初から開いておく（投稿 1 件のページ） */
 	defaultOpen?: boolean;
@@ -283,6 +283,14 @@ function handleKeydown(event: KeyboardEvent) {
 				/>
 				{#if actionsEnd}
 					<div class="post-row-actions-end">{@render actionsEnd()}</div>
+				{:else if post.exchange_share}
+					<!-- アニメボトルの結果を付けた投稿は、自分も流せる入口を右端に置く -->
+					<div class="post-row-actions-end">
+						<a href="/exchange" class="post-row-end-link">
+							<span>アニメボトルを流す</span>
+							<span class="i-lucide-chevron-right" aria-hidden="true"></span>
+						</a>
+					</div>
 				{/if}
 				{#if !menuInHead}
 					<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" canMuteRoom={!insideRoom} />

@@ -217,7 +217,7 @@ function startAnotherTrade() {
 							</a>
 						{/snippet}
 					</BottleResult>
-					<!-- 次の操作はカードの外に置く。カードの右下は、どの結果でも「結果をシェアする」だけ -->
+					<!-- 次の操作は枠の外に置く。枠の中のボタンは、どの結果でも「結果をシェアする」だけ -->
 					{#if limitReached}
 						<p class="exchange-limit-note">今日は{EXCHANGE_DAILY_LIMIT}本流しました。明日また流せます。</p>
 					{:else}

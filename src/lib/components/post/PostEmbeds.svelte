@@ -1,8 +1,8 @@
 <script lang="ts">
 import type { Attachment } from "svelte/attachments";
-import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import AnimeQuoteCard from "#lib/components/AnimeQuoteCard.svelte";
+import BottleShareCard from "#lib/components/BottleShareCard.svelte";
 import CollectionShareCard from "#lib/components/CollectionShareCard.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
@@ -54,12 +54,6 @@ function measureRatio(url: string): Attachment<HTMLImageElement> {
 		img.addEventListener("load", read);
 		return () => img.removeEventListener("load", read);
 	};
-}
-
-function openExchangeModal(event: Event) {
-	event.preventDefault();
-	event.stopPropagation();
-	controller.exchangeModalOpen = true;
 }
 
 function openLightbox(event: MouseEvent, url: string) {
@@ -123,25 +117,7 @@ function openLightbox(event: MouseEvent, url: string) {
 {/if}
 
 {#if post.exchange_share}
-	<!-- カード全体を押せるように、中身の上に透明なボタンを重ねる（ブロック要素を含むので button で包めない） -->
-	<div class="exchange-share-inline">
-		<button
-			type="button"
-			class="exchange-share-hitarea"
-			aria-label={`アニメボトルの結果を見る: 流した作品は ${post.exchange_share.offered_anime.title}、届いた作品は ${post.exchange_share.received_anime.title}`}
-			onclick={openExchangeModal}
-		></button>
-		<AnimeExchangeResult
-			offeredAnime={post.exchange_share.offered_anime}
-			receivedAnime={post.exchange_share.received_anime}
-			offeredComment={post.exchange_share.offered_comment}
-			receivedComment={post.exchange_share.received_comment}
-			offeredSubjectiveTags={post.exchange_share.offered_subjective_tags}
-			receivedSubjectiveTags={post.exchange_share.received_subjective_tags}
-			mode="timeline"
-			linkCards={false}
-		/>
-	</div>
+	<BottleShareCard share={post.exchange_share} />
 {:else if post.anime_quote && animeCard}
 	<AnimeQuoteCard anime={post.anime_quote} href="/anime/{post.anime_quote.id}" />
 {/if}

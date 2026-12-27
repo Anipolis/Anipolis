@@ -42,7 +42,6 @@ export class PostController {
 	quoteModalOpen = $state(false);
 	/** 「リポストした人」の画面（引用とリポストの一覧） */
 	repostsModalOpen = $state(false);
-	exchangeModalOpen = $state(false);
 	reportModalOpen = $state(false);
 	deleteModalOpen = $state(false);
 	lightboxUrl = $state<string | null>(null);
@@ -125,7 +124,6 @@ export class PostController {
 	get modalOpen() {
 		return (
 			this.deleteModalOpen ||
-			this.exchangeModalOpen ||
 			this.quoteModalOpen ||
 			this.repostsModalOpen ||
 			this.reportModalOpen ||
@@ -137,7 +135,6 @@ export class PostController {
 	closeOverlays() {
 		this.lightboxUrl = null;
 		this.deleteModalOpen = false;
-		this.exchangeModalOpen = false;
 		this.reportModalOpen = false;
 		this.openReactionType = null;
 	}
