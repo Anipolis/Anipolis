@@ -405,6 +405,8 @@ export interface AnimeExchangeItem {
 	received_anime: AnimeExchangeAnime | null;
 	received_comment: string | null;
 	received_subjective_tags: string[];
+	/** 届いたメッセージを自分が通報済みか。通報済みなら、メッセージと主観タグは空で届く */
+	received_reported: boolean;
 }
 
 /** 投稿が属する話数ルーム・特番ルーム（POST_EPISODE_ROOM_SELECT に対応） */

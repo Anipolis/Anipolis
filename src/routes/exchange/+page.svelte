@@ -3,6 +3,7 @@ import { onDestroy } from "svelte";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import AnimeSearchSheet from "#lib/components/AnimeSearchSheet.svelte";
+import BottleReportModal from "#lib/components/BottleReportModal.svelte";
 import BottleResult from "#lib/components/BottleResult.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
@@ -10,6 +11,7 @@ import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { enhance } from "#lib/enhance.ts";
 import { EXCHANGE_DAILY_LIMIT } from "#lib/exchange-limit.ts";
+import { withReportedMessage } from "#lib/exchange-report.ts";
 import { EXCHANGE_SUBJECTIVE_TAG_OPTIONS, MAX_EXCHANGE_SUBJECTIVE_TAGS } from "#lib/exchange-tags.ts";
 import type { AnimeExchangeAnime } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
@@ -46,7 +48,14 @@ let enhancedActionHandled = $state(false);
 let justTradedId = $state<string | null>(null);
 let quickEdit = $state<MyListQuickEdit>();
 
-const justTraded = $derived(justTradedId ? (data.exchanges.find((entry) => entry.id === justTradedId) ?? null) : null);
+// 通報したメッセージは、その場で隠す
+let reportOpen = $state(false);
+let reportedId = $state<string | null>(null);
+
+const justTraded = $derived.by(() => {
+	const entry = justTradedId ? (data.exchanges.find((item) => item.id === justTradedId) ?? null) : null;
+	return entry && entry.id === reportedId ? withReportedMessage(entry) : entry;
+});
 const latestExchange = $derived(data.exchanges[0] ?? null);
 // 数えられなかったとき（null）は押せるままにして、DB の判定に任せる
 const limitReached = $derived(data.remainingToday === 0);
@@ -210,6 +219,7 @@ function startAnotherTrade() {
 						exchange={justTraded}
 						onlistedit={openListEdit}
 						listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
+						onreport={() => (reportOpen = true)}
 					>
 						{#snippet actions()}
 							<a href="/?share_exchange={justTraded.id}#compose" class="btn btn-secondary">
@@ -217,6 +227,16 @@ function startAnotherTrade() {
 							</a>
 						{/snippet}
 					</BottleResult>
+					{#if reportOpen}
+						<BottleReportModal
+							exchangeId={justTraded.id}
+							onclose={() => (reportOpen = false)}
+							onreported={(id) => {
+								reportedId = id;
+								reportOpen = false;
+							}}
+						/>
+					{/if}
 					<!-- 次の操作は枠の外に置く。枠の中のボタンは、どの結果でも「結果をシェアする」だけ -->
 					{#if limitReached}
 						<p class="exchange-limit-note">今日は{EXCHANGE_DAILY_LIMIT}本流しました。明日また流せます。</p>
@@ -235,6 +255,10 @@ function startAnotherTrade() {
 								<p>作品にメッセージを添えて1本流すと、ほかの人が流した作品が1本、その場で届きます。</p>
 								<p>流した作品は、あとから来た誰かに届きます。</p>
 								<p>相手の名前は出ません。メッセージと主観タグは、届いた人に表示されます。</p>
+								<p>届いた人が結果をシェアすると、メッセージと主観タグはほかの人にも表示されます。</p>
+								<p>
+									届いたメッセージに問題があるときは、メッセージの下の「通報」から知らせてください。
+								</p>
 								<p>届いた作品は、自動ではマイリストに入りません。</p>
 								<p>流せるのは1日{EXCHANGE_DAILY_LIMIT}本までです。</p>
 							</InfoTip>

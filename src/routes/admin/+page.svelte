@@ -106,6 +106,13 @@ const copyrightReviewSub = $derived(
 			</div>
 			<span class="nav-link-arrow">→</span>
 		</a>
+		<a href="/admin/reports/bottles" class="nav-link">
+			<div class="nav-link-body">
+				<span class="nav-link-label">アニメボトルの通報</span>
+				<span class="nav-link-sub">通報されたメッセージの一覧・対応</span>
+			</div>
+			<span class="nav-link-arrow">→</span>
+		</a>
 		<a href="/admin/copyright-reviews" class="nav-link">
 			<div class="nav-link-body">
 				<span class="nav-link-label">©確認</span>

@@ -1915,6 +1915,30 @@ export interface AdminReport {
 	updated_at: string;
 }
 
+/** アニメボトルで届いたメッセージへの通報（管理画面用）。対象の行が消えていたら bottle は null */
+export interface AdminBottleReport {
+	id: string;
+	reporter_username: string | null;
+	reason: ReportReason;
+	details: string | null;
+	status: ReportStatus;
+	created_at: string;
+	/** 通報されたボトル（anime_exchange_entries の行）の ID */
+	entry_id: string;
+	bottle: {
+		comment: string | null;
+		subjective_tags: string[];
+		hidden_by_admin: boolean;
+		is_stock: boolean;
+		anime_id: string;
+		anime_title: string | null;
+		/** 流した人。通報の行には入れていないので、ボトルの行からたどる（230） */
+		sender_id: string;
+		sender_username: string | null;
+		sender_moderation_status: ModerationStatus;
+	} | null;
+}
+
 export interface AdminDashboardData {
 	stats: {
 		openReports: number;
@@ -2216,6 +2240,99 @@ export async function getAdminReportsByTargetType(
 			postData?.hidden_by_admin ?? false,
 			row.target_user_id ? (moderationByUserId.get(row.target_user_id) ?? null) : null,
 		);
+	});
+}
+
+/**
+ * アニメボトルで届いたメッセージへの通報（管理画面用）。
+ * 流した人は通報の行に入っていない（通報した人に差出人を見せないため）ので、ボトルの行からたどる。
+ * ボトルの行は管理者だけが読める（230 のポリシー）
+ */
+export async function getAdminBottleReports(
+	supabase: SupabaseClient<Database>,
+	limit = 100,
+): Promise<AdminBottleReport[]> {
+	const { data, error } = await supabase
+		.from("reports")
+		.select(`
+			id,
+			target_id,
+			reason,
+			details,
+			status,
+			created_at,
+			reporter:profiles!reports_reporter_id_fkey (
+				username
+			)
+		`)
+		.eq("target_type", "anime_exchange_entry")
+		.order("created_at", { ascending: false })
+		.limit(limit);
+	if (error) logQueryFailure("getAdminBottleReports", error);
+	const rows = data ?? [];
+	const entryIds = [...new Set(rows.map((row) => row.target_id))];
+	if (entryIds.length === 0) return [];
+
+	// 型ファイルは本番の DB から作る。230 を本番に流して型を作り直すまで、is_stock と hidden_by_admin は型に無い
+	const { data: entryData, error: entryError } = await (
+		supabase.from("anime_exchange_entries") as unknown as {
+			select: (columns: string) => {
+				in: (column: string, values: string[]) => PromiseLike<{ data: unknown; error: PostgrestError | null }>;
+			};
+		}
+	)
+		.select("id, user_id, anime_id, comment, subjective_tags, hidden_by_admin, is_stock")
+		.in("id", entryIds);
+	if (entryError) logQueryFailure("getAdminBottleReports:entries", entryError);
+	const entries = (Array.isArray(entryData) ? entryData : []) as Record<string, unknown>[];
+
+	const senderIds = [...new Set(entries.map((entry) => String(entry["user_id"])))];
+	const animeIds = [...new Set(entries.map((entry) => Number(entry["anime_id"])).filter(Number.isFinite))];
+	const [senders, moderation, animes] = await Promise.all([
+		senderIds.length > 0
+			? supabase.from("profiles").select("id, username").in("id", senderIds)
+			: Promise.resolve({ data: [] }),
+		senderIds.length > 0
+			? supabase.from("account_moderation").select("user_id, status").in("user_id", senderIds)
+			: Promise.resolve({ data: [] }),
+		animeIds.length > 0
+			? supabase.from("anime").select("id, title").in("id", animeIds)
+			: Promise.resolve({ data: [] }),
+	]);
+	const usernameById = new Map((senders.data ?? []).map((row) => [row.id, row.username]));
+	const moderationById = new Map((moderation.data ?? []).map((row) => [row.user_id, row.status as ModerationStatus]));
+	const titleById = new Map((animes.data ?? []).map((row) => [String(row.id), row.title]));
+	const entryById = new Map(entries.map((entry) => [String(entry["id"]), entry]));
+
+	return rows.map((row) => {
+		const reporter = Array.isArray(row.reporter) ? row.reporter[0] : row.reporter;
+		const entry = entryById.get(row.target_id);
+		const senderId = entry ? String(entry["user_id"]) : null;
+		return {
+			id: row.id,
+			reporter_username: reporter?.username ?? null,
+			reason: row.reason as ReportReason,
+			details: row.details,
+			status: row.status as ReportStatus,
+			created_at: row.created_at,
+			entry_id: row.target_id,
+			bottle:
+				entry && senderId
+					? {
+							comment: typeof entry["comment"] === "string" ? entry["comment"] : null,
+							subjective_tags: toValidExchangeSubjectiveTags(
+								Array.isArray(entry["subjective_tags"]) ? entry["subjective_tags"] : [],
+							),
+							hidden_by_admin: entry["hidden_by_admin"] === true,
+							is_stock: entry["is_stock"] === true,
+							anime_id: String(entry["anime_id"]),
+							anime_title: titleById.get(String(entry["anime_id"])) ?? null,
+							sender_id: senderId,
+							sender_username: usernameById.get(senderId) ?? null,
+							sender_moderation_status: moderationById.get(senderId) ?? "active",
+						}
+					: null,
+		};
 	});
 }
 
@@ -4374,12 +4491,46 @@ export async function getUsersWhoListedAnime(
 		}));
 }
 
+/** ボトルの履歴の1ページの件数 */
+export const ANIME_EXCHANGE_HISTORY_PAGE_SIZE = 20;
+
+/**
+ * ボトルの履歴の1ページ（新しい順）。取り消した行は出さない。
+ * 読めなかったときは error を返す（空の一覧として返すと、「まだ流していません」と取り違える）
+ */
+export async function getAnimeExchangeHistoryPage(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	cursor?: TimelineCursor,
+): Promise<{ items: AnimeExchangeItem[]; nextCursor: TimelineCursor | null; error?: unknown }> {
+	const result = await loadAnimeExchangeEntries(supabase, userId, {
+		// 続きがあるかを知るために、1件多く取る
+		limit: ANIME_EXCHANGE_HISTORY_PAGE_SIZE + 1,
+		cursor,
+		skipCancelled: true,
+	});
+	if (result.error) return { items: [], nextCursor: null, error: result.error };
+	const items = result.items.slice(0, ANIME_EXCHANGE_HISTORY_PAGE_SIZE);
+	const last = items.at(-1);
+	const hasMore = result.items.length > ANIME_EXCHANGE_HISTORY_PAGE_SIZE;
+	return { items, nextCursor: hasMore && last ? { createdAt: last.created_at, id: last.id } : null };
+}
+
 export async function getAnimeExchangeEntries(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 	limit: number | null = 20,
 ): Promise<AnimeExchangeItem[]> {
-	const query = supabase
+	return (await loadAnimeExchangeEntries(supabase, userId, { limit })).items;
+}
+
+async function loadAnimeExchangeEntries(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	options: { limit: number | null; cursor?: TimelineCursor | undefined; skipCancelled?: boolean },
+): Promise<{ items: AnimeExchangeItem[]; error?: unknown }> {
+	const { limit, cursor, skipCancelled = false } = options;
+	let query = supabase
 		.from("anime_exchange_entries")
 		.select(`
             id,
@@ -4398,11 +4549,14 @@ export async function getAnimeExchangeEntries(
             )
         `)
 		.eq("user_id", userId);
+	if (skipCancelled) query = query.neq("status", "cancelled");
+	if (cursor) query = query.or(timelineCursorFilter(cursor, "id"));
 
-	const orderedQuery = query.order("created_at", { ascending: false });
+	// 同じ時刻の行の並びを ID で決める（続きの目印と同じ並び）
+	const orderedQuery = query.order("created_at", { ascending: false }).order("id", { ascending: false });
 	const { data, error } = await (limit == null ? orderedQuery : orderedQuery.limit(limit));
 
-	if (error || !data) return [];
+	if (error || !data) return { items: [], error: error ?? new Error("anime_exchange_entries: no data") };
 	const baseRows = data as Record<string, unknown>[];
 	const baseItems = baseRows
 		.map((row) => toAnimeExchangeItem(row))
@@ -4426,17 +4580,21 @@ export async function getAnimeExchangeEntries(
 	let entriesWithReceived = baseItems;
 	if (receivedEntryIds.length > 0) {
 		const received = await fetchReceivedExchangeEntries(supabase, receivedEntryIds);
-		if (!received) return baseItems;
+		if (!received) return { items: baseItems };
 
 		const receivedEntryById = new Map<
 			string,
-			Pick<AnimeExchangeItem, "received_anime" | "received_comment" | "received_subjective_tags">
+			Pick<
+				AnimeExchangeItem,
+				"received_anime" | "received_comment" | "received_subjective_tags" | "received_reported"
+			>
 		>();
 		for (const [entryId, row] of received) {
 			receivedEntryById.set(entryId, {
 				received_anime: { ...EXCHANGE_ANIME_CARD_DEFAULTS, ...row.anime, user_entry: null },
 				received_comment: row.comment,
 				received_subjective_tags: toValidExchangeSubjectiveTags(row.subjective_tags),
+				received_reported: row.reported,
 			});
 		}
 
@@ -4459,6 +4617,10 @@ export async function getAnimeExchangeEntries(
 				received_anime: receivedAnime,
 				received_comment: receivedComment,
 				received_subjective_tags: receivedSubjectiveTags,
+				received_reported:
+					typeof receivedEntryId === "string"
+						? (receivedEntryById.get(receivedEntryId)?.received_reported ?? false)
+						: false,
 			};
 		});
 	}
@@ -4470,7 +4632,7 @@ export async function getAnimeExchangeEntries(
 				.filter((id): id is string => typeof id === "string" && id.length > 0),
 		),
 	];
-	if (animeIds.length === 0) return entriesWithReceived;
+	if (animeIds.length === 0) return { items: entriesWithReceived };
 
 	// アニメ一覧と同じカードで出すので、カードの項目（種別・シーズン・放送の状態・平均スコア）と、
 	// 自分のマイリストの状態を足す。どちらかを読めなくても、題名とカバーだけのカードとして返す
@@ -4512,11 +4674,13 @@ export async function getAnimeExchangeEntries(
 		};
 	};
 
-	return entriesWithReceived.map((entry) => ({
-		...entry,
-		offered_anime: withCard(entry.offered_anime),
-		received_anime: entry.received_anime ? withCard(entry.received_anime) : null,
-	}));
+	return {
+		items: entriesWithReceived.map((entry) => ({
+			...entry,
+			offered_anime: withCard(entry.offered_anime),
+			received_anime: entry.received_anime ? withCard(entry.received_anime) : null,
+		})),
+	};
 }
 
 /**
@@ -4612,6 +4776,8 @@ type ReceivedExchangeEntry = {
 	anime: Pick<AnimeExchangeAnime, "id" | "title" | "title_en" | "cover_url"> & { episode_count: string | null };
 	comment: string | null;
 	subjective_tags: unknown[];
+	/** 自分がこの行を通報済みか（230。通報済みの行は、メッセージと主観タグが返らない） */
+	reported: boolean;
 };
 
 /** 1回に渡す ID の数（関数の引数と、作品を引く .in() の長さを抑える） */
@@ -4663,6 +4829,8 @@ async function fetchReceivedExchangeEntries(
 				},
 				comment: typeof row["comment"] === "string" ? row["comment"] : null,
 				subjective_tags: Array.isArray(row["subjective_tags"]) ? row["subjective_tags"] : [],
+				// 230 で足した列。型ファイルは本番の DB から作るので、230 を本番に流すまで型には無い
+				reported: row["reported"] === true,
 			});
 		}
 	}
@@ -4767,6 +4935,7 @@ function toAnimeExchangeItem(raw: Record<string, unknown>): AnimeExchangeItem | 
 		received_anime: null,
 		received_comment: null,
 		received_subjective_tags: [],
+		received_reported: false,
 	};
 }
 
