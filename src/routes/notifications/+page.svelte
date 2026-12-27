@@ -2,6 +2,7 @@
 import { untrack } from "svelte";
 import { activityStatusPhrase } from "#lib/activity.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
+import BottleIcon from "#lib/components/BottleIcon.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -107,7 +108,7 @@ function notificationLabel(type: string): string {
 					<li class="notification-item" class:notification-item--unread={!notif.read}>
 						{#if notif.type === "exchange_matched"}
 							<div class="notification-room-icon" aria-hidden="true">
-								<span class="i-lucide-bottle-wine"></span>
+								<BottleIcon size={20} />
 							</div>
 							<div class="notification-body">
 								{#if !notif.read}
