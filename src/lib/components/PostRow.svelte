@@ -251,7 +251,7 @@ function handleKeydown(event: KeyboardEvent) {
 	<div class="post-row-upper">
 		<div class="post-row-main">
 			<div class="post-row-body">
-				<!-- CW 中は本文と画像・引用・トレード結果をまとめて隠す（#318） -->
+				<!-- CW 中は本文と画像・引用・アニメボトルの結果をまとめて隠す（#318） -->
 				<PostCwGuard {post}>
 					<PostText {content} collapsible />
 					<!-- 引用した作品は本文の下にカードで出す（ルームの投稿は名前の行のルームリンクだけ） -->

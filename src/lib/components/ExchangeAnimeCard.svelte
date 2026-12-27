@@ -8,7 +8,6 @@ interface Props {
 	caption?: string;
 	comment?: string | null;
 	subjectiveTags?: readonly string[] | null;
-	placeholder?: boolean;
 	link?: boolean;
 	highlight?: boolean;
 	badge?: string;
@@ -21,7 +20,6 @@ let {
 	caption,
 	comment = null,
 	subjectiveTags = [],
-	placeholder = false,
 	link = true,
 	highlight = false,
 	badge,
@@ -29,7 +27,7 @@ let {
 	children,
 }: Props = $props();
 
-const asLink = $derived(link && !placeholder && Boolean(anime));
+const asLink = $derived(link && Boolean(anime));
 const summary = $derived(variant === "summary");
 const posterOnly = $derived(variant === "poster-only");
 </script>
@@ -46,13 +44,11 @@ const posterOnly = $derived(variant === "poster-only");
 			<span class="eac-caption">{caption}</span>
 		{/if}
 
-		<div class="eac-cover" class:eac-cover--mystery={placeholder}>
-			{#if badge && !placeholder}
+		<div class="eac-cover">
+			{#if badge}
 				<span class="eac-badge">{badge}</span>
 			{/if}
-			{#if placeholder}
-				<span class="eac-mystery" aria-hidden="true">？</span>
-			{:else if anime?.cover_url}
+			{#if anime?.cover_url}
 				<img src={anime.cover_url} alt={anime.title} loading="lazy" decoding="async">
 			{:else}
 				<div class="eac-cover-empty"></div>
@@ -64,13 +60,7 @@ const posterOnly = $derived(variant === "poster-only");
 
 		{#if !posterOnly}
 			<div class="eac-body">
-				{#if placeholder}
-					<strong class="eac-title eac-title--muted">マッチング待ち</strong>
-					{#if !summary}
-						<span class="eac-subtitle eac-subtitle--empty">&nbsp;</span>
-						<p class="eac-comment eac-comment--empty">&nbsp;</p>
-					{/if}
-				{:else if anime}
+				{#if anime}
 					<strong class="eac-title">{anime.title}</strong>
 					{#if !summary}
 						<span class="eac-subtitle" class:eac-subtitle--empty={!anime.title_en}>
@@ -250,21 +240,6 @@ const posterOnly = $derived(variant === "poster-only");
 	}
 }
 
-.eac-cover--mystery {
-	display: grid;
-	place-items: center;
-	background: var(--color-surface-hover);
-	border: 1px dashed var(--color-border);
-	box-shadow: none;
-}
-
-.eac-mystery {
-	font-size: 3rem;
-	font-weight: 900;
-	color: var(--color-text-muted);
-	opacity: 0.7;
-}
-
 .eac-badge {
 	position: absolute;
 	top: 8px;
@@ -290,11 +265,6 @@ const posterOnly = $derived(variant === "poster-only");
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
 	overflow: hidden;
-}
-
-.eac-title--muted {
-	color: var(--color-text-muted);
-	font-weight: 800;
 }
 
 .eac--summary .eac-title {
@@ -329,12 +299,9 @@ const posterOnly = $derived(variant === "poster-only");
 	font-style: italic;
 	color: var(--color-text-secondary, var(--color-text));
 	line-height: 1.45;
+	/* メッセージは全文を出す（2行で切ると、届いた120文字を読む手段がなかった）。空のときも2行ぶんの高さは保つ */
 	min-height: calc(1.45em * 2 + 6px);
-	display: -webkit-box;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-	overflow: hidden;
+	overflow-wrap: anywhere;
 }
 
 /* keep slot height when empty, but hide the divider */

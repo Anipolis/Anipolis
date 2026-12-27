@@ -5,7 +5,7 @@ import type { Post } from "#lib/types.ts";
 
 interface Props {
 	post: Pick<Post, "id" | "cw_anime_id" | "cw_anime">;
-	/** CW 中は本文・画像・引用・トレード結果をまとめて隠す（#318） */
+	/** CW 中は本文・画像・引用・アニメボトルの結果をまとめて隠す（#318） */
 	children: Snippet;
 }
 

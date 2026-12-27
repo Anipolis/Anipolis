@@ -47,7 +47,7 @@ describe("emptyPostContextLabel", () => {
 			emptyPostContextLabel(
 				fields({ post_image_count: 2, post_has_anime_quote: true, post_has_exchange_share: true }),
 			),
-		).toBe("画像2枚・作品引用・トレード結果の投稿");
+		).toBe("画像2枚・作品引用・アニメボトルの結果の投稿");
 	});
 
 	it("labels a quote repost without other attachments", () => {

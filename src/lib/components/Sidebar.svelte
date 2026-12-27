@@ -7,6 +7,7 @@ import { browser } from "$app/env";
 import { goto, invalidateAll } from "$app/navigation";
 import { navigating, page } from "$app/state";
 import AnimeIcon from "./AnimeIcon.svelte";
+import BottleIcon from "./BottleIcon.svelte";
 import UserAvatar from "./UserAvatar.svelte";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"] | null;
@@ -319,23 +320,8 @@ function isActive(path: string): boolean {
 					class:active={isActive("/exchange")}
 					onclick={closeDrawer}
 				>
-					<svg
-						width="20"
-						height="20"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="m16 3 4 4-4 4" />
-						<path d="M20 7H4" />
-						<path d="m8 21-4-4 4-4" />
-						<path d="M4 17h16" />
-					</svg>
-					アニメトレード
+					<BottleIcon size={20} />
+					アニメボトル
 				</a>
 
 				<a
@@ -686,27 +672,11 @@ function isActive(path: string): boolean {
 					href="/exchange"
 					class="sidebar-btn"
 					class:active={isActive("/exchange")}
-					aria-label="アニメトレード"
-					title="アニメトレード"
+					aria-label="アニメボトル"
+					title="アニメボトル"
 				>
-					<svg
-						width="22"
-						height="22"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-						class="icon-lines"
-					>
-						<path d="m16 3 4 4-4 4" />
-						<path d="M20 7H4" />
-						<path d="m8 21-4-4 4-4" />
-						<path d="M4 17h16" />
-					</svg>
-					<span class="sidebar-btn-label">アニメトレード</span>
+					<BottleIcon />
+					<span class="sidebar-btn-label">アニメボトル</span>
 				</a>
 
 				<a

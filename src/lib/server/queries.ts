@@ -5,6 +5,7 @@ import { computeBroadcastStatus } from "#lib/broadcast-status.ts";
 import { type CollectionKind, type CollectionMembership, isCollectionKind } from "#lib/collections.ts";
 import { hasContentWarning } from "#lib/content-warning.ts";
 import type { EpisodeRoomBounds } from "#lib/episode-room.ts";
+import { exchangeDayStartIso } from "#lib/exchange-limit.ts";
 import { toValidExchangeSubjectiveTags } from "#lib/exchange-tags.ts";
 import type { TransferEntry } from "#lib/mylist-transfer.ts";
 import {
@@ -30,6 +31,7 @@ import { isEpisodeSuppressedSnapshot } from "#lib/syobocal-episodes.ts";
 import { compareTimelineDesc, type TimelineCursor, timelineCursorFilter } from "#lib/timeline-cursor.ts";
 import type {
 	Anime,
+	AnimeExchangeAnime,
 	AnimeExchangeItem,
 	AnimeExchangeShare,
 	AnimeMute,
@@ -2277,7 +2279,7 @@ type CountQuery = {
 	then: Promise<{ count: number | null }>["then"];
 };
 
-// アニメトレードのプール在庫用に SQL で直接投入されたダミーアカウント
+// アニメボトルの棚の在庫用に SQL で直接投入されたダミーアカウント
 // （pool_dummy_01〜50）が profiles に存在するため、ユーザー数の集計から
 // username パターンで除外する。
 const DUMMY_USERNAME_PATTERN = "pool_dummy_%";
@@ -4376,9 +4378,8 @@ export async function getAnimeExchangeEntries(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 	limit: number | null = 20,
-	status?: AnimeExchangeItem["status"],
 ): Promise<AnimeExchangeItem[]> {
-	let query = supabase
+	const query = supabase
 		.from("anime_exchange_entries")
 		.select(`
             id,
@@ -4397,8 +4398,6 @@ export async function getAnimeExchangeEntries(
             )
         `)
 		.eq("user_id", userId);
-
-	if (status) query = query.eq("status", status);
 
 	const orderedQuery = query.order("created_at", { ascending: false });
 	const { data, error } = await (limit == null ? orderedQuery : orderedQuery.limit(limit));
@@ -4455,6 +4454,7 @@ export async function getAnimeExchangeEntries(
 			const animeRecord = anime as Record<string, unknown>;
 			receivedEntryById.set(String(row["id"]), {
 				received_anime: {
+					...EXCHANGE_ANIME_CARD_DEFAULTS,
 					id: String(animeRecord["id"]),
 					title: String(animeRecord["title"]),
 					title_en: typeof animeRecord["title_en"] === "string" ? animeRecord["title_en"] : null,
@@ -4505,35 +4505,81 @@ export async function getAnimeExchangeEntries(
 	];
 	if (animeIds.length === 0) return entriesWithReceived;
 
-	const { data: userAnimeRows, error: userAnimeError } = await supabase
-		.from("user_anime_list")
-		.select("anime_id, status, score, progress, updated_at")
-		.eq("user_id", userId)
-		.in("anime_id", animeIds.map(Number));
+	// アニメ一覧と同じカードで出すので、カードの項目（種別・シーズン・放送の状態・平均スコア）と、
+	// 自分のマイリストの状態を足す。どちらかを読めなくても、題名とカバーだけのカードとして返す
+	const [cardAnimes, userAnimeResult] = await Promise.all([
+		fetchAnimesByIds(supabase, animeIds).then(async (animes) => {
+			await attachAnimeAverageScores(supabase, animes);
+			return animes;
+		}),
+		supabase
+			.from("user_anime_list")
+			.select("anime_id, status, score, progress, updated_at")
+			.eq("user_id", userId)
+			.in("anime_id", animeIds.map(Number)),
+	]);
 
-	if (userAnimeError || !userAnimeRows) return entriesWithReceived;
-
+	const cardByAnimeId = new Map(cardAnimes.map((anime) => [anime.id, anime]));
 	const userEntryByAnimeId = new Map<string, UserAnimeEntry>();
-	for (const row of userAnimeRows) {
+	for (const row of userAnimeResult.error ? [] : (userAnimeResult.data ?? [])) {
 		const entry = toAnimeExchangeUserEntry(row as Record<string, unknown>);
 		if (!entry) continue;
 		userEntryByAnimeId.set(String(row.anime_id), entry);
 	}
 
+	const withCard = (anime: AnimeExchangeAnime): AnimeExchangeAnime => {
+		const card = cardByAnimeId.get(anime.id);
+		return {
+			...anime,
+			...(card
+				? {
+						season: card.season,
+						type: card.type,
+						broadcast_day: card.broadcast_day,
+						computed_broadcast_status: card.computed_broadcast_status,
+						avg_score: card.avg_score ?? null,
+						...(card.score_count == null ? {} : { score_count: card.score_count }),
+					}
+				: {}),
+			user_entry: userEntryByAnimeId.get(anime.id) ?? null,
+		};
+	};
+
 	return entriesWithReceived.map((entry) => ({
 		...entry,
-		offered_anime: {
-			...entry.offered_anime,
-			user_entry: userEntryByAnimeId.get(entry.offered_anime.id) ?? null,
-		},
-		received_anime: entry.received_anime
-			? {
-					...entry.received_anime,
-					user_entry: userEntryByAnimeId.get(entry.received_anime.id) ?? null,
-				}
-			: null,
+		offered_anime: withCard(entry.offered_anime),
+		received_anime: entry.received_anime ? withCard(entry.received_anime) : null,
 	}));
 }
+
+/**
+ * 今日（日本時間）すでにボトルを流した回数。数えられなかったときは null。
+ * DB の関数（226）と同じく、受け取りまで済んだ行だけを数える
+ */
+export async function getAnimeExchangeTodayCount(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+): Promise<number | null> {
+	const { count, error } = await supabase
+		.from("anime_exchange_entries")
+		.select("id", { count: "exact", head: true })
+		.eq("user_id", userId)
+		.not("received_entry_id", "is", null)
+		.gte("created_at", exchangeDayStartIso());
+	if (error) {
+		logQueryFailure("getAnimeExchangeTodayCount", error);
+		return null;
+	}
+	return count ?? 0;
+}
+
+/** カードの項目を読む前の値（読めなかったときもこのまま返す） */
+const EXCHANGE_ANIME_CARD_DEFAULTS = {
+	season: null,
+	type: null,
+	broadcast_day: null,
+	computed_broadcast_status: "unknown",
+} as const satisfies Pick<AnimeExchangeAnime, "season" | "type" | "broadcast_day" | "computed_broadcast_status">;
 
 // ── ヘルパー ──────────────────────────────────────────────────────
 
@@ -4685,6 +4731,7 @@ function toAnimeExchangeItem(raw: Record<string, unknown>): AnimeExchangeItem | 
 			Array.isArray(raw["subjective_tags"]) ? raw["subjective_tags"] : [],
 		),
 		offered_anime: {
+			...EXCHANGE_ANIME_CARD_DEFAULTS,
 			id: String(offeredRecord["id"]),
 			title: String(offeredRecord["title"]),
 			title_en: typeof offeredRecord["title_en"] === "string" ? offeredRecord["title_en"] : null,

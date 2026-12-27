@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase } }) => 
 	const post = postResult.data;
 
 	const exchangeShare = toExchangeShare(post?.exchange_share);
-	if (!post || !exchangeShare) error(404, "トレード結果が見つかりません");
+	if (!post || !exchangeShare) error(404, "アニメボトルの結果が見つかりません");
 
 	const profile = Array.isArray(post.profiles) ? post.profiles[0] : post.profiles;
 

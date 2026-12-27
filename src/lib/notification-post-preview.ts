@@ -41,7 +41,7 @@ export function truncatePostContent(content: string, max = NOTIFICATION_POST_PRE
 
 /**
  * 本文が空の投稿に添える文脈ラベルを組み立てる。
- * 画像・作品引用・トレード結果は組み合わせて「画像・作品引用の投稿」のように並べ、
+ * 画像・作品引用・アニメボトルの結果は組み合わせて「画像・作品引用の投稿」のように並べ、
  * 引用リポストのみの場合は「引用リポスト」とする。
  */
 export function emptyPostContextLabel(post: NotificationPostAttachments): string {
@@ -50,7 +50,7 @@ export function emptyPostContextLabel(post: NotificationPostAttachments): string
 		parts.push(post.post_image_count > 1 ? `画像${post.post_image_count}枚` : "画像");
 	}
 	if (post.post_has_anime_quote) parts.push("作品引用");
-	if (post.post_has_exchange_share) parts.push("トレード結果");
+	if (post.post_has_exchange_share) parts.push("アニメボトルの結果");
 	if (parts.length > 0) return `${parts.join("・")}の投稿`;
 	if (post.post_has_quoted_post) return "引用リポスト";
 	return "投稿を表示";

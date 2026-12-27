@@ -28,7 +28,7 @@ const share = (offered: unknown, received: unknown = anime({ id: 2 })) => ({
 });
 
 describe("toPost: exchange_share", () => {
-	it("作品の ID が数字のトレード結果はそのまま通す（数値でも文字列でも）", () => {
+	it("作品の ID が数字のアニメボトルの結果はそのまま通す（数値でも文字列でも）", () => {
 		expect(toPostWithShare(share(anime()))?.offered_anime).toEqual({
 			id: "1129",
 			title: "天は赤い河のほとり",
@@ -38,7 +38,7 @@ describe("toPost: exchange_share", () => {
 		expect(toPostWithShare(share(anime({ id: "1129" })))?.offered_anime.id).toBe("1129");
 	});
 
-	it("作品の ID が数字でなければ、トレード結果ごと表示しない（リンクの行き先を書き換えさせない）", () => {
+	it("作品の ID が数字でなければ、アニメボトルの結果ごと表示しない（リンクの行き先を書き換えさせない）", () => {
 		for (const id of ["../auth?next=/%09/evil.example", "1/../../auth", "1?x=1", "1#x", " 1", "1.5", "-1", ""]) {
 			expect(toPostWithShare(share(anime({ id })))).toBeNull();
 			expect(toPostWithShare(share(anime(), anime({ id })))).toBeNull();

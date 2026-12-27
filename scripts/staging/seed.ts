@@ -191,6 +191,72 @@ async function seed() {
 	console.log(`  実況のあるルーム: /rooms/anime/${room.anime_id}/ep/${room.episode_number}`);
 }
 
+const SHELF_STOCK_SIZE = 12;
+const SHELF_STOCK_NOTES: { comment: string | null; tags: string[] }[] = [
+	{ comment: "1話の引きが強いです。まずは1話だけでも。", tags: ["ドキドキ", "中毒性高い"] },
+	{ comment: "疲れた日の夜に、何も考えずに見られます。", tags: ["癒される"] },
+	{ comment: null, tags: ["笑える", "爽快"] },
+	{
+		comment:
+			"最初の数話は地味に見えますが、中盤で一気に景色が変わります。登場人物の関係を覚えておくと、後半の一言一言が刺さるので、できれば続けて見てほしい作品です。音楽もとてもいいです。",
+		tags: ["考察したくなる", "切ない", "美しい"],
+	},
+	{ comment: "原作を知らなくても大丈夫でした。", tags: [] },
+	{ comment: "最終話で泣きました。", tags: ["泣ける", "感動"] },
+];
+
+/**
+ * アニメボトルの棚に在庫を入れる（226）。アニメボトルは棚の作品を1つ受け取る形なので、
+ * 棚が空だと誰も始められない。在庫（待機の行）が減っていたら、足りない分だけ足す
+ */
+async function seedExchangeShelf() {
+	const owners: string[] = [];
+	for (const user of USERS) {
+		if (user.key === "alice") continue; // ありすは試す側。自分の作品は受け取れないので、在庫は持たせない
+		const id = await findUserIdByEmail(emailOf(user));
+		if (id) owners.push(id);
+	}
+	if (owners.length === 0) return;
+
+	const { count } = await admin
+		.from("anime_exchange_entries")
+		.select("id", { count: "exact", head: true })
+		.eq("status", "waiting");
+	const missing = SHELF_STOCK_SIZE - (count ?? 0);
+	if (missing <= 0) {
+		console.log(`アニメボトルの棚: 在庫は足りています（${count}件）`);
+		return;
+	}
+
+	const animes = await must(
+		"棚に入れる作品",
+		admin
+			.from("anime")
+			.select("id")
+			.eq("metadata_ready", true)
+			.eq("hidden_by_admin", false)
+			.not("cover_url", "is", null)
+			.order("aired_from", { ascending: false, nullsFirst: false })
+			.limit(SHELF_STOCK_SIZE * 3),
+	);
+	if (animes.length === 0) throw new Error("棚に入れる作品がありません（作品データを先に写してください）");
+
+	// 毎回ちがう作品が入るように、候補の中から散らして選ぶ
+	const start = Math.floor(Math.random() * animes.length);
+	const rows = Array.from({ length: missing }, (_, index) => {
+		const note = SHELF_STOCK_NOTES[index % SHELF_STOCK_NOTES.length];
+		return {
+			user_id: owners[index % owners.length],
+			anime_id: animes[(start + index * 3) % animes.length].id,
+			comment: note.comment,
+			subjective_tags: note.tags,
+			status: "waiting",
+		};
+	});
+	await must("アニメボトルの棚の在庫", admin.from("anime_exchange_entries").insert(rows));
+	console.log(`アニメボトルの棚: 在庫を${rows.length}件入れました`);
+}
+
 /** 招待コードは最後に作るので、全員そろっていて招待コードもあれば最後まで作り終えている */
 async function isComplete(): Promise<boolean> {
 	for (const user of USERS) if (!(await findUserIdByEmail(emailOf(user)))) return false;
@@ -208,3 +274,5 @@ if (process.argv.includes("--reset")) {
 	await reset();
 	await seed();
 }
+// アカウントを作り直さなくても、棚の在庫だけは毎回足りているか確かめる
+await seedExchangeShelf();

@@ -11,7 +11,7 @@ const displayName = $derived(data.author.display_name || data.author.username);
 const relativeTime = $derived(formatRelativeTime(data.createdAt));
 </script>
 
-<svelte:head> <title>トレード結果 - Anipolis</title> </svelte:head>
+<svelte:head> <title>アニメボトルの結果 - Anipolis</title> </svelte:head>
 
 <div class="page-container">
 	<div class="feed-column exchange-result-page">
@@ -29,8 +29,8 @@ const relativeTime = $derived(formatRelativeTime(data.createdAt));
 
 			<section class="exchange-result-main">
 				<div class="exchange-result-title">
-					<span>匿名アニメトレード</span>
-					<h1>トレード完了</h1>
+					<span>アニメボトル</span>
+					<h1>作品が届きました</h1>
 				</div>
 
 				<AnimeExchangeResult
@@ -47,13 +47,13 @@ const relativeTime = $derived(formatRelativeTime(data.createdAt));
 						href="/anime/{data.exchangeShare.offered_anime.id}"
 						class="exchange-result-button exchange-result-button--ghost"
 					>
-						贈ったアニメを見る
+						流した作品を見る
 					</a>
 					<a href="/anime/{data.exchangeShare.received_anime.id}" class="exchange-result-button">
-						受け取ったアニメを見る
+						届いた作品を見る
 					</a>
 					<a href="/exchange" class="exchange-result-button exchange-result-button--ghost">
-						トレードしてみる
+						ボトルを流してみる
 					</a>
 				</div>
 			</section>

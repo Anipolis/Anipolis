@@ -50,7 +50,7 @@ let {
 			{#if offeredCardActions}
 				<ExchangeAnimeCard
 					anime={offeredAnime}
-					caption="渡したアニメ"
+					caption="流した作品"
 					comment={offeredComment}
 					subjectiveTags={offeredSubjectiveTags}
 					link={linkCards}
@@ -60,7 +60,7 @@ let {
 			{:else}
 				<ExchangeAnimeCard
 					anime={offeredAnime}
-					caption="渡したアニメ"
+					caption="流した作品"
 					comment={offeredComment}
 					subjectiveTags={offeredSubjectiveTags}
 					link={linkCards}
@@ -70,7 +70,7 @@ let {
 			{#if receivedCardActions}
 				<ExchangeAnimeCard
 					anime={receivedAnime}
-					caption="受け取ったアニメ"
+					caption="届いた作品"
 					comment={receivedComment}
 					subjectiveTags={receivedSubjectiveTags}
 					link={linkCards}
@@ -81,7 +81,7 @@ let {
 			{:else}
 				<ExchangeAnimeCard
 					anime={receivedAnime}
-					caption="受け取ったアニメ"
+					caption="届いた作品"
 					comment={receivedComment}
 					subjectiveTags={receivedSubjectiveTags}
 					link={linkCards}

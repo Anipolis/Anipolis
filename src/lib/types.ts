@@ -195,7 +195,7 @@ export interface Notification {
 	post_content: string;
 	/** 投稿行を取得できたか。削除済み・非表示の投稿は false（post_id は残る） */
 	post_available: boolean;
-	/** 本文なし投稿の文脈表示用: 添付画像数・作品引用・引用リポスト・トレード結果の有無 */
+	/** 本文なし投稿の文脈表示用: 添付画像数・作品引用・引用リポスト・アニメボトルの結果の有無 */
 	post_image_count: number;
 	post_has_anime_quote: boolean;
 	post_has_quoted_post: boolean;
@@ -372,29 +372,37 @@ export type AnimeListItem = Pick<
 	| "score_count"
 >;
 
+/**
+ * アニメボトルの作品。アニメ一覧と同じカード（AnimeCard）で出すので、カードの項目も持つ。
+ * カードの項目を読めなかったときは season・type は null、放送の状態は unknown、score_count は未設定のまま
+ */
+export type AnimeExchangeAnime = Pick<
+	AnimeListItem,
+	| "id"
+	| "title"
+	| "title_en"
+	| "cover_url"
+	| "season"
+	| "type"
+	| "broadcast_day"
+	| "computed_broadcast_status"
+	| "avg_score"
+	| "score_count"
+> & {
+	episode_count?: string | null;
+	user_entry?: UserAnimeEntry | null;
+};
+
 export interface AnimeExchangeItem {
 	id: string;
+	/** matched: 受け取り済み。waiting は、以前の「相手を待つ」仕組みで残った行と、運営が棚に入れた在庫だけ */
 	status: "waiting" | "matched" | "cancelled";
 	created_at: string;
 	matched_at: string | null;
 	comment: string | null;
 	subjective_tags: string[];
-	offered_anime: {
-		id: string;
-		title: string;
-		title_en: string | null;
-		cover_url: string | null;
-		episode_count?: string | null;
-		user_entry?: UserAnimeEntry | null;
-	};
-	received_anime: {
-		id: string;
-		title: string;
-		title_en: string | null;
-		cover_url: string | null;
-		episode_count?: string | null;
-		user_entry?: UserAnimeEntry | null;
-	} | null;
+	offered_anime: AnimeExchangeAnime;
+	received_anime: AnimeExchangeAnime | null;
 	received_comment: string | null;
 	received_subjective_tags: string[];
 }

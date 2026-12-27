@@ -72,7 +72,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	};
 
 	const buildExchangeInitialContent = (_exchangeShare: AnimeExchangeShare | null) =>
-		"#アニメトレード でおすすめが届きました！";
+		"#アニメボトル でおすすめが届きました！";
 
 	const fetchSidebarExtras = () =>
 		Promise.all([
@@ -206,7 +206,7 @@ export const actions: Actions = {
 			imageUrls = [];
 		}
 		const exchangeShare = exchangeId ? await getAnimeExchangeShareForUser(supabase, user.id, exchangeId) : null;
-		if (exchangeId && !exchangeShare) return fail(404, { message: "共有するトレード結果が見つかりません" });
+		if (exchangeId && !exchangeShare) return fail(404, { message: "共有するアニメボトルの結果が見つかりません" });
 
 		let episodeRoomId: string | null = null;
 		const roomHashtags: string[] = [];
