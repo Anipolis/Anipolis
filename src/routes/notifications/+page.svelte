@@ -81,7 +81,7 @@ function notificationLabel(type: string): string {
 			<h1 class="with-info-tip">
 				通知
 				<InfoTip label="通知に届くもの">
-					<p>いいね・リポスト・返信・メンション・フォロー・作品のおすすめ・トレードの成立</p>
+					<p>いいね・リポスト・返信・メンション・フォロー・作品のおすすめ</p>
 					<p>
 						放送前リマインダー（カレンダーで付けた番組が始まる前の知らせ）は通知に入らず、カレンダーに出ます
 					</p>
@@ -113,7 +113,7 @@ function notificationLabel(type: string): string {
 								{#if !notif.read}
 									<span class="sr-only">未読</span>
 								{/if}
-								<p class="notification-text">アニメトレードがマッチしました</p>
+								<p class="notification-text">アニメトレードで作品が届きました</p>
 								<a href="/exchange" class="notification-anime-preview notification-main-link">
 									{#if notif.exchange_anime_cover_url}
 										<img

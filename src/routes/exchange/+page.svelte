@@ -1,18 +1,17 @@
 <script lang="ts">
 import { onDestroy } from "svelte";
 import { animePickMeta } from "#lib/anime-picker.ts";
-import AnimeExchangeResult from "#lib/components/AnimeExchangeResult.svelte";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import AnimeSearchSheet from "#lib/components/AnimeSearchSheet.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
-import MyListModal from "#lib/components/MyListModal.svelte";
+import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
+import TradeResult from "#lib/components/TradeResult.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
-import WaitingStatus from "#lib/components/WaitingStatus.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { enhance } from "#lib/enhance.ts";
-import { waitingExchangeBecameMatched } from "#lib/exchange-match.ts";
+import { EXCHANGE_DAILY_LIMIT } from "#lib/exchange-limit.ts";
 import { EXCHANGE_SUBJECTIVE_TAG_OPTIONS, MAX_EXCHANGE_SUBJECTIVE_TAGS } from "#lib/exchange-tags.ts";
-import type { UserAnimeEntry } from "#lib/types.ts";
+import type { AnimeExchangeAnime } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import type { PageProps } from "./$types";
 
@@ -25,12 +24,7 @@ interface AnimeResult {
 	aired_from?: string | null;
 }
 
-type MyListModalAnime = {
-	id: string;
-	title: string;
-	episode_count?: string | null;
-	user_entry?: UserAnimeEntry | null;
-};
+const COMMENT_MAX_LENGTH = 120;
 
 let { data, form }: PageProps = $props();
 
@@ -45,65 +39,22 @@ let animeSearching = $state(false);
 let searchDebounce = $state<ReturnType<typeof setTimeout> | null>(null);
 let searchController = $state<AbortController | null>(null);
 let exchangeSubmitting = $state(false);
-let exchangeFeedback = $state("");
 let exchangeError = $state("");
 let exchangeTagMessage = $state("");
-let cancelSubmitting = $state(false);
-let cancelFeedback = $state("");
-let cancelError = $state("");
-let myListModalAnime = $state<MyListModalAnime | null>(null);
 let enhancedActionHandled = $state(false);
-let feedbackClearTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingMatchedExchange = $state(false);
-let activeMatchedExchangeId = $state<string | null>(null);
-let lastWaitingExchangeId = $state<string | null>(null);
-let trackedInitialWaitingExchange = $state(false);
+// いま届いたばかりのトレード。あるあいだは、フォームの代わりに届いた作品を出す
+let justTradedId = $state<string | null>(null);
+let quickEdit = $state<MyListQuickEdit>();
 
-const activeMatchedExchange = $derived(
-	data.latestMatchedExchange?.received_anime && data.latestMatchedExchange.id === activeMatchedExchangeId
-		? data.latestMatchedExchange
-		: null,
-);
-const tradeStatus = $derived(activeMatchedExchange ? "MATCHED" : data.waitingExchange ? "WAITING" : "IDLE");
-const canExchange = $derived(tradeStatus === "IDLE" && Boolean(selectedAnime) && !exchangeSubmitting);
-const commentRemaining = $derived(120 - exchangeComment.length);
+const justTraded = $derived(justTradedId ? (data.exchanges.find((entry) => entry.id === justTradedId) ?? null) : null);
+const latestExchange = $derived(data.exchanges[0] ?? null);
+// 数えられなかったとき（null）は押せるままにして、DB の判定に任せる
+const limitReached = $derived(data.remainingToday === 0);
+const canExchange = $derived(Boolean(selectedAnime) && !exchangeSubmitting && !limitReached);
 const selectedSubjectiveTagCount = $derived(selectedSubjectiveTags.length);
-const latestCompletedOfferedAnimeId = $derived(
-	data.exchanges.find((entry) => entry.status === "matched")?.offered_anime.id ?? null,
+const showRepeatAnimeWarning = $derived(
+	Boolean(selectedAnime && latestExchange?.offered_anime.id === selectedAnime.id),
 );
-const showRepeatAnimeWarning = $derived(Boolean(selectedAnime && latestCompletedOfferedAnimeId === selectedAnime.id));
-
-function clearFeedbackTimer() {
-	if (feedbackClearTimer) {
-		clearTimeout(feedbackClearTimer);
-		feedbackClearTimer = null;
-	}
-}
-
-function clearActionFeedback() {
-	clearFeedbackTimer();
-	exchangeFeedback = "";
-	cancelFeedback = "";
-}
-
-function showTransientActionFeedback(type: "exchange" | "cancel", message: string) {
-	clearActionFeedback();
-	if (type === "exchange") {
-		exchangeFeedback = message;
-	} else {
-		cancelFeedback = message;
-	}
-
-	feedbackClearTimer = setTimeout(() => {
-		if (type === "exchange" && exchangeFeedback === message) {
-			exchangeFeedback = "";
-		}
-		if (type === "cancel" && cancelFeedback === message) {
-			cancelFeedback = "";
-		}
-		feedbackClearTimer = null;
-	}, 4000);
-}
 
 function clearAnimeSearch() {
 	if (searchDebounce) {
@@ -114,38 +65,9 @@ function clearAnimeSearch() {
 	searchController = null;
 }
 
-onDestroy(() => {
-	clearFeedbackTimer();
-	clearAnimeSearch();
-});
-
-$effect(() => {
-	if (pendingMatchedExchange && data.latestMatchedExchange?.received_anime) {
-		activeMatchedExchangeId = data.latestMatchedExchange.id;
-		pendingMatchedExchange = false;
-	}
-});
-
-$effect(() => {
-	const currentWaitingExchangeId = data.waitingExchange?.id ?? null;
-	if (!trackedInitialWaitingExchange) {
-		lastWaitingExchangeId = currentWaitingExchangeId;
-		trackedInitialWaitingExchange = true;
-		return;
-	}
-	// 待機が消えた理由が取り消しのときは、成立の表示にしない（前回の結果が「マッチング成立」と出ていた）
-	if (
-		data.latestMatchedExchange &&
-		waitingExchangeBecameMatched(lastWaitingExchangeId, currentWaitingExchangeId, data.latestMatchedExchange)
-	) {
-		activeMatchedExchangeId = data.latestMatchedExchange.id;
-	}
-	lastWaitingExchangeId = currentWaitingExchangeId;
-});
+onDestroy(clearAnimeSearch);
 
 function handleAnimeQueryInput() {
-	selectedAnime = null;
-	clearActionFeedback();
 	exchangeError = "";
 	exchangeTagMessage = "";
 	clearAnimeSearch();
@@ -181,9 +103,10 @@ function handleAnimeQueryInput() {
 function selectAnime(anime: AnimeResult) {
 	clearAnimeSearch();
 	selectedAnime = anime;
-	animeQuery = anime.title;
+	// 選んだ作品は下の枠に出す。入力欄にも題名を残すと、同じ題名が2つ並ぶ
+	animeQuery = "";
+	animeSearching = false;
 	animeResults = [];
-	clearActionFeedback();
 	exchangeError = "";
 	exchangeTagMessage = "";
 }
@@ -208,101 +131,61 @@ function toggleSubjectiveTag(tag: string) {
 	}
 
 	if (selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS) {
-		exchangeTagMessage = "タグは3個まで選択できます";
+		exchangeTagMessage = `選べるのは${MAX_EXCHANGE_SUBJECTIVE_TAGS}個までです`;
 		return;
 	}
 
 	selectedSubjectiveTags = [...selectedSubjectiveTags, tag];
 }
 
-function openMyListModal(anime: MyListModalAnime) {
-	myListModalAnime = anime;
+/** カードのマイリストのボタン。保存すると、この画面のデータを読み直す */
+function openListEdit(e: MouseEvent, anime: AnimeExchangeAnime) {
+	quickEdit?.open(e, { id: anime.id, title: anime.title, episode_count: anime.episode_count ?? null });
 }
 
-function closeMyListModal() {
-	myListModalAnime = null;
+function userEntryOf(animeId: string) {
+	for (const entry of data.exchanges) {
+		if (entry.received_anime?.id === animeId) return entry.received_anime.user_entry;
+	}
+	return null;
 }
 
 const handleExchangeSubmit: SubmitFunction = () => {
 	enhancedActionHandled = true;
 	exchangeSubmitting = true;
-	clearActionFeedback();
 	exchangeError = "";
 	exchangeTagMessage = "";
-	cancelError = "";
-	pendingMatchedExchange = false;
 
 	return async ({ result, update }) => {
-		exchangeSubmitting = false;
-
 		if (result.type === "failure") {
+			exchangeSubmitting = false;
 			exchangeError = (result.data as { exchangeMessage?: string })?.exchangeMessage ?? "トレードに失敗しました";
-			return;
-		}
-
-		if (result.type === "error") {
-			exchangeError = "トレードに失敗しました";
-			return;
-		}
-		if (result.type !== "success") return;
-
-		const payload = result.data as {
-			exchangeMatched?: boolean;
-			receivedAnime?: { id?: string; title?: string; cover_url?: string | null } | null;
-		};
-		const exchangeMatched = !!payload?.exchangeMatched;
-
-		if (payload?.exchangeMatched) {
-			void exchangeMatched;
-		} else {
-			showTransientActionFeedback("exchange", "おすすめを預かりました");
-		}
-
-		clearAnime();
-		exchangeComment = "";
-		selectedSubjectiveTags = [];
-		await update();
-		if (exchangeMatched) pendingMatchedExchange = true;
-	};
-};
-
-function handleStartAnotherTrade() {
-	activeMatchedExchangeId = null;
-	pendingMatchedExchange = false;
-	clearActionFeedback();
-}
-
-const handleCancelExchangeSubmit: SubmitFunction = () => {
-	enhancedActionHandled = true;
-	cancelSubmitting = true;
-	clearActionFeedback();
-	exchangeError = "";
-	exchangeTagMessage = "";
-	cancelError = "";
-
-	return async ({ result, update }) => {
-		cancelSubmitting = false;
-
-		if (result.type === "failure") {
-			cancelError =
-				(result.data as { cancelMessage?: string })?.cancelMessage ?? "マッチングのキャンセルに失敗しました";
-			await update();
+			// 回数の上限に達したときなど、残りの回数を読み直す
+			await update({ reset: false });
 			return;
 		}
 
 		if (result.type !== "success") {
-			cancelError = "マッチングのキャンセルに失敗しました";
-			await update();
+			exchangeSubmitting = false;
+			exchangeError = "トレードに失敗しました";
 			return;
 		}
 
-		showTransientActionFeedback("cancel", "マッチングをキャンセルしました");
+		const exchangeId = (result.data as { exchangeId?: string } | undefined)?.exchangeId ?? null;
 		clearAnime();
 		exchangeComment = "";
 		selectedSubjectiveTags = [];
+		// 読み直した一覧に届いた作品が入ってから、届いた作品の表示に切り替える
 		await update();
+		exchangeSubmitting = false;
+		justTradedId = exchangeId;
 	};
 };
+
+function startAnotherTrade() {
+	justTradedId = null;
+	exchangeError = "";
+}
 </script>
 
 <svelte:head> <title>アニメトレード - Anipolis</title> </svelte:head>
@@ -318,272 +201,201 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 				<a href="/exchange/history" class="btn btn-secondary">トレード履歴</a>
 			</header>
 
-			<section class="exchange-panel" class:exchange-panel--status={tradeStatus !== "IDLE"}>
-				<div class="exchange-copy">
-					<h2 class="with-info-tip">
-						1作品を渡して、1作品を受け取る
-						<InfoTip label="アニメトレード">
-							<p>作品を1つ送ると、ほかの人が送った作品が1つ届きます。</p>
-							<p>相手がまだいないときは、誰かが送るまで待ちます（待っている間は取り消せます）。</p>
-							<p>相手の名前は出ません。コメントと主観タグは、受け取った人に表示されます。</p>
-							<p>受け取った作品は、自動ではマイリストに入りません。</p>
-						</InfoTip>
-					</h2>
-				</div>
-
-				{#if exchangeError || (!enhancedActionHandled && form?.exchangeMessage)}
-					<p class="form-error" role="alert">{exchangeError || form?.exchangeMessage}</p>
-				{/if}
-				{#if exchangeFeedback || (!enhancedActionHandled && form?.exchangeSuccess)}
-					<p class="form-success" aria-live="polite">{exchangeFeedback || "おすすめを預かりました"}</p>
-				{/if}
-				{#if cancelError || (!enhancedActionHandled && form?.cancelMessage)}
-					<p class="form-error" role="alert">{cancelError || form?.cancelMessage}</p>
-				{/if}
-				{#if cancelFeedback || (!enhancedActionHandled && form?.cancelSuccess)}
-					<p class="form-success" aria-live="polite">{cancelFeedback || "マッチングをキャンセルしました"}</p>
-				{/if}
-				{#if data.waitingExchange}
-					<div class="waiting-strip">
-						<span class="waiting-dot"></span>
-						<span>「{data.waitingExchange.offered_anime.title}」は次の交換相手を待機中です</span>
-					</div>
-				{/if}
-
-				{#if tradeStatus === "IDLE"}
-					<form
-						method="POST"
-						action="?/exchangeAnime"
-						use:enhance={handleExchangeSubmit}
-						class="exchange-form"
+			{#if justTraded}
+				<section class="received-section" aria-live="polite">
+					<h2>作品が届きました</h2>
+					<TradeResult
+						exchange={justTraded}
+						onlistedit={openListEdit}
+						listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
 					>
-						<div class="anime-picker">
-							<!-- 主観タグと同じ見た目の見出しを付ける（プレースホルダーは入力を始めると消え、ラベルの代わりにならない） -->
-							<label class="exchange-field-label" for="anime-query">渡す作品</label>
-							<input
-								id="anime-query"
-								class="exchange-input"
-								type="search"
-								placeholder="タイトルで検索"
-								bind:value={animeQuery}
-								oninput={handleAnimeQueryInput}
-							>
-							<!-- スマホでは入力欄の代わりにこのボタンを出し、全画面の作品選びを開く -->
+						{#snippet actions()}
 							<button
 								type="button"
-								class="exchange-input exchange-anime-trigger"
-								class:exchange-anime-trigger--empty={!selectedAnime}
-								aria-label="渡す作品を選ぶ"
-								aria-haspopup="dialog"
-								onclick={() => (animeSheetOpen = true)}
+								class="btn btn-primary"
+								onclick={startAnotherTrade}
+								disabled={limitReached}
 							>
-								{selectedAnime ? selectedAnime.title : "タイトルで検索"}
+								もう一度トレードする
 							</button>
-							{#if animeResults.length > 0}
-								<div class="anime-results">
-									{#each animeResults as anime (anime.id)}
-										<AnimeRow
-											coverUrl={anime.cover_url}
-											title={anime.title}
-											meta={animePickMeta(anime)}
-											onclick={() => selectAnime(anime)}
-										/>
+							<a href="/?share_exchange={justTraded.id}#compose" class="btn btn-secondary">
+								結果をシェアする
+							</a>
+						{/snippet}
+					</TradeResult>
+					{#if limitReached}
+						<p class="exchange-limit-note">
+							今日のトレードは{EXCHANGE_DAILY_LIMIT}回に達しました。明日また試せます。
+						</p>
+					{/if}
+				</section>
+			{:else}
+				<section class="exchange-panel">
+					<div class="exchange-copy">
+						<h2 class="with-info-tip">
+							1作品を渡して、1作品を受け取る
+							<InfoTip label="アニメトレード">
+								<p>作品を1つ渡すと、ほかの人が渡した作品が1つ、その場で届きます。</p>
+								<p>渡した作品は、あとから来た誰かに届きます。</p>
+								<p>相手の名前は出ません。メッセージと主観タグは、受け取った人に表示されます。</p>
+								<p>届いた作品は、自動ではマイリストに入りません。</p>
+								<p>トレードは1日{EXCHANGE_DAILY_LIMIT}回までです。</p>
+							</InfoTip>
+						</h2>
+					</div>
+
+					{#if exchangeError || (!enhancedActionHandled && form?.exchangeMessage)}
+						<p class="form-error" role="alert">{exchangeError || form?.exchangeMessage}</p>
+					{/if}
+
+					{#if limitReached}
+						<p class="exchange-limit-note">
+							今日のトレードは{EXCHANGE_DAILY_LIMIT}回に達しました。明日また試せます。
+						</p>
+					{:else}
+						<form
+							method="POST"
+							action="?/exchangeAnime"
+							use:enhance={handleExchangeSubmit}
+							class="exchange-form"
+						>
+							<div class="anime-picker">
+								<!-- 主観タグと同じ見た目の見出しを付ける（プレースホルダーは入力を始めると消え、ラベルの代わりにならない） -->
+								<label class="exchange-field-label" for="anime-query">渡す作品</label>
+								<input
+									id="anime-query"
+									class="exchange-input"
+									type="search"
+									placeholder="タイトルで検索"
+									bind:value={animeQuery}
+									oninput={handleAnimeQueryInput}
+								>
+								<!-- スマホでは入力欄の代わりにこのボタンを出し、全画面の作品選びを開く -->
+								<button
+									type="button"
+									class="exchange-input exchange-anime-trigger"
+									class:exchange-anime-trigger--empty={!selectedAnime}
+									aria-label={selectedAnime ? "渡す作品を選び直す" : "渡す作品を選ぶ"}
+									aria-haspopup="dialog"
+									onclick={() => (animeSheetOpen = true)}
+								>
+									{selectedAnime ? "作品を選び直す" : "タイトルで検索"}
+								</button>
+								{#if animeResults.length > 0}
+									<div class="anime-results">
+										{#each animeResults as anime (anime.id)}
+											<AnimeRow
+												coverUrl={anime.cover_url}
+												title={anime.title}
+												meta={animePickMeta(anime)}
+												onclick={() => selectAnime(anime)}
+											/>
+										{/each}
+									</div>
+								{:else if animeSearching}
+									<p class="search-hint">検索中…</p>
+								{/if}
+								{#if selectedAnime}
+									<div class="selected-anime">
+										{#if selectedAnime.cover_url}
+											<img
+												src={coverThumbSrc(selectedAnime.cover_url)}
+												{@attach coverThumbFallback(selectedAnime.cover_url)}
+												alt=""
+											>
+										{/if}
+										<span>{selectedAnime.title}</span>
+										<button type="button" onclick={clearAnime} aria-label="選択を解除">×</button>
+									</div>
+									<input type="hidden" name="anime_id" value={selectedAnime.id}>
+								{/if}
+								{#if showRepeatAnimeWarning}
+									<p class="exchange-repeat-warning" role="status">
+										<span class="i-lucide-megaphone" aria-hidden="true"></span>
+										前回のトレードで渡した作品と同じです。別の作品を渡してみませんか？
+									</p>
+								{/if}
+							</div>
+
+							<div class="exchange-comment-field">
+								<label class="exchange-field-label" for="exchange-comment">メッセージ（任意）</label>
+								<textarea
+									id="exchange-comment"
+									name="comment"
+									class="exchange-comment-input"
+									rows="2"
+									maxlength={COMMENT_MAX_LENGTH}
+									bind:value={exchangeComment}
+								></textarea>
+								<small>
+									<span class="sr-only"
+										>入力した文字数</span
+									>{exchangeComment.length}/{COMMENT_MAX_LENGTH}
+								</small>
+							</div>
+
+							<div class="exchange-tag-field">
+								<div class="exchange-tag-header">
+									<span>主観タグ（任意）</span>
+									<small>{selectedSubjectiveTagCount}/{MAX_EXCHANGE_SUBJECTIVE_TAGS}</small>
+								</div>
+								<div class="exchange-tag-options">
+									{#each EXCHANGE_SUBJECTIVE_TAG_OPTIONS as tag}
+										{@const selected = isSubjectiveTagSelected(tag)}
+										<button
+											type="button"
+											class="exchange-tag-chip"
+											class:exchange-tag-chip--selected={selected}
+											class:exchange-tag-chip--locked={!selected &&
+												selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
+											aria-pressed={selected}
+											aria-disabled={!selected &&
+												selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
+											onclick={() => toggleSubjectiveTag(tag)}
+										>
+											{tag}
+										</button>
 									{/each}
 								</div>
-							{:else if animeSearching}
-								<p class="search-hint">検索中…</p>
-							{/if}
-							{#if selectedAnime}
-								<div class="selected-anime">
-									{#if selectedAnime.cover_url}
-										<img
-											src={coverThumbSrc(selectedAnime.cover_url)}
-											{@attach coverThumbFallback(selectedAnime.cover_url)}
-											alt={selectedAnime.title}
-										>
-									{/if}
-									<span>{selectedAnime.title}</span>
-									<button type="button" onclick={clearAnime} aria-label="選択を解除">×</button>
-								</div>
-								<input type="hidden" name="anime_id" value={selectedAnime.id}>
-							{/if}
-							{#if showRepeatAnimeWarning}
-								<p class="exchange-repeat-warning" role="status">
-									<span class="i-lucide-megaphone" aria-hidden="true"></span>
-									前回のトレードで贈った作品と同じです。別のアニメを贈ってみませんか？
-								</p>
-							{/if}
-						</div>
-
-						<div class="exchange-comment-field">
-							<label class="exchange-field-label" for="exchange-comment">一言メッセージ（任意）</label>
-							<textarea
-								id="exchange-comment"
-								name="comment"
-								class="exchange-comment-input"
-								rows="2"
-								maxlength="120"
-								bind:value={exchangeComment}
-							></textarea>
-							<small class:comment-over={commentRemaining < 0}>{commentRemaining}</small>
-						</div>
-
-						<div class="exchange-tag-field">
-							<div class="exchange-tag-header">
-								<span>主観タグ</span>
-								<small>{selectedSubjectiveTagCount}/{MAX_EXCHANGE_SUBJECTIVE_TAGS}</small>
-							</div>
-							<div class="exchange-tag-options">
-								{#each EXCHANGE_SUBJECTIVE_TAG_OPTIONS as tag}
-									{@const selected = isSubjectiveTagSelected(tag)}
-									<button
-										type="button"
-										class="exchange-tag-chip"
-										class:exchange-tag-chip--selected={selected}
-										class:exchange-tag-chip--locked={!selected &&
-											selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
-										aria-pressed={selected}
-										aria-disabled={!selected &&
-											selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
-										onclick={() => toggleSubjectiveTag(tag)}
-									>
-										{tag}
-									</button>
+								{#if exchangeTagMessage}
+									<small class="exchange-tag-message" role="status">{exchangeTagMessage}</small>
+								{/if}
+								{#each selectedSubjectiveTags as tag}
+									<input type="hidden" name="subjective_tags" value={tag}>
 								{/each}
 							</div>
-							{#if exchangeTagMessage}
-								<small class="exchange-tag-message">{exchangeTagMessage}</small>
-							{/if}
-							{#each selectedSubjectiveTags as tag}
-								<input type="hidden" name="subjective_tags" value={tag}>
-							{/each}
-						</div>
 
-						<button type="submit" class="btn btn-primary exchange-submit" disabled={!canExchange}>
-							{exchangeSubmitting ? "トレード中…" : "トレードする"}
-						</button>
-					</form>
-				{:else if activeMatchedExchange?.received_anime}
-					{@const matchedExchange = activeMatchedExchange}
-					{@const matchedReceivedAnime = activeMatchedExchange.received_anime}
-					<WaitingStatus
-						mode="matched"
-						offeredAnime={matchedExchange.offered_anime}
-						comment={matchedExchange.comment}
-						subjectiveTags={matchedExchange.subjective_tags}
-						receivedAnime={matchedReceivedAnime}
-						receivedComment={matchedExchange.received_comment}
-						receivedSubjectiveTags={matchedExchange.received_subjective_tags}
-					>
-						{#snippet receivedCardActions()}
-							<div class="received-card-action">
-								<button
-									type="button"
-									class="btn-action"
-									onclick={() => openMyListModal(matchedReceivedAnime)}
-								>
-									マイリストに追加
-								</button>
-							</div>
-						{/snippet}
-						{#snippet actions()}
-							<div class="exchange-matched-actions">
-								<button
-									type="button"
-									class="btn-action btn-action--ghost"
-									onclick={handleStartAnotherTrade}
-								>
-									もう一度トレードする
-								</button>
-								<a href="/?share_exchange={matchedExchange.id}#compose" class="btn-action">
-									結果をシェアする
-								</a>
-							</div>
-						{/snippet}
-					</WaitingStatus>
-				{:else if data.waitingExchange}
-					<WaitingStatus
-						offeredAnime={data.waitingExchange.offered_anime}
-						comment={data.waitingExchange.comment}
-						subjectiveTags={data.waitingExchange.subjective_tags}
-					>
-						{#snippet actions()}
-							<form
-								class="exchange-waiting-actions"
-								method="POST"
-								action="?/cancelExchange"
-								use:enhance={handleCancelExchangeSubmit}
-							>
-								<button
-									type="submit"
-									class="btn-action btn-action--danger-ghost"
-									disabled={cancelSubmitting}
-								>
-									<span class="i-lucide-x" aria-hidden="true"></span>
-									{cancelSubmitting ? "キャンセル中…" : "マッチングをやめる"}
-								</button>
-							</form>
-						{/snippet}
-					</WaitingStatus>
-				{/if}
-			</section>
+							<button type="submit" class="btn btn-primary exchange-submit" disabled={!canExchange}>
+								{exchangeSubmitting ? "トレード中…" : "トレードする"}
+							</button>
+						</form>
+					{/if}
+				</section>
 
-			{#if data.latestMatchedExchange && !activeMatchedExchange}
-				{@const latestMatchedExchange = data.latestMatchedExchange}
-				{#if latestMatchedExchange.received_anime}
-					{@const receivedAnime = latestMatchedExchange.received_anime}
+				{#if latestExchange}
 					<section class="received-section">
-						<div class="received-section-header">
-							<div>
-								<span class="received-label">トレード完了</span>
-								<h2>最近のトレード結果</h2>
-							</div>
-						</div>
-						<AnimeExchangeResult
-							offeredAnime={latestMatchedExchange.offered_anime}
-							{receivedAnime}
-							offeredComment={latestMatchedExchange.comment}
-							receivedComment={latestMatchedExchange.received_comment}
-							offeredSubjectiveTags={latestMatchedExchange.subjective_tags}
-							receivedSubjectiveTags={latestMatchedExchange.received_subjective_tags}
+						<h2>最近届いた作品</h2>
+						<TradeResult
+							exchange={latestExchange}
+							onlistedit={openListEdit}
+							listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
 						>
-							{#snippet receivedCardActions()}
-								<div class="received-card-action">
-									<button
-										type="button"
-										class="btn-action"
-										onclick={() => openMyListModal(receivedAnime)}
-									>
-										マイリストに追加
-									</button>
-								</div>
-							{/snippet}
 							{#snippet actions()}
-								<a
-									href="/?share_exchange={latestMatchedExchange.id}#compose"
-									class="btn-action btn-action--ghost"
-								>
+								<a href="/?share_exchange={latestExchange.id}#compose" class="btn btn-secondary">
 									結果をシェアする
 								</a>
 							{/snippet}
-						</AnimeExchangeResult>
+						</TradeResult>
 					</section>
 				{/if}
 			{/if}
 		</div>
 
-		{#if myListModalAnime}
-			<MyListModal
-				open
-				animeId={myListModalAnime.id}
-				animeTitle={myListModalAnime.title}
-				episodeCount={myListModalAnime.episode_count ?? null}
-				entry={myListModalAnime.user_entry ?? null}
-				action="/anime?/upsertWatchlist"
-				variant="status-only"
-				onclose={closeMyListModal}
-			/>
-		{/if}
+		<MyListQuickEdit
+			bind:this={quickEdit}
+			entryOf={(anime) => userEntryOf(anime.id)}
+			action="/anime?/upsertWatchlist"
+		/>
 	</div>
 
 	<aside class="sidebar-column">
@@ -644,13 +456,6 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	gap: 20px;
 }
 
-.exchange-panel--status {
-	padding: 0;
-	border: 0;
-	background: transparent;
-	gap: 12px;
-}
-
 .exchange-copy {
 	display: flex;
 	flex-direction: column;
@@ -670,6 +475,8 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 }
 
 .anime-picker {
+	/* 右の列まで広げる（左の列だけだと、メッセージの欄より 12px 短くなる） */
+	grid-column: 1 / -1;
 	position: relative;
 	display: flex;
 	flex-direction: column;
@@ -712,10 +519,6 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	color: var(--color-text-muted);
 	font-size: 0.75rem;
 	text-align: right;
-}
-
-.exchange-comment-field small.comment-over {
-	color: var(--color-danger);
 }
 
 .exchange-field-label {
@@ -784,8 +587,9 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	cursor: not-allowed;
 }
 
+/* 4つ目を押したときの案内。入力の誤りではないので、赤にしない */
 .exchange-tag-message {
-	color: var(--color-danger);
+	color: var(--color-text-muted);
 	font-size: 0.75rem;
 }
 
@@ -893,20 +697,6 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	font-size: 1rem;
 }
 
-.btn-action {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	min-height: 42px;
-	padding: 0 18px;
-	border-radius: var(--radius-sm);
-	background: var(--color-accent);
-	color: var(--color-on-accent);
-	font-weight: 700;
-	white-space: nowrap;
-}
-
 /* 形・色・押せない間の見た目は共通の .btn-primary に任せ、横幅いっぱいに置く */
 .exchange-submit {
 	grid-column: 1 / -1;
@@ -915,89 +705,23 @@ const handleCancelExchangeSubmit: SubmitFunction = () => {
 	min-height: 42px;
 }
 
-.btn-action:disabled {
-	opacity: 0.55;
-	cursor: not-allowed;
-}
-
-.form-error,
-.form-success {
+.form-error {
 	margin: 0;
+	color: var(--color-danger);
 	font-size: 0.86rem;
 }
 
-.form-error {
-	color: var(--color-danger);
-}
-
-.form-success {
-	color: var(--status-watching);
+.exchange-limit-note {
+	margin: 0;
+	color: var(--color-text-muted);
+	font-size: 0.88rem;
+	line-height: 1.6;
 }
 
 .received-section {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
-}
-
-.received-section-header {
-	display: flex;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.received-label {
-	color: var(--status-watching);
-	font-size: 0.78rem;
-	font-weight: 800;
-}
-
-.exchange-waiting-actions {
-	display: flex;
-	justify-content: center;
-	margin: 0;
-}
-
-.exchange-matched-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	align-items: center;
-	justify-content: center;
-}
-
-.btn-action {
-	min-height: 36px;
-	font-size: 0.85rem;
-}
-
-.btn-action--ghost {
-	background: transparent;
-	color: var(--color-accent);
-	border: 1px solid var(--color-accent);
-}
-
-.btn-action--danger-ghost {
-	min-height: 34px;
-	padding-inline: 12px;
-	background: transparent;
-	color: var(--color-danger);
-	border: 1px solid color-mix(in srgb, var(--color-danger) 52%, var(--color-border));
-}
-
-.btn-action--danger-ghost:hover {
-	background: color-mix(in srgb, var(--color-danger) 10%, transparent);
-	border-color: var(--color-danger);
-}
-
-.btn-action--danger-ghost :global(.i-lucide-x) {
-	font-size: 1rem;
-}
-
-.received-card-action,
-.received-card-action .btn-action {
-	width: 100%;
 }
 
 @media (max-width: 640px) {

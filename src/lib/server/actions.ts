@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { error, fail } from "@sveltejs/kit";
+import { EXCHANGE_DAILY_LIMIT } from "#lib/exchange-limit.ts";
 import {
 	MAX_EXCHANGE_SUBJECTIVE_TAGS,
 	toExchangeSubjectiveTags,
@@ -43,9 +44,14 @@ const animeExchangeErrorMessages = {
 		status: 403,
 		message: "このアカウントは制限中のためアニメトレードを開始できません",
 	},
-	ANIME_EXCHANGE_WAITING_EXISTS: {
+	// migration 226: 1日の回数の上限（EXCHANGE_DAILY_LIMIT）と、棚に受け取れる作品がないとき
+	ANIME_EXCHANGE_DAILY_LIMIT: {
+		status: 429,
+		message: `トレードは1日${EXCHANGE_DAILY_LIMIT}回までです。明日また試してください`,
+	},
+	ANIME_EXCHANGE_SHELF_EMPTY: {
 		status: 409,
-		message: "待機中のトレードがあります。マッチングをやめてからもう一度お試しください。",
+		message: "いま受け取れる作品がありません。時間をおいて、もう一度試してください",
 	},
 } as const;
 
@@ -1407,44 +1413,14 @@ export async function exchangeAnimeAction(supabase: SupabaseClient<Database>, re
 		return fail(500, { exchangeMessage: "トレードに失敗しました" });
 	}
 
-	const result = data?.[0] ?? null;
-	let receivedAnime: { id: string; title: string; cover_url: string | null } | null = null;
-	if (result?.received_anime_id != null) {
-		const { data: animeRow } = await supabase
-			.from("anime")
-			.select("id, title, cover_url")
-			.eq("id", result.received_anime_id)
-			.maybeSingle();
-
-		if (animeRow) {
-			receivedAnime = {
-				id: String(animeRow.id),
-				title: animeRow.title,
-				cover_url: animeRow.cover_url,
-			};
-		}
+	// 作品はその場で届く（migration 226）。届いた内容は、読み直した一覧の同じ id の行から出す
+	const exchangeId = data?.[0]?.exchange_id ?? null;
+	if (!exchangeId) {
+		console.error("anime exchange returned no entry");
+		return fail(500, { exchangeMessage: "トレードに失敗しました" });
 	}
 
-	return {
-		exchangeSuccess: true,
-		exchangeMatched: result?.received_anime_id != null,
-		receivedAnime,
-	};
-}
-
-export async function cancelAnimeExchangeAction(supabase: SupabaseClient<Database>, userId: string) {
-	const { data, error } = await supabase.rpc("cancel_anime_exchange");
-	if (error) {
-		console.error("anime exchange cancel error:", { userId, error });
-		return fail(500, { cancelMessage: "マッチングのキャンセルに失敗しました" });
-	}
-
-	const result = data?.[0] ?? null;
-	if (!result?.cancelled) {
-		return fail(409, { cancelMessage: "待機中のトレードが見つかりません" });
-	}
-
-	return { cancelSuccess: true };
+	return { exchangeSuccess: true, exchangeId };
 }
 
 export async function toggleBroadcastSubscription(

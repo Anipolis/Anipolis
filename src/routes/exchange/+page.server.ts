@@ -1,6 +1,12 @@
 import { fail } from "@sveltejs/kit";
-import { cancelAnimeExchangeAction, exchangeAnimeAction } from "#lib/server/actions.ts";
-import { getAnimeExchangeEntries, getAnimeRankingTrending, getTrendingHashtags } from "#lib/server/queries.ts";
+import { exchangeRemainingToday } from "#lib/exchange-limit.ts";
+import { exchangeAnimeAction } from "#lib/server/actions.ts";
+import {
+	getAnimeExchangeEntries,
+	getAnimeExchangeTodayCount,
+	getAnimeRankingTrending,
+	getTrendingHashtags,
+} from "#lib/server/queries.ts";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -8,19 +14,19 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const { user } = await safeGetSession();
 	if (!user) redirectToLogin(url);
 
-	const [exchanges, waitingExchanges, trendingResult, animeTrending] = await Promise.all([
+	const [exchanges, todayCount, trendingResult, animeTrending] = await Promise.all([
 		getAnimeExchangeEntries(supabase, user.id),
-		getAnimeExchangeEntries(supabase, user.id, 1, "waiting"),
+		getAnimeExchangeTodayCount(supabase, user.id),
 		getTrendingHashtags(supabase, 10),
 		getAnimeRankingTrending(supabase, 5),
 	]);
-	const waitingExchange = exchanges.find((entry) => entry.status === "waiting") ?? waitingExchanges[0] ?? null;
 
 	return {
 		user,
-		exchanges,
-		waitingExchange,
-		latestMatchedExchange: exchanges.find((entry) => entry.status === "matched" && entry.received_anime) ?? null,
+		// 届いた作品のある行だけを出す（以前の仕組みで相手が見つからなかった行は、履歴のページにだけ出す）
+		exchanges: exchanges.filter((entry) => entry.received_anime),
+		/** 今日あと何回トレードできるか（数えられなかったときは null） */
+		remainingToday: exchangeRemainingToday(todayCount),
 		trending: trendingResult,
 		animeTrending,
 	};
@@ -31,11 +37,5 @@ export const actions: Actions = {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { exchangeMessage: "ログインが必要です" });
 		return exchangeAnimeAction(supabase, request, user.id);
-	},
-
-	cancelExchange: async ({ locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { cancelMessage: "ログインが必要です" });
-		return cancelAnimeExchangeAction(supabase, user.id);
 	},
 };

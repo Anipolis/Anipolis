@@ -1,8 +1,32 @@
 <script lang="ts">
-import ExchangeSubjectiveTags from "#lib/components/ExchangeSubjectiveTags.svelte";
+import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
+import TradeResult from "#lib/components/TradeResult.svelte";
+import TrendingPanel from "#lib/components/TrendingPanel.svelte";
+import type { AnimeExchangeAnime } from "#lib/types.ts";
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
+
+let quickEdit = $state<MyListQuickEdit>();
+
+const dateFormat = new Intl.DateTimeFormat("ja-JP", {
+	timeZone: "Asia/Tokyo",
+	year: "numeric",
+	month: "long",
+	day: "numeric",
+});
+
+/** カードのマイリストのボタン。保存すると、この画面のデータを読み直す */
+function openListEdit(e: MouseEvent, anime: AnimeExchangeAnime) {
+	quickEdit?.open(e, { id: anime.id, title: anime.title, episode_count: anime.episode_count ?? null });
+}
+
+function userEntryOf(animeId: string) {
+	for (const entry of data.exchanges) {
+		if (entry.received_anime?.id === animeId) return entry.received_anime.user_entry;
+	}
+	return null;
+}
 </script>
 
 <svelte:head> <title>トレード履歴 - Anipolis</title> </svelte:head>
@@ -19,39 +43,27 @@ let { data }: PageProps = $props();
 		{:else}
 			<div class="history-list">
 				{#each data.exchanges as exchange (exchange.id)}
-					<article class="history-item">
-						<div class="history-anime">
-							<div>
-								<span class="history-label">渡した作品</span>
-								<a href="/anime/{exchange.offered_anime.id}">{exchange.offered_anime.title}</a>
-								{#if exchange.comment}
-									<p class="history-comment">“{exchange.comment}”</p>
-								{/if}
-								<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
-							</div>
-						</div>
-						<div class="history-arrow">→</div>
-						<div class="history-anime">
-							<div>
-								<span class="history-label"
-									>{exchange.status === "waiting" ? "待機中" : "届いたおすすめ"}</span
-								>
-								{#if exchange.received_anime}
-									<a href="/anime/{exchange.received_anime.id}">{exchange.received_anime.title}</a>
-									{#if exchange.received_comment}
-										<p class="history-comment">“{exchange.received_comment}”</p>
-									{/if}
-									<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} compact />
-								{:else}
-									<span class="history-muted">次のトレード相手を待っています</span>
-								{/if}
-							</div>
-						</div>
-					</article>
+					<TradeResult
+						{exchange}
+						date={dateFormat.format(new Date(exchange.created_at))}
+						onlistedit={openListEdit}
+						listEditOpenFor={(animeId) => quickEdit?.isOpenFor(animeId) ?? false}
+					/>
 				{/each}
 			</div>
 		{/if}
+
+		<MyListQuickEdit
+			bind:this={quickEdit}
+			entryOf={(anime) => userEntryOf(anime.id)}
+			action="/anime?/upsertWatchlist"
+		/>
 	</div>
+
+	<!-- トレードのページと同じ並びにする（右の列がないと、見出しの位置と幅が変わる） -->
+	<aside class="sidebar-column">
+		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+	</aside>
 </div>
 
 <style>
@@ -83,77 +95,12 @@ let { data }: PageProps = $props();
 .history-list {
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
-}
-
-.history-item {
-	display: grid;
-	grid-template-columns: 1fr;
 	gap: 12px;
-	align-items: start;
-	padding: 12px;
-	background: var(--color-surface);
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
 }
 
-.history-anime {
-	display: flex;
-	min-width: 0;
-}
-
-.history-anime div {
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
-.history-anime a,
-.history-muted {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.history-anime a {
-	color: var(--color-text);
-	font-weight: 700;
-	font-size: 0.9rem;
-}
-
-.history-label,
-.history-muted,
 .empty-history {
+	margin: 0;
 	color: var(--color-text-muted);
-	font-size: 0.8rem;
-}
-
-.history-comment {
-	margin: 3px 0 0;
-	color: var(--color-text-muted);
-	font-size: 0.78rem;
-	line-height: 1.45;
-	overflow-wrap: anywhere;
-}
-
-.history-arrow {
-	align-self: center;
-	color: var(--color-text-muted);
-	text-align: left;
-	transform: rotate(90deg);
-	width: 24px;
-}
-
-@media (min-width: 641px) {
-	.history-item {
-		grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr);
-	}
-
-	.history-arrow {
-		text-align: center;
-		transform: none;
-		width: auto;
-	}
+	font-size: 0.9rem;
 }
 </style>
