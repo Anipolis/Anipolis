@@ -10,7 +10,7 @@ import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
  * アニメボトル1回ぶんの結果。「流した作品とその文 → 届いた作品とその文」の順に並べる。
  * 作品は、アニメ一覧のカードの画像と2マス（スコア・マイリスト）を小さく出し、題名・時期・メッセージ・主観タグを
  * その横に並べる（どちらの作品に付いた文かを位置で伝え、画像を大きくしすぎない）。
- * actions（「結果をシェアする」など）は、メッセージの長さによらず、いつも枠の右下に置く
+ * actions（「結果をシェアする」など）は、2組の下の中央に置く
  */
 type Props = {
 	exchange: AnimeExchangeItem;
@@ -203,7 +203,7 @@ const received = $derived(exchange.received_anime);
 .bottle-result-actions {
 	display: flex;
 	flex-wrap: wrap;
-	justify-content: flex-end;
+	justify-content: center;
 	gap: 8px;
 }
 
