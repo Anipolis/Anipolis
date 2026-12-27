@@ -4425,51 +4425,18 @@ export async function getAnimeExchangeEntries(
 
 	let entriesWithReceived = baseItems;
 	if (receivedEntryIds.length > 0) {
-		const { data: receivedRows, error: receivedError } = await supabase
-			.from("anime_exchange_entries")
-			.select(`
-				id,
-				comment,
-				subjective_tags,
-				anime:anime_exchange_entries_anime_id_fkey (
-					id,
-					title,
-					title_en,
-					cover_url,
-					episode_count
-				)
-			`)
-			.in("id", receivedEntryIds);
-
-		if (receivedError || !receivedRows) return baseItems;
+		const received = await fetchReceivedExchangeEntries(supabase, receivedEntryIds);
+		if (!received) return baseItems;
 
 		const receivedEntryById = new Map<
 			string,
 			Pick<AnimeExchangeItem, "received_anime" | "received_comment" | "received_subjective_tags">
 		>();
-		for (const row of receivedRows as Record<string, unknown>[]) {
-			const animeValue = row["anime"];
-			const anime = Array.isArray(animeValue) ? animeValue[0] : animeValue;
-			if (!anime || typeof anime !== "object" || !row["id"]) continue;
-			const animeRecord = anime as Record<string, unknown>;
-			receivedEntryById.set(String(row["id"]), {
-				received_anime: {
-					...EXCHANGE_ANIME_CARD_DEFAULTS,
-					id: String(animeRecord["id"]),
-					title: String(animeRecord["title"]),
-					title_en: typeof animeRecord["title_en"] === "string" ? animeRecord["title_en"] : null,
-					cover_url: typeof animeRecord["cover_url"] === "string" ? animeRecord["cover_url"] : null,
-					episode_count:
-						typeof animeRecord["episode_count"] === "string" ||
-						typeof animeRecord["episode_count"] === "number"
-							? String(animeRecord["episode_count"])
-							: null,
-					user_entry: null,
-				},
-				received_comment: typeof row["comment"] === "string" ? row["comment"] : null,
-				received_subjective_tags: toValidExchangeSubjectiveTags(
-					Array.isArray(row["subjective_tags"]) ? row["subjective_tags"] : [],
-				),
+		for (const [entryId, row] of received) {
+			receivedEntryById.set(entryId, {
+				received_anime: { ...EXCHANGE_ANIME_CARD_DEFAULTS, ...row.anime, user_entry: null },
+				received_comment: row.comment,
+				received_subjective_tags: toValidExchangeSubjectiveTags(row.subjective_tags),
 			});
 		}
 
@@ -4619,32 +4586,93 @@ export async function getAnimeExchangeShareForUser(
 	const offeredAnime = toExchangeShareAnime(entryRecord["anime"]);
 	if (!offeredAnime) return null;
 
-	const { data: received } = await supabase
-		.from("anime_exchange_entries")
-		.select(EXCHANGE_SHARE_SELECT)
-		.eq("id", receivedEntryId)
-		.maybeSingle();
-
-	const receivedRecord = received as Record<string, unknown> | null;
-	if (!receivedRecord) return null;
-	const receivedAnime = toExchangeShareAnime(receivedRecord["anime"]);
-	if (!receivedAnime) return null;
-	const receivedSubjectiveTagsRaw = receivedRecord["subjective_tags"];
+	const received = (await fetchReceivedExchangeEntries(supabase, [receivedEntryId]))?.get(receivedEntryId);
+	if (!received) return null;
+	const receivedAnime: AnimeExchangeShare["received_anime"] = {
+		id: received.anime.id,
+		title: received.anime.title,
+		title_en: received.anime.title_en,
+		cover_url: received.anime.cover_url,
+	};
 
 	return {
 		type: "anime_exchange",
 		offered_anime: offeredAnime,
 		received_anime: receivedAnime,
 		offered_comment: typeof entryRecord["comment"] === "string" ? entryRecord["comment"] : null,
-		received_comment:
-			typeof receivedRecord?.["comment"] === "string" ? (receivedRecord["comment"] as string) : null,
+		received_comment: received.comment,
 		offered_subjective_tags: toValidExchangeSubjectiveTags(
 			Array.isArray(entryRecord["subjective_tags"]) ? entryRecord["subjective_tags"] : [],
 		),
-		received_subjective_tags: toValidExchangeSubjectiveTags(
-			Array.isArray(receivedSubjectiveTagsRaw) ? receivedSubjectiveTagsRaw : [],
-		),
+		received_subjective_tags: toValidExchangeSubjectiveTags(received.subjective_tags),
 	};
+}
+
+type ReceivedExchangeEntry = {
+	anime: Pick<AnimeExchangeAnime, "id" | "title" | "title_en" | "cover_url"> & { episode_count: string | null };
+	comment: string | null;
+	subjective_tags: unknown[];
+};
+
+/** 1回に渡す ID の数（関数の引数と、作品を引く .in() の長さを抑える） */
+const RECEIVED_EXCHANGE_BATCH_SIZE = 200;
+
+/**
+ * 自分に届いた行を、流した人の ID なしで読む（227 の get_received_anime_exchange_entries）。
+ * 表から直接読むと行の全部の列（流した人の ID も）が読めてしまうので、届いた行は必ずこの関数を通す。
+ * 作品の題名とカバーは、作品の表から別に引く（非表示の作品は RLS で落ちる）。読めなかったときは null
+ */
+async function fetchReceivedExchangeEntries(
+	supabase: SupabaseClient<Database>,
+	entryIds: string[],
+): Promise<Map<string, ReceivedExchangeEntry> | null> {
+	// 型ファイルは本番の DB から作る。227 を本番に流して型を作り直すまで、この関数は型に入っていない
+	const untyped = supabase as unknown as {
+		rpc: (
+			fn: string,
+			args: Record<string, unknown>,
+		) => PromiseLike<{ data: unknown; error: PostgrestError | null }>;
+	};
+	const result = new Map<string, ReceivedExchangeEntry>();
+	for (let i = 0; i < entryIds.length; i += RECEIVED_EXCHANGE_BATCH_SIZE) {
+		const { data, error } = await untyped.rpc("get_received_anime_exchange_entries", {
+			p_entry_ids: entryIds.slice(i, i + RECEIVED_EXCHANGE_BATCH_SIZE),
+		});
+		if (error || !Array.isArray(data)) {
+			if (error) logQueryFailure("fetchReceivedExchangeEntries", error);
+			return null;
+		}
+		const rows = data as Record<string, unknown>[];
+		const animeIds = [...new Set(rows.map((row) => Number(row["anime_id"])).filter((id) => Number.isFinite(id)))];
+		if (animeIds.length === 0) continue;
+
+		const { data: animeRows, error: animeError } = await supabase
+			.from("anime")
+			.select("id, title, title_en, cover_url, episode_count")
+			.in("id", animeIds);
+		if (animeError || !animeRows) {
+			if (animeError) logQueryFailure("fetchReceivedExchangeEntries:anime", animeError);
+			return null;
+		}
+		const animeById = new Map(animeRows.map((anime) => [String(anime.id), anime]));
+		for (const row of rows) {
+			const entryId = row["entry_id"];
+			const anime = animeById.get(String(row["anime_id"]));
+			if (typeof entryId !== "string" || !anime) continue;
+			result.set(entryId, {
+				anime: {
+					id: String(anime.id),
+					title: anime.title,
+					title_en: anime.title_en,
+					cover_url: anime.cover_url,
+					episode_count: anime.episode_count == null ? null : String(anime.episode_count),
+				},
+				comment: typeof row["comment"] === "string" ? row["comment"] : null,
+				subjective_tags: Array.isArray(row["subjective_tags"]) ? row["subjective_tags"] : [],
+			});
+		}
+	}
+	return result;
 }
 
 function toAnime(raw: Record<string, unknown>): Anime {
