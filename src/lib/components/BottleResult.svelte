@@ -8,7 +8,7 @@ import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 /**
  * アニメボトル1回ぶんの結果。流した作品と届いた作品を左右に並べ（何を流して何が届いたかが一目で分かる）、
  * どちらもアニメ一覧と同じカード（スコアとマイリストのボタン付き）で出す。
- * メッセージと主観タグは、広いときはカードの横、狭いときは下に全文で出す。
+ * メッセージと主観タグは、それぞれの作品のカードの真下に全文で出す（どちらの作品に付いた文かを位置で伝える）。
  * actions（「結果をシェアする」など）は、メッセージの長さによらず、いつも枠の右下に置く
  */
 type Props = {
@@ -29,7 +29,6 @@ const hasReceivedNote = $derived(
 	Boolean(received) && (Boolean(exchange.received_comment) || (exchange.received_subjective_tags?.length ?? 0) > 0),
 );
 const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_tags?.length ?? 0) > 0);
-const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 </script>
 
 {#snippet card(anime: AnimeExchangeAnime)}
@@ -55,53 +54,44 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 		<time class="bottle-result-date">{date}</time>
 	{/if}
 
-	<div class="bottle-result-layout">
-		<div class="bottle-result-pair">
-			<div class="bottle-result-side">
-				<p class="bottle-result-label">流した作品</p>
-				{@render card(exchange.offered_anime)}
-			</div>
-			<span class="bottle-result-arrow i-lucide-arrow-right" aria-hidden="true"></span>
-			<div class="bottle-result-side">
-				<p class="bottle-result-label bottle-result-label--received">届いた作品</p>
-				{#if received}
-					{@render card(received)}
-				{:else}
-					<p class="bottle-result-empty">届いた作品の記録がありません</p>
-				{/if}
-			</div>
+	<!-- メッセージは、それぞれの作品のカードの真下に置く（どちらの作品に付いた文かを、位置で分かるようにする） -->
+	<div class="bottle-result-pair">
+		<div class="bottle-result-side">
+			<p class="bottle-result-label">流した作品</p>
+			{@render card(exchange.offered_anime)}
+			{#if hasOwnNote}
+				<div class="bottle-result-note">
+					{#if exchange.comment}
+						<p class="bottle-result-message bottle-result-message--own">{exchange.comment}</p>
+					{/if}
+					<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
+				</div>
+			{/if}
 		</div>
-
-		{#if hasBody}
-			<div class="bottle-result-body">
+		<span class="bottle-result-arrow i-lucide-arrow-right" aria-hidden="true"></span>
+		<div class="bottle-result-side">
+			<p class="bottle-result-label bottle-result-label--received">届いた作品</p>
+			{#if received}
+				{@render card(received)}
 				{#if hasReceivedNote}
 					<div class="bottle-result-note">
-						<p class="bottle-result-label">届いたメッセージ</p>
 						{#if exchange.received_comment}
 							<p class="bottle-result-message">{exchange.received_comment}</p>
 						{/if}
-						<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} />
+						<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} compact />
 					</div>
 				{/if}
-
-				{#if hasOwnNote}
-					<div class="bottle-result-note">
-						<p class="bottle-result-label">あなたのメッセージ</p>
-						{#if exchange.comment}
-							<p class="bottle-result-message bottle-result-message--own">{exchange.comment}</p>
-						{/if}
-						<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
-					</div>
-				{/if}
-
-				{#if actions}
-					<div class="bottle-result-actions">
-						{@render actions()}
-					</div>
-				{/if}
-			</div>
-		{/if}
+			{:else}
+				<p class="bottle-result-empty">届いた作品の記録がありません</p>
+			{/if}
+		</div>
 	</div>
+
+	{#if actions}
+		<div class="bottle-result-actions">
+			{@render actions()}
+		</div>
+	{/if}
 </article>
 
 <style>
@@ -125,19 +115,15 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	font-size: 0.78rem;
 }
 
-.bottle-result-layout {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 16px;
-	align-items: start;
-}
-
 /* 2枚のカードと、その間の矢印 */
 .bottle-result-pair {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) var(--bottle-arrow-size) minmax(0, 1fr);
 	gap: var(--bottle-pair-gap);
 	align-items: start;
+	/* カードは 220px まで。広い画面でも、2枚と矢印が離れないようにする */
+	width: 100%;
+	max-width: calc(220px * 2 + var(--bottle-arrow-size) + var(--bottle-pair-gap) * 2);
 	container-type: inline-size;
 }
 
@@ -185,23 +171,15 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	line-height: 1.6;
 }
 
-/* 横に並ぶときはカードと同じ高さまで伸ばし、ボタンを下端に寄せる */
-.bottle-result-body {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-	align-self: stretch;
-	min-width: 0;
-}
-
 .bottle-result-note {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
 	min-width: 0;
+	margin-top: 4px;
 }
 
-/* 届いたメッセージが主役。全文を出す */
+/* 届いたメッセージが主役（自分の文は灰色）。全文を出す */
 .bottle-result-message {
 	margin: 0;
 	color: var(--color-text);
@@ -222,19 +200,16 @@ const hasBody = $derived(hasReceivedNote || hasOwnNote || Boolean(actions));
 	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: 8px;
-	margin-top: auto;
-}
-
-/* 幅があるときは、カードを 152px ずつに止めて、メッセージを横に置く */
-@container (min-width: 560px) {
-	.bottle-result-layout {
-		grid-template-columns: 340px minmax(0, 1fr);
-	}
 }
 
 @media (max-width: 640px) {
 	.bottle-result {
 		padding: 12px;
+	}
+
+	/* 2列で幅が狭いので、文字を一段小さくして1行の文字数を保つ */
+	.bottle-result-message {
+		font-size: 0.875rem;
 	}
 }
 </style>
