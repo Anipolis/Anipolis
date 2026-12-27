@@ -46,6 +46,11 @@ export type AnimeCardProps = {
 	} | null;
 	/** スマホの3列のように狭いカードでは、英題とタイプ・シーズンを出さず題名だけにする */
 	titleOnlyOnPhone?: boolean;
+	/**
+	 * 画像とその下の2マスだけにして、題名の欄を出さない。題名を横に並べる場所（アニメボトルの結果）で使う。
+	 * 題名は呼ぶ側が出す。カード全体は今までどおり作品へのリンクになる
+	 */
+	coverOnly?: boolean;
 };
 </script>
 
@@ -62,6 +67,7 @@ let {
 	progress = null,
 	listButton = null,
 	titleOnlyOnPhone = false,
+	coverOnly = false,
 }: AnimeCardProps = $props();
 
 const meta = $derived(animeCardMeta(anime));
@@ -169,20 +175,25 @@ function isAiringToday(): boolean {
 			</button>
 		{/if}
 	</div>
-	<div class="anime-info" class:anime-info--title-only={titleOnlyOnPhone}>
-		<p class="anime-title"><a {href} class="anime-card-link">{anime.title}</a></p>
-		<p
-			class="anime-title-en"
-			class:anime-title-en--placeholder={!anime.title_en}
-			aria-hidden={anime.title_en ? undefined : "true"}
-		>
-			{anime.title_en ?? " "}
-		</p>
-		<!-- 種別と時期（「TV・2026年春」、映画は年だけ）を1行で -->
-		<p class="anime-meta" class:anime-meta--placeholder={!meta} aria-hidden={meta ? undefined : "true"}>
-			{meta || " "}
-		</p>
-	</div>
+	{#if coverOnly}
+		<!-- 題名の欄がないので、リンクそのものをカード全体に広げる -->
+		<a {href} class="anime-card-link anime-card-link--cover"><span class="sr-only">{anime.title}</span></a>
+	{:else}
+		<div class="anime-info" class:anime-info--title-only={titleOnlyOnPhone}>
+			<p class="anime-title"><a {href} class="anime-card-link">{anime.title}</a></p>
+			<p
+				class="anime-title-en"
+				class:anime-title-en--placeholder={!anime.title_en}
+				aria-hidden={anime.title_en ? undefined : "true"}
+			>
+				{anime.title_en ?? " "}
+			</p>
+			<!-- 種別と時期（「TV・2026年春」、映画は年だけ）を1行で -->
+			<p class="anime-meta" class:anime-meta--placeholder={!meta} aria-hidden={meta ? undefined : "true"}>
+				{meta || " "}
+			</p>
+		</div>
+	{/if}
 </article>
 
 <style>
@@ -213,6 +224,10 @@ function isAiringToday(): boolean {
 }
 .anime-card-link::after {
 	content: "";
+	position: absolute;
+	inset: 0;
+}
+.anime-card-link--cover {
 	position: absolute;
 	inset: 0;
 }

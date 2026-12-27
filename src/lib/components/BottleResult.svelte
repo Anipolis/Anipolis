@@ -1,14 +1,15 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import { animeCardMeta } from "#lib/anime-labels.ts";
 import AnimeCard from "#lib/components/AnimeCard.svelte";
 import ExchangeSubjectiveTags from "#lib/components/ExchangeSubjectiveTags.svelte";
 import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
 import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 
 /**
- * アニメボトル1回ぶんの結果。流した作品と届いた作品を左右に並べ（何を流して何が届いたかが一目で分かる）、
- * どちらもアニメ一覧と同じカード（スコアとマイリストのボタン付き）で出す。
- * メッセージと主観タグは、それぞれの作品のカードの真下に全文で出す（どちらの作品に付いた文かを位置で伝える）。
+ * アニメボトル1回ぶんの結果。「流した作品とその文 → 届いた作品とその文」の順に並べる。
+ * 作品は、アニメ一覧のカードの画像と2マス（スコア・マイリスト）を小さく出し、題名・時期・メッセージ・主観タグを
+ * その横に並べる（どちらの作品に付いた文かを位置で伝え、画像を大きくしすぎない）。
  * actions（「結果をシェアする」など）は、メッセージの長さによらず、いつも枠の右下に置く
  */
 type Props = {
@@ -25,28 +26,48 @@ type Props = {
 let { exchange, date, onlistedit, listEditOpenFor, actions }: Props = $props();
 
 const received = $derived(exchange.received_anime);
-const hasReceivedNote = $derived(
-	Boolean(received) && (Boolean(exchange.received_comment) || (exchange.received_subjective_tags?.length ?? 0) > 0),
-);
-const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_tags?.length ?? 0) > 0);
 </script>
 
-{#snippet card(anime: AnimeExchangeAnime)}
+{#snippet side(
+	label: string,
+	anime: AnimeExchangeAnime,
+	comment: string | null,
+	tags: readonly string[],
+	isReceived: boolean,
+)}
 	{@const status = anime.user_entry?.status}
-	<AnimeCard
-		{anime}
-		href="/anime/{encodeURIComponent(anime.id)}"
-		score={{ kind: "average", value: anime.avg_score ?? null, count: anime.score_count }}
-		titleOnlyOnPhone
-		listButton={onlistedit
-			? {
-					status,
-					label: status ? `マイリスト: ${ANIME_STATUS_LABELS[status]}` : "マイリストに追加",
-					expanded: listEditOpenFor?.(anime.id) ?? false,
-					onclick: (e) => onlistedit(e, anime),
-				}
-			: null}
-	/>
+	{@const meta = animeCardMeta(anime)}
+	<div class="bottle-result-side">
+		<div class="bottle-result-card">
+			<AnimeCard
+				{anime}
+				href="/anime/{encodeURIComponent(anime.id)}"
+				score={{ kind: "average", value: anime.avg_score ?? null, count: anime.score_count }}
+				coverOnly
+				listButton={onlistedit
+					? {
+							status,
+							label: status ? `マイリスト: ${ANIME_STATUS_LABELS[status]}` : "マイリストに追加",
+							expanded: listEditOpenFor?.(anime.id) ?? false,
+							onclick: (e) => onlistedit(e, anime),
+						}
+					: null}
+			/>
+		</div>
+		<div class="bottle-result-text">
+			<p class="bottle-result-label" class:bottle-result-label--received={isReceived}>{label}</p>
+			<p class="bottle-result-title">
+				<a href="/anime/{encodeURIComponent(anime.id)}">{anime.title}</a>
+			</p>
+			{#if meta}
+				<p class="bottle-result-meta">{meta}</p>
+			{/if}
+			{#if comment}
+				<p class="bottle-result-message" class:bottle-result-message--own={!isReceived}>{comment}</p>
+			{/if}
+			<ExchangeSubjectiveTags {tags} compact />
+		</div>
+	</div>
 {/snippet}
 
 <article class="bottle-result">
@@ -54,37 +75,14 @@ const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_ta
 		<time class="bottle-result-date">{date}</time>
 	{/if}
 
-	<!-- メッセージは、それぞれの作品のカードの真下に置く（どちらの作品に付いた文かを、位置で分かるようにする） -->
-	<div class="bottle-result-pair">
-		<div class="bottle-result-side">
-			<p class="bottle-result-label">流した作品</p>
-			{@render card(exchange.offered_anime)}
-			{#if hasOwnNote}
-				<div class="bottle-result-note">
-					{#if exchange.comment}
-						<p class="bottle-result-message bottle-result-message--own">{exchange.comment}</p>
-					{/if}
-					<ExchangeSubjectiveTags tags={exchange.subjective_tags} compact />
-				</div>
-			{/if}
-		</div>
+	<div class="bottle-result-flow">
+		{@render side("流した作品", exchange.offered_anime, exchange.comment, exchange.subjective_tags, false)}
 		<span class="bottle-result-arrow i-lucide-arrow-right" aria-hidden="true"></span>
-		<div class="bottle-result-side">
-			<p class="bottle-result-label bottle-result-label--received">届いた作品</p>
-			{#if received}
-				{@render card(received)}
-				{#if hasReceivedNote}
-					<div class="bottle-result-note">
-						{#if exchange.received_comment}
-							<p class="bottle-result-message">{exchange.received_comment}</p>
-						{/if}
-						<ExchangeSubjectiveTags tags={exchange.received_subjective_tags} compact />
-					</div>
-				{/if}
-			{:else}
-				<p class="bottle-result-empty">届いた作品の記録がありません</p>
-			{/if}
-		</div>
+		{#if received}
+			{@render side("届いた作品", received, exchange.received_comment, exchange.received_subjective_tags, true)}
+		{:else}
+			<p class="bottle-result-empty">届いた作品の記録がありません</p>
+		{/if}
 	</div>
 
 	{#if actions}
@@ -96,10 +94,8 @@ const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_ta
 
 <style>
 .bottle-result {
+	--bottle-cover-width: 112px;
 	--bottle-arrow-size: 20px;
-	--bottle-pair-gap: 8px;
-	--bottle-label-height: 20px;
-	--bottle-label-gap: 6px;
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
@@ -115,73 +111,68 @@ const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_ta
 	font-size: 0.78rem;
 }
 
-/* 2枚のカードと、その間の矢印 */
-.bottle-result-pair {
+/* 狭いときは縦に「作品と文 ↓ 作品と文」 */
+.bottle-result-flow {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) var(--bottle-arrow-size) minmax(0, 1fr);
-	gap: var(--bottle-pair-gap);
-	align-items: start;
-	/* カードは 220px まで。広い画面でも、2枚と矢印が離れないようにする */
-	width: 100%;
-	max-width: calc(220px * 2 + var(--bottle-arrow-size) + var(--bottle-pair-gap) * 2);
-	container-type: inline-size;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
 }
 
+/* 画像（とその下の2マス）の横に、題名・時期・メッセージ */
 .bottle-result-side {
+	display: grid;
+	grid-template-columns: var(--bottle-cover-width) minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+	min-width: 0;
+}
+
+.bottle-result-text {
 	display: flex;
 	flex-direction: column;
-	gap: var(--bottle-label-gap);
+	gap: 4px;
 	min-width: 0;
 }
 
 .bottle-result-label {
 	margin: 0;
-	height: var(--bottle-label-height);
 	color: var(--color-text-muted);
 	font-size: 0.78rem;
 	font-weight: 700;
-	line-height: var(--bottle-label-height);
-	white-space: nowrap;
+	line-height: 1.4;
 }
 
 .bottle-result-label--received {
 	color: var(--color-text);
 }
 
-/* 矢印は画像（幅の 1.414 倍の高さ）の真ん中の高さに置く */
-.bottle-result-arrow {
-	width: var(--bottle-arrow-size);
-	height: var(--bottle-arrow-size);
-	margin-top: calc(
-		var(--bottle-label-height) +
-		var(--bottle-label-gap) +
-		(100cqw - var(--bottle-arrow-size) - var(--bottle-pair-gap) * 2) /
-		2 *
-		1.414 / 2 -
-		var(--bottle-arrow-size) /
-		2
-	);
-	color: var(--color-text-muted);
+.bottle-result-title {
+	margin: 0;
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
 }
 
-.bottle-result-empty {
+.bottle-result-title a {
+	color: var(--color-text);
+	text-decoration: none;
+}
+
+.bottle-result-title a:hover {
+	text-decoration: underline;
+}
+
+.bottle-result-meta {
 	margin: 0;
 	color: var(--color-text-muted);
-	font-size: 0.88rem;
-	line-height: 1.6;
-}
-
-.bottle-result-note {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-	min-width: 0;
-	margin-top: 4px;
+	font-size: 0.75rem;
+	line-height: 1.5;
 }
 
 /* 届いたメッセージが主役（自分の文は灰色）。全文を出す */
 .bottle-result-message {
-	margin: 0;
+	margin: 6px 0 2px;
 	color: var(--color-text);
 	font-size: 0.95rem;
 	line-height: 1.6;
@@ -191,8 +182,22 @@ const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_ta
 
 .bottle-result-message--own {
 	color: var(--color-text-muted);
-	font-size: 0.85rem;
-	line-height: 1.5;
+}
+
+/* 縦に並ぶときは下向き。画像の列の真ん中に置く */
+.bottle-result-arrow {
+	width: var(--bottle-arrow-size);
+	height: var(--bottle-arrow-size);
+	margin-left: calc((var(--bottle-cover-width) - var(--bottle-arrow-size)) / 2);
+	color: var(--color-text-muted);
+	transform: rotate(90deg);
+}
+
+.bottle-result-empty {
+	margin: 0;
+	color: var(--color-text-muted);
+	font-size: 0.88rem;
+	line-height: 1.6;
 }
 
 .bottle-result-actions {
@@ -202,14 +207,24 @@ const hasOwnNote = $derived(Boolean(exchange.comment) || (exchange.subjective_ta
 	gap: 8px;
 }
 
+/* 幅があるときは横に「作品と文 → 作品と文」。矢印は画像（幅の 1.414 倍の高さ）の真ん中の高さ */
+@container (min-width: 600px) {
+	.bottle-result-flow {
+		grid-template-columns: minmax(0, 1fr) var(--bottle-arrow-size) minmax(0, 1fr);
+		gap: 12px;
+		align-items: start;
+	}
+
+	.bottle-result-arrow {
+		margin-left: 0;
+		margin-top: calc(var(--bottle-cover-width) * 1.414 / 2 - var(--bottle-arrow-size) / 2);
+		transform: none;
+	}
+}
+
 @media (max-width: 640px) {
 	.bottle-result {
 		padding: 12px;
-	}
-
-	/* 2列で幅が狭いので、文字を一段小さくして1行の文字数を保つ */
-	.bottle-result-message {
-		font-size: 0.875rem;
 	}
 }
 </style>
