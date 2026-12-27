@@ -186,3 +186,45 @@ describe("アニメボトルの通報と在庫（230）", () => {
 		expect(policy.replace(/\s+/g, " ")).toContain("FOR SELECT USING (public.is_current_user_admin())");
 	});
 });
+
+describe("隠したボトルのシェア済みの写し（231）", () => {
+	const hideCopies = readMigration("231_anime_exchange_hide_shared_copies.sql");
+	const fn = block(
+		hideCopies,
+		"CREATE OR REPLACE FUNCTION public.admin_set_anime_exchange_entry_hidden(p_entry_id uuid, p_hidden boolean)",
+		"$$;",
+	);
+
+	it("関数の置き換えと権限だけで、表の定義は変えない", () => {
+		const list = statements(hideCopies);
+		expect(list.filter((statement) => /^(ALTER|CREATE|DROP) (TABLE|INDEX|POLICY|TRIGGER)/.test(statement))).toEqual(
+			[],
+		);
+		expect(hideCopies).toContain(
+			"REVOKE ALL ON FUNCTION public.admin_set_anime_exchange_entry_hidden(uuid, boolean) FROM PUBLIC, anon;",
+		);
+	});
+
+	it("管理者でなければ、元の行にも投稿にも触れない", () => {
+		const guard = fn.indexOf("IF NOT public.is_current_user_admin() THEN");
+		expect(guard).toBeGreaterThanOrEqual(0);
+		expect(fn.indexOf("UPDATE public.anime_exchange_entries")).toBeGreaterThan(guard);
+		expect(fn.indexOf("UPDATE public.posts")).toBeGreaterThan(guard);
+		expect(fn).toContain("SECURITY DEFINER");
+		expect(fn).toContain("SET search_path = public");
+	});
+
+	it("隠すときは印を付け、戻すときは印を外す（写しの本文は書き換えない）", () => {
+		expect(fn).toContain("WHEN hidden THEN post.exchange_share || jsonb_build_object('received_hidden', true)");
+		expect(fn).toContain("ELSE post.exchange_share - 'received_hidden'");
+		expect(fn).not.toContain("'received_comment', NULL");
+	});
+
+	it("印を付けるのは、そのボトルが届いた人の、同じ作品・同じメッセージのシェアだけ", () => {
+		expect(fn).toContain("post.exchange_share->>'type' = 'anime_exchange'");
+		expect(fn).toContain("post.exchange_share->'received_anime'->>'id' = target_anime_id::text");
+		expect(fn).toContain("(post.exchange_share->>'received_comment') IS NOT DISTINCT FROM target_comment");
+		expect(fn).toContain("WHERE mine.user_id = post.user_id");
+		expect(fn).toContain("AND mine.received_entry_id = p_entry_id");
+	});
+});

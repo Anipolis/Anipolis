@@ -4493,6 +4493,8 @@ export async function getUsersWhoListedAnime(
 
 /** ボトルの履歴の1ページの件数 */
 export const ANIME_EXCHANGE_HISTORY_PAGE_SIZE = 20;
+/** 出せる行が1件も無いページを、続けて読み飛ばす回数の上限 */
+const ANIME_EXCHANGE_HISTORY_MAX_ROUNDS = 5;
 
 /**
  * ボトルの履歴の1ページ（新しい順）。取り消した行は出さない。
@@ -4503,17 +4505,31 @@ export async function getAnimeExchangeHistoryPage(
 	userId: string,
 	cursor?: TimelineCursor,
 ): Promise<{ items: AnimeExchangeItem[]; nextCursor: TimelineCursor | null; error?: unknown }> {
-	const result = await loadAnimeExchangeEntries(supabase, userId, {
-		// 続きがあるかを知るために、1件多く取る
-		limit: ANIME_EXCHANGE_HISTORY_PAGE_SIZE + 1,
-		cursor,
-		skipCancelled: true,
-	});
-	if (result.error) return { items: [], nextCursor: null, error: result.error };
-	const items = result.items.slice(0, ANIME_EXCHANGE_HISTORY_PAGE_SIZE);
-	const last = items.at(-1);
-	const hasMore = result.items.length > ANIME_EXCHANGE_HISTORY_PAGE_SIZE;
-	return { items, nextCursor: hasMore && last ? { createdAt: last.created_at, id: last.id } : null };
+	let pageCursor = cursor;
+	for (let round = 0; round < ANIME_EXCHANGE_HISTORY_MAX_ROUNDS; round++) {
+		const result = await loadAnimeExchangeEntries(supabase, userId, {
+			// 続きがあるかを知るために、1件多く取る
+			limit: ANIME_EXCHANGE_HISTORY_PAGE_SIZE + 1,
+			cursor: pageCursor,
+			skipCancelled: true,
+		});
+		if (result.error) return { items: [], nextCursor: null, error: result.error };
+
+		// 続きの有無と目印は、DB から取った行で決める。作品が非表示になって出せない行は items から
+		// 抜けているので、items の件数で決めると、古い履歴が残っていても「さらに読み込む」が消える
+		const pageRows = result.rows.slice(0, ANIME_EXCHANGE_HISTORY_PAGE_SIZE);
+		const pageIds = new Set(pageRows.map((row) => row.id));
+		const items = result.items.filter((item) => pageIds.has(item.id));
+		const last = pageRows.at(-1);
+		const nextCursor =
+			result.rows.length > ANIME_EXCHANGE_HISTORY_PAGE_SIZE && last
+				? { createdAt: last.createdAt, id: last.id }
+				: null;
+		// 1ページ分がまるごと出せない行だったときは、空のページを返さずに次を読む
+		if (items.length > 0 || !nextCursor) return { items, nextCursor };
+		pageCursor = nextCursor;
+	}
+	return { items: [], nextCursor: pageCursor ?? null };
 }
 
 export async function getAnimeExchangeEntries(
@@ -4528,7 +4544,7 @@ async function loadAnimeExchangeEntries(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 	options: { limit: number | null; cursor?: TimelineCursor | undefined; skipCancelled?: boolean },
-): Promise<{ items: AnimeExchangeItem[]; error?: unknown }> {
+): Promise<{ items: AnimeExchangeItem[]; rows: { id: string; createdAt: string }[]; error?: unknown }> {
 	const { limit, cursor, skipCancelled = false } = options;
 	let query = supabase
 		.from("anime_exchange_entries")
@@ -4556,8 +4572,10 @@ async function loadAnimeExchangeEntries(
 	const orderedQuery = query.order("created_at", { ascending: false }).order("id", { ascending: false });
 	const { data, error } = await (limit == null ? orderedQuery : orderedQuery.limit(limit));
 
-	if (error || !data) return { items: [], error: error ?? new Error("anime_exchange_entries: no data") };
+	if (error || !data) return { items: [], rows: [], error: error ?? new Error("anime_exchange_entries: no data") };
 	const baseRows = data as Record<string, unknown>[];
+	// DB から取った行の並び（出せない行も含む）。ページの境目はこちらで決める
+	const rows = baseRows.map((row) => ({ id: String(row["id"]), createdAt: String(row["created_at"]) }));
 	const baseItems = baseRows
 		.map((row) => toAnimeExchangeItem(row))
 		.filter((item): item is AnimeExchangeItem => item !== null);
@@ -4580,7 +4598,7 @@ async function loadAnimeExchangeEntries(
 	let entriesWithReceived = baseItems;
 	if (receivedEntryIds.length > 0) {
 		const received = await fetchReceivedExchangeEntries(supabase, receivedEntryIds);
-		if (!received) return { items: baseItems };
+		if (!received) return { items: baseItems, rows };
 
 		const receivedEntryById = new Map<
 			string,
@@ -4632,7 +4650,7 @@ async function loadAnimeExchangeEntries(
 				.filter((id): id is string => typeof id === "string" && id.length > 0),
 		),
 	];
-	if (animeIds.length === 0) return { items: entriesWithReceived };
+	if (animeIds.length === 0) return { items: entriesWithReceived, rows };
 
 	// アニメ一覧と同じカードで出すので、カードの項目（種別・シーズン・放送の状態・平均スコア）と、
 	// 自分のマイリストの状態を足す。どちらかを読めなくても、題名とカバーだけのカードとして返す
@@ -4680,6 +4698,7 @@ async function loadAnimeExchangeEntries(
 			offered_anime: withCard(entry.offered_anime),
 			received_anime: entry.received_anime ? withCard(entry.received_anime) : null,
 		})),
+		rows,
 	};
 }
 

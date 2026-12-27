@@ -64,6 +64,8 @@ type AnimeExchangeShareRaw = {
 	received_comment?: unknown;
 	offered_subjective_tags?: unknown;
 	received_subjective_tags?: unknown;
+	/** 管理者が元のボトルを隠したときに DB が付ける印（231） */
+	received_hidden?: unknown;
 };
 
 type AnimeExchangeShareAnimeRaw = {
@@ -679,18 +681,23 @@ function toAnimeExchangeShare(value: unknown): AnimeExchangeShare | null {
 	const offered = toAnimeExchangeShareAnime(raw.offered_anime);
 	const received = toAnimeExchangeShareAnime(raw.received_anime);
 	if (!offered || !received) return null;
+	// 管理者が元のボトルを隠したら、投稿に持っている写しのメッセージと主観タグも出さない（231）。
+	// 届いた作品は残す
+	const receivedHidden = raw.received_hidden === true;
 	return {
 		type: "anime_exchange",
 		offered_anime: offered,
 		received_anime: received,
 		offered_comment: typeof raw.offered_comment === "string" ? raw.offered_comment : null,
-		received_comment: typeof raw.received_comment === "string" ? raw.received_comment : null,
+		received_comment: !receivedHidden && typeof raw.received_comment === "string" ? raw.received_comment : null,
 		offered_subjective_tags: toValidExchangeSubjectiveTags(
 			Array.isArray(raw.offered_subjective_tags) ? raw.offered_subjective_tags : [],
 		),
-		received_subjective_tags: toValidExchangeSubjectiveTags(
-			Array.isArray(raw.received_subjective_tags) ? raw.received_subjective_tags : [],
-		),
+		received_subjective_tags: receivedHidden
+			? []
+			: toValidExchangeSubjectiveTags(
+					Array.isArray(raw.received_subjective_tags) ? raw.received_subjective_tags : [],
+				),
 	};
 }
 
