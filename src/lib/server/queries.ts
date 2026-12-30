@@ -2277,10 +2277,8 @@ export async function getAdminBottleReports(
 	if (entryError) logQueryFailure("getAdminBottleReports:entries", entryError);
 	const entries = entryData ?? [];
 
-	// 未ログインの人のボトルは持ち主が NULL（234）。型ファイルは本番の DB から作るので、
-	// 234 を本番に流して作り直すまで、型の上では string のまま
-	const senderOf = (entry: { user_id: string }) => entry.user_id as string | null;
-	const senderIds = [...new Set(entries.map(senderOf).filter((id): id is string => id !== null))];
+	// 未ログインの人のボトルは持ち主が NULL（234）
+	const senderIds = [...new Set(entries.map((entry) => entry.user_id).filter((id): id is string => id !== null))];
 	const animeIds = [...new Set(entries.map((entry) => entry.anime_id))];
 	const [senders, moderation, animes] = await Promise.all([
 		senderIds.length > 0
@@ -2301,7 +2299,7 @@ export async function getAdminBottleReports(
 	return rows.map((row) => {
 		const reporter = Array.isArray(row.reporter) ? row.reporter[0] : row.reporter;
 		const entry = entryById.get(row.target_id);
-		const senderId = entry ? senderOf(entry) : null;
+		const senderId = entry?.user_id ?? null;
 		return {
 			id: row.id,
 			reporter_username: reporter?.username ?? null,

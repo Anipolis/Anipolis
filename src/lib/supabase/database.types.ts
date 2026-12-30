@@ -543,7 +543,7 @@ export type Database = {
 					status: string;
 					subjective_tags: string[];
 					taken_at: string | null;
-					user_id: string;
+					user_id: string | null;
 				};
 				ComputedFields: never;
 				Insert: {
@@ -557,7 +557,7 @@ export type Database = {
 					status?: string;
 					subjective_tags?: string[];
 					taken_at?: string | null;
-					user_id: string;
+					user_id?: string | null;
 				};
 				Update: {
 					anime_id?: number;
@@ -570,7 +570,7 @@ export type Database = {
 					status?: string;
 					subjective_tags?: string[];
 					taken_at?: string | null;
-					user_id?: string;
+					user_id?: string | null;
 				};
 				Relationships: [
 					{
@@ -3920,6 +3920,18 @@ export type Database = {
 					exchange_id: string;
 					received_anime_id: number;
 					received_entry_id: string;
+				}[];
+			};
+			create_guest_anime_bottle: {
+				Args: {
+					p_anime_id: number;
+					p_exclude_anime_ids?: number[];
+					p_subjective_tags?: string[];
+				};
+				Returns: {
+					received_anime_id: number;
+					received_comment: string;
+					received_subjective_tags: string[];
 				}[];
 			};
 			create_invite: {
