@@ -2395,7 +2395,7 @@ $effect(() => {
 	justify-content: center;
 	min-height: 40px;
 	padding: 9px 16px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	border: 1px solid var(--border);
 	background: var(--card-bg);
 	color: var(--text);
@@ -2571,7 +2571,7 @@ $effect(() => {
 	min-height: 40px;
 	padding: 0 16px;
 	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	background: var(--card-bg);
 	color: var(--text);
 	font-size: var(--text-base);
@@ -2688,7 +2688,7 @@ $effect(() => {
 	min-height: 34px;
 	padding: 0 12px;
 	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	background: transparent;
 	color: var(--text-muted);
 	font-size: var(--text-sm);
@@ -2718,7 +2718,7 @@ $effect(() => {
 .broadcast-override-submit,
 .broadcast-override-cancel {
 	height: 40px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	font-weight: 700;
 	font-size: var(--text-base);
 	cursor: pointer;
@@ -2865,7 +2865,7 @@ $effect(() => {
 	padding: 8px;
 	background: var(--card-bg);
 	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	cursor: pointer;
 	color: var(--text-muted);
 	text-decoration: none;
@@ -2899,7 +2899,7 @@ $effect(() => {
 	overflow: hidden;
 	/* 登録済みの青枠と大きさをそろえるため、未登録でも同じ色の枠を付けておく */
 	border: 1.5px solid var(--color-accent);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 }
 /* 登録済みは青枠・中は塗らない（押した後の状態に見せ、未登録の塗りと見分けやすくする） */
 .mylist-split.registered .mylist-split-main,
@@ -3014,7 +3014,7 @@ $effect(() => {
 	align-items: center;
 	gap: 7px;
 	padding: 11px 24px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	background: var(--accent);
 	color: var(--color-on-accent);
 	border: none;

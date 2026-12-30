@@ -146,6 +146,8 @@ async function saveFavorites(animeIds: number[]) {
 	font-weight: 800;
 }
 .favorite-shelf-edit {
+	/* 低いボタンは 12px のまま（16px だと高さの半分に届いてピルになる） */
+	border-radius: var(--radius-sm);
 	padding: 4px 10px;
 	font-size: 13px;
 }

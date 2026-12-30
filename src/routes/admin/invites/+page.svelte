@@ -197,6 +197,8 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 
 .btn-small {
 	padding: 4px 10px;
+	/* 低いボタンは 12px のまま（16px だと高さの半分に届いてピルになる） */
+	border-radius: var(--radius-sm);
 	font-size: 12px;
 }
 </style>

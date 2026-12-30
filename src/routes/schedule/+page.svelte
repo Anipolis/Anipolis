@@ -1075,7 +1075,7 @@ function currentEpisodeForSlot(
 	border: 0;
 }
 .create-event-btn {
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	white-space: nowrap;
 }
 .schedule-grid {
