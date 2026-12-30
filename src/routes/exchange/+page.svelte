@@ -649,7 +649,7 @@ async function submitGuestBottle(event: SubmitEvent) {
 	width: 100%;
 	padding: 10px 12px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-bg);
 	color: var(--color-text);
 }

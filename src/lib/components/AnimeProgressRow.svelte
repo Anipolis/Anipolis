@@ -250,7 +250,7 @@ function handleProgressKeydown(event: KeyboardEvent & { currentTarget: HTMLInput
 	place-items: center;
 	padding: 0;
 	border: 1.5px solid var(--color-border-hover);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: transparent;
 	color: var(--color-text);
 	font-size: 0.95rem;
@@ -275,7 +275,7 @@ function handleProgressKeydown(event: KeyboardEvent & { currentTarget: HTMLInput
 	height: 36px;
 	padding: 0 2px;
 	border: 1.5px solid var(--color-border-hover);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	outline: none;
 	background: var(--color-bg);
 	color: var(--color-text);

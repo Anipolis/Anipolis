@@ -267,7 +267,7 @@ const handleCancelSubmit: SubmitFunction = () => {
 }
 .edit-form .input {
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	color: var(--color-text);
 	padding: 8px 10px;

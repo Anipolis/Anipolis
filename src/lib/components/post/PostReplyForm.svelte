@@ -100,7 +100,7 @@ function handleKeydown(event: KeyboardEvent) {
 	width: 100%;
 	padding: 8px 10px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-bg-card);
 	color: var(--color-text);
 	/* 16px 未満だと iOS で入力のたびに画面が拡大する */

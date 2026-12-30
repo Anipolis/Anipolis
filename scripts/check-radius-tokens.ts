@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// 角丸の半径は src/app.css の5つのトークン（--radius-xs / --radius-sm / --radius-btn / --radius / --radius-lg）から選ぶ（#620, #693）。
+// 角丸の半径は src/app.css の5つのトークン（--radius-xs / --radius-sm / --radius-control / --radius / --radius-lg）から選ぶ（#620, #693）。
 // border-radius と border-*-radius の値を1つずつ見て、次のどれでもない値を直書きとして報告する。
-//   - トークン: var(--radius-xs) / var(--radius-sm) / var(--radius-btn) / var(--radius) / var(--radius-lg)（フォールバック値は書かない）
+//   - トークン: var(--radius-xs) / var(--radius-sm) / var(--radius-control) / var(--radius) / var(--radius-lg)（フォールバック値は書かない）
 //   - トークンから導いた calc()（入れ子の内側の角など）: calc(var(--radius-xs) - 1px)
 //   - 0、ピル・円（999px / 9999px / 50%。corner-shape: round の併記は check:corner-shape が見る）
 //   - inherit / initial / unset / revert / revert-layer
@@ -13,8 +13,8 @@ const RADIUS_DECLARATION_PATTERN = /(?<![\w-])(border(?:-[a-z]+)*-radius)\s*:\s*
 const ALLOW_COMMENT_PATTERN = /\/\*\s*radius-allow:\s*\S[^*]*\*\//;
 const STYLE_PATTERN = /<style\b[^>]*>([\s\S]*?)<\/style>/g;
 const COMMENT_PATTERN = /\/\*[\s\S]*?\*\//g;
-const TOKEN_PATTERN = /^var\(--radius(?:-xs|-sm|-btn|-lg)?\)$/;
-const TOKEN_IN_CALC_PATTERN = /var\(--radius(?:-xs|-sm|-btn|-lg)?\)/;
+const TOKEN_PATTERN = /^var\(--radius(?:-xs|-sm|-control|-lg)?\)$/;
+const TOKEN_IN_CALC_PATTERN = /var\(--radius(?:-xs|-sm|-control|-lg)?\)/;
 const ALLOWED_KEYWORDS = new Set([
 	"0",
 	"999px",
@@ -122,7 +122,7 @@ if (violations.length > 0) {
 	for (const violation of violations) {
 		console.error(
 			`${violation.file}:${violation.line} ${violation.declaration} は半径のトークンではありません。` +
-				"var(--radius-xs) / var(--radius-sm) / var(--radius-btn) / var(--radius) / var(--radius-lg) から役割で選ぶか、" +
+				"var(--radius-xs) / var(--radius-sm) / var(--radius-control) / var(--radius) / var(--radius-lg) から役割で選ぶか、" +
 				"残す理由を同じ行に /* radius-allow: 理由 */ で書いてください（src/app.css の使い分けのコメント）。",
 		);
 	}

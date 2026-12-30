@@ -423,7 +423,7 @@ const handleUndoProgress: SubmitFunction = () => {
 	min-width: 0;
 	padding: 0 12px;
 	border: 1px solid var(--color-border-hover);
-	border-radius: var(--radius-xs);
+	border-radius: var(--radius-control);
 	background: var(--color-surface-hover);
 }
 .room-input-box:focus-within {
