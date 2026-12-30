@@ -52,13 +52,7 @@ export async function flowGuestBottle(
 	reader: SupabaseClient<Database>,
 	input: { animeId: number; tags: string[]; seen: number[] },
 ): Promise<GuestBottleOutcome> {
-	// 型ファイルは本番の DB から作る。234 を本番に流して型を作り直すまで、この関数は型に入っていない
-	const admin = createServiceRoleClient() as unknown as {
-		rpc: (
-			fn: string,
-			args: Record<string, unknown>,
-		) => PromiseLike<{ data: unknown; error: { message: string; details?: unknown } | null }>;
-	};
+	const admin = createServiceRoleClient();
 	const { data, error } = await admin.rpc("create_guest_anime_bottle", {
 		p_anime_id: input.animeId,
 		p_subjective_tags: input.tags,
@@ -76,14 +70,15 @@ export async function flowGuestBottle(
 		return { ok: false, status: 500, message: "ボトルを流せませんでした" };
 	}
 
-	const row = (Array.isArray(data) ? data[0] : null) as Record<string, unknown> | null;
-	const receivedAnimeId = row?.["received_anime_id"];
-	if (typeof receivedAnimeId !== "number" && typeof receivedAnimeId !== "string") {
+	const row = data?.[0];
+	if (!row) {
 		console.error("guest bottle returned no stock");
 		return { ok: false, status: 500, message: "ボトルを流せませんでした" };
 	}
-	const receivedComment = row?.["received_comment"];
-	const receivedTags = row?.["received_subjective_tags"];
+	const receivedAnimeId = row.received_anime_id;
+	// 型の上では null なしだが、在庫の行にメッセージや主観タグが無いこともある
+	const receivedComment: unknown = row.received_comment;
+	const receivedTags: unknown = row.received_subjective_tags;
 	const exchange = await getGuestBottleResult(
 		reader,
 		{ animeId: String(input.animeId), tags: input.tags },
