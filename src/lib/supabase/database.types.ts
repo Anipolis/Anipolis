@@ -537,6 +537,7 @@ export type Database = {
 					comment: string | null;
 					created_at: string;
 					id: string;
+					is_stock: boolean;
 					matched_at: string | null;
 					received_entry_id: string | null;
 					status: string;
@@ -550,6 +551,7 @@ export type Database = {
 					comment?: string | null;
 					created_at?: string;
 					id?: string;
+					is_stock?: boolean;
 					matched_at?: string | null;
 					received_entry_id?: string | null;
 					status?: string;
@@ -562,6 +564,7 @@ export type Database = {
 					comment?: string | null;
 					created_at?: string;
 					id?: string;
+					is_stock?: boolean;
 					matched_at?: string | null;
 					received_entry_id?: string | null;
 					status?: string;
@@ -4097,6 +4100,7 @@ export type Database = {
 					anime_id: number;
 					comment: string;
 					entry_id: string;
+					reported: boolean;
 					subjective_tags: string[];
 				}[];
 			};

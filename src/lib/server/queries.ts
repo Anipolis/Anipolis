@@ -2270,21 +2270,15 @@ export async function getAdminBottleReports(
 	const entryIds = [...new Set(rows.map((row) => row.target_id))];
 	if (entryIds.length === 0) return [];
 
-	// 型ファイルは本番の DB から作る。230 を本番に流して型を作り直すまで、is_stock は型に無い
-	const { data: entryData, error: entryError } = await (
-		supabase.from("anime_exchange_entries") as unknown as {
-			select: (columns: string) => {
-				in: (column: string, values: string[]) => PromiseLike<{ data: unknown; error: PostgrestError | null }>;
-			};
-		}
-	)
+	const { data: entryData, error: entryError } = await supabase
+		.from("anime_exchange_entries")
 		.select("id, user_id, anime_id, comment, subjective_tags, is_stock")
 		.in("id", entryIds);
 	if (entryError) logQueryFailure("getAdminBottleReports:entries", entryError);
-	const entries = (Array.isArray(entryData) ? entryData : []) as Record<string, unknown>[];
+	const entries = entryData ?? [];
 
-	const senderIds = [...new Set(entries.map((entry) => String(entry["user_id"])))];
-	const animeIds = [...new Set(entries.map((entry) => Number(entry["anime_id"])).filter(Number.isFinite))];
+	const senderIds = [...new Set(entries.map((entry) => entry.user_id))];
+	const animeIds = [...new Set(entries.map((entry) => entry.anime_id))];
 	const [senders, moderation, animes] = await Promise.all([
 		senderIds.length > 0
 			? supabase.from("profiles").select("id, username").in("id", senderIds)
@@ -2299,12 +2293,11 @@ export async function getAdminBottleReports(
 	const usernameById = new Map((senders.data ?? []).map((row) => [row.id, row.username]));
 	const moderationById = new Map((moderation.data ?? []).map((row) => [row.user_id, row.status as ModerationStatus]));
 	const titleById = new Map((animes.data ?? []).map((row) => [String(row.id), row.title]));
-	const entryById = new Map(entries.map((entry) => [String(entry["id"]), entry]));
+	const entryById = new Map(entries.map((entry) => [entry.id, entry]));
 
 	return rows.map((row) => {
 		const reporter = Array.isArray(row.reporter) ? row.reporter[0] : row.reporter;
 		const entry = entryById.get(row.target_id);
-		const senderId = entry ? String(entry["user_id"]) : null;
 		return {
 			id: row.id,
 			reporter_username: reporter?.username ?? null,
@@ -2312,21 +2305,18 @@ export async function getAdminBottleReports(
 			details: row.details,
 			status: row.status as ReportStatus,
 			created_at: row.created_at,
-			bottle:
-				entry && senderId
-					? {
-							comment: typeof entry["comment"] === "string" ? entry["comment"] : null,
-							subjective_tags: toValidExchangeSubjectiveTags(
-								Array.isArray(entry["subjective_tags"]) ? entry["subjective_tags"] : [],
-							),
-							is_stock: entry["is_stock"] === true,
-							anime_id: String(entry["anime_id"]),
-							anime_title: titleById.get(String(entry["anime_id"])) ?? null,
-							sender_id: senderId,
-							sender_username: usernameById.get(senderId) ?? null,
-							sender_moderation_status: moderationById.get(senderId) ?? "active",
-						}
-					: null,
+			bottle: entry
+				? {
+						comment: entry.comment,
+						subjective_tags: toValidExchangeSubjectiveTags(entry.subjective_tags),
+						is_stock: entry.is_stock,
+						anime_id: String(entry.anime_id),
+						anime_title: titleById.get(String(entry.anime_id)) ?? null,
+						sender_id: entry.user_id,
+						sender_username: usernameById.get(entry.user_id) ?? null,
+						sender_moderation_status: moderationById.get(entry.user_id) ?? "active",
+					}
+				: null,
 		};
 	});
 }
@@ -4843,7 +4833,6 @@ async function fetchReceivedExchangeEntries(
 				},
 				comment: typeof row["comment"] === "string" ? row["comment"] : null,
 				subjective_tags: Array.isArray(row["subjective_tags"]) ? row["subjective_tags"] : [],
-				// 230 で足した列。型ファイルは本番の DB から作るので、230 を本番に流すまで型には無い
 				reported: row["reported"] === true,
 			});
 		}

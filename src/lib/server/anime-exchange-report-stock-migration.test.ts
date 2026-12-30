@@ -177,3 +177,44 @@ describe("アニメボトルの通報と在庫（230）", () => {
 		expect(migration).not.toContain("ADD COLUMN IF NOT EXISTS hidden_by_admin");
 	});
 });
+
+describe("在庫は無作為に選ぶ（231）", () => {
+	const randomStock = readMigration("231_anime_exchange_random_stock.sql");
+	const createStart = "CREATE OR REPLACE FUNCTION public.create_anime_exchange(";
+	const createEnd =
+		"GRANT EXECUTE ON FUNCTION public.create_anime_exchange(bigint, text, text[]) TO authenticated, service_role;";
+
+	it("230 の関数から、在庫の中の順番だけを変える", () => {
+		const before = block(migration, createStart, createEnd);
+		const after = block(randomStock, createStart, createEnd);
+		const restored = after
+			.replace(
+				[
+					"    -- いま渡す作品と同じ作品・前に受け取ったことのある作品は後回しにして、その中では無作為に選ぶ",
+					"    -- （古い順だと、誰にでも同じ作品から同じ順に届く）",
+					"",
+				].join("\n"),
+				"    -- 並べ方は棚と同じで、いま渡す作品と同じ作品・前に受け取ったことのある作品は後回しにして、その中で古い順\n",
+			)
+			.replace(
+				"                  ) ASC,\n                  random()\n         LIMIT 1;\n        from_stock",
+				"                  ) ASC,\n                  entry.created_at ASC,\n                  entry.id ASC\n         LIMIT 1;\n        from_stock",
+			);
+		expect(restored).toBe(before);
+		expect(after).not.toBe(before);
+	});
+
+	it("棚から選ぶところは古い順のまま（無作為にするのは在庫だけ）", () => {
+		const after = block(randomStock, createStart, createEnd);
+		expect(after.match(/random\(\)/g)).toHaveLength(1);
+		const shelfPick = after.slice(0, after.indexOf("運営の在庫から届ける"));
+		expect(shelfPick).toContain("entry.created_at ASC");
+		expect(shelfPick).not.toContain("random()");
+	});
+
+	it("関数の置き換えと権限だけで、表には触れない", () => {
+		// 関数の本体を除いた残りは、コメントだけ
+		const outside = randomStock.replace(block(randomStock, createStart, createEnd), "");
+		expect(statements(outside)).toEqual([]);
+	});
+});
