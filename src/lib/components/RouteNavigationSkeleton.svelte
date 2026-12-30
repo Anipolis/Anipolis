@@ -173,7 +173,7 @@ const kind = $derived(resolveKind(pathname));
 .route-navigation-search-toggle {
 	width: 132px;
 	height: 40px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 }
 
 .route-navigation-anime-grid {

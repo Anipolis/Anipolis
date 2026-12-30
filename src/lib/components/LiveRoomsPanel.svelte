@@ -227,7 +227,7 @@ function keepEpisodeVisible(element: HTMLElement) {
 	margin-top: 4px;
 	padding: 8px 16px;
 	border: 0;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	background: none;
 	color: var(--color-text-secondary);
 	font: inherit;

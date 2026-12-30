@@ -984,7 +984,7 @@ $effect(() => {
 	flex: 0 0 auto;
 	min-height: 38px;
 	padding: 0 14px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	border: 1px solid var(--border);
 	background: var(--card-bg);
 	color: var(--text);
@@ -1088,7 +1088,7 @@ $effect(() => {
 .filter-drawer-clear {
 	width: 100%;
 	padding: 8px 13px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	border: 1px solid var(--border);
 	background: transparent;
 	color: var(--text-muted);
@@ -1702,7 +1702,7 @@ $effect(() => {
 .filter-sheet-clear {
 	align-self: flex-start;
 	padding: 6px 14px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	border: 1px solid var(--color-border);
 	background: transparent;
 	color: var(--text-muted);
@@ -1724,7 +1724,7 @@ $effect(() => {
 .filter-sheet-apply {
 	width: 100%;
 	padding: 13px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	border: none;
 	background: var(--accent);
 	color: var(--color-on-accent);

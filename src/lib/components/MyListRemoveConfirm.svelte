@@ -72,7 +72,7 @@ let { animeTitle, removeAction, submitting, oncancel }: Props = $props();
 .confirm-cancel,
 .confirm-remove {
 	min-height: 40px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-btn);
 	cursor: pointer;
 	font-size: 0.86rem;
 	font-weight: 600;
