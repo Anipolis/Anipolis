@@ -1058,8 +1058,9 @@ export async function getUnreadNotificationCount(supabase: SupabaseClient<Databa
 		.eq("recipient_id", userId)
 		.eq("read", false)
 		// 181 より前のマイリスト通知（フォロー中の人の動き）は、もう画面に出さないので数えない。
-		// 放送前のお知らせ（broadcast）は通知ではなくカレンダーに出すので数えない
-		.not("type", "in", "(broadcast,mylist_status)");
+		// 放送前のお知らせ（broadcast）は通知ではなくカレンダーに出すので数えない。
+		// アニメボトルの通知（exchange_matched）は 226 から作られず、一覧にも出さないので、古い未読も数えない
+		.not("type", "in", "(broadcast,mylist_status,exchange_matched)");
 
 	return count ?? 0;
 }
