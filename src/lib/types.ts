@@ -180,7 +180,6 @@ export interface Notification {
 		| "follow_request"
 		| "anime_recommendation"
 		| "broadcast"
-		| "exchange_matched"
 		| "activity_like";
 	post_id: string | null;
 	anime_recommendation_id: string | null;
@@ -218,9 +217,6 @@ export interface Notification {
 	activity_anime_cover_url: string | null;
 	/** アクティビティへのいいねのまとめ: ほかにいいねした人の数（ページをまたいで数える。#664） */
 	activity_like_others?: number;
-	exchange_anime_id: string | null;
-	exchange_anime_title: string | null;
-	exchange_anime_cover_url: string | null;
 }
 
 export interface Event {

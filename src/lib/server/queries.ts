@@ -109,8 +109,6 @@ type NotificationRow = {
 	event: NotificationEvent | NotificationEvent[] | null;
 	activity_id: string | null;
 	activity: NotificationActivity | NotificationActivity[] | null;
-	exchange_anime_id: number | null;
-	exchange_anime: NotificationBroadcastAnime | NotificationBroadcastAnime[] | null;
 };
 
 type EventRow = Omit<Database["public"]["Tables"]["events"]["Row"], "anime_id" | "updated_at"> & {
@@ -857,7 +855,6 @@ export async function getNotificationPage(
             broadcast_room_date,
             event_id,
             activity_id,
-            exchange_anime_id,
             read,
             created_at,
             actor:profiles!notifications_actor_id_fkey (
@@ -897,11 +894,6 @@ export async function getNotificationPage(
                     title,
                     cover_url
                 )
-            ),
-            exchange_anime:anime!notifications_exchange_anime_id_fkey (
-                id,
-                title,
-                cover_url
             )
         `)
 		.eq("recipient_id", userId)
@@ -1017,7 +1009,6 @@ function toNotification(row: NotificationRow): Notification {
 	const broadcastAnime = Array.isArray(row.broadcast_anime) ? row.broadcast_anime[0] : row.broadcast_anime;
 	const event = Array.isArray(row.event) ? row.event[0] : row.event;
 	const activity = Array.isArray(row.activity) ? row.activity[0] : row.activity;
-	const exchangeAnime = Array.isArray(row.exchange_anime) ? row.exchange_anime[0] : row.exchange_anime;
 	return {
 		id: row["id"],
 		type: row.type as Notification["type"],
@@ -1052,9 +1043,6 @@ function toNotification(row: NotificationRow): Notification {
 		activity_anime_id: activity?.anime ? String(activity.anime.id) : null,
 		activity_anime_title: activity?.anime?.title ?? null,
 		activity_anime_cover_url: activity?.anime?.cover_url ?? null,
-		exchange_anime_id: row.exchange_anime_id != null ? String(row.exchange_anime_id) : null,
-		exchange_anime_title: exchangeAnime?.title ?? null,
-		exchange_anime_cover_url: exchangeAnime?.cover_url ?? null,
 	};
 }
 
@@ -1070,8 +1058,9 @@ export async function getUnreadNotificationCount(supabase: SupabaseClient<Databa
 		.eq("recipient_id", userId)
 		.eq("read", false)
 		// 181 より前のマイリスト通知（フォロー中の人の動き）は、もう画面に出さないので数えない。
-		// 放送前のお知らせ（broadcast）は通知ではなくカレンダーに出すので数えない
-		.not("type", "in", "(broadcast,mylist_status)");
+		// 放送前のお知らせ（broadcast）は通知ではなくカレンダーに出すので数えない。
+		// アニメボトルの通知（exchange_matched）は 226 から作られず、一覧にも出さないので、古い未読も数えない
+		.not("type", "in", "(broadcast,mylist_status,exchange_matched)");
 
 	return count ?? 0;
 }

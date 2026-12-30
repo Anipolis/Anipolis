@@ -42,6 +42,15 @@ describe("通知のミュート・ブロック除外（#558）", () => {
 		expect(from.mock.calls.map(([table]) => table)).toEqual(["notifications"]);
 	});
 
+	it("未読数は、一覧に出さない種類（放送前のお知らせ・古いマイリスト通知・アニメボトル）を数えない", async () => {
+		const { client, calls } = recordingSupabase();
+		await getUnreadNotificationCount(client, "me");
+		expect(calls).toContainEqual({
+			method: "not",
+			args: ["type", "in", "(broadcast,mylist_status,exchange_matched)"],
+		});
+	});
+
 	it("206 は SELECT に RESTRICTIVE で効かせ、システム通知は残す", () => {
 		expect(migration).toMatch(/ON public\.notifications\s+AS RESTRICTIVE\s+FOR SELECT\s+TO authenticated/);
 		expect(migration).toMatch(/USING \(\s+actor_id IS NULL\s+OR \(/);

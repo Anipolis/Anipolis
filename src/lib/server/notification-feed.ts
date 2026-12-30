@@ -13,7 +13,6 @@ const NOTIFICATION_TYPES = [
 	"follow",
 	"follow_request",
 	"anime_recommendation",
-	"exchange_matched",
 	"activity_like",
 ] as const;
 
