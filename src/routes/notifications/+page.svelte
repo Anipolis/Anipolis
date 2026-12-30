@@ -2,7 +2,6 @@
 import { untrack } from "svelte";
 import { activityStatusPhrase } from "#lib/activity.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
-import BottleIcon from "#lib/components/BottleIcon.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
@@ -106,31 +105,7 @@ function notificationLabel(type: string): string {
 				{#each entries as notif (notif.id)}
 					<!-- 開く前に未読だった通知。データは既読にする前に読んだものなので、開いている間は印が残り、次に開くと消える -->
 					<li class="notification-item" class:notification-item--unread={!notif.read}>
-						{#if notif.type === "exchange_matched"}
-							<div class="notification-room-icon" aria-hidden="true">
-								<BottleIcon size={20} />
-							</div>
-							<div class="notification-body">
-								{#if !notif.read}
-									<span class="sr-only">未読</span>
-								{/if}
-								<p class="notification-text">アニメボトルで作品が届きました</p>
-								<a href="/exchange" class="notification-anime-preview notification-main-link">
-									{#if notif.exchange_anime_cover_url}
-										<img
-											src={coverThumbSrc(notif.exchange_anime_cover_url)}
-											{@attach coverThumbFallback(notif.exchange_anime_cover_url)}
-											alt={notif.exchange_anime_title ?? "届いた作品"}
-										>
-									{/if}
-									<span>
-										<strong>{notif.exchange_anime_title ?? "届いた作品"}</strong>
-										<small>が届きました</small>
-									</span>
-								</a>
-								<span class="notification-time">{formatRelativeTime(notif.created_at)}</span>
-							</div>
-						{:else if notif.type === "activity_like"}
+						{#if notif.type === "activity_like"}
 							<a href="/profile/{notif.actor_username}" class="notification-avatar">
 								<UserAvatar
 									src={notif.actor_avatar_url}
@@ -351,19 +326,6 @@ function notificationLabel(type: string): string {
 .notification-avatar {
 	position: relative;
 	z-index: 1;
-	flex-shrink: 0;
-}
-
-.notification-room-icon {
-	display: grid;
-	place-items: center;
-	width: 40px;
-	height: 40px;
-	border-radius: 9999px;
-	corner-shape: round;
-	background: color-mix(in srgb, var(--accent, #6366f1) 16%, transparent);
-	color: var(--accent, #6366f1);
-	font-size: 20px;
 	flex-shrink: 0;
 }
 
