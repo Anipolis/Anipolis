@@ -26,7 +26,6 @@ import { roomStatus, roomTimerLabel } from "#lib/room-timer.ts";
 import { type RoomVisit, startRoomVisit } from "#lib/room-visit-analytics.ts";
 import type { LiveRoomActionData, LiveRoomData } from "#lib/types/live-room.ts";
 import type { AnimeStatus, Post, RoomAiring, UserAnimeEntry } from "#lib/types.ts";
-import { isPostContinuation } from "#lib/utils/post-presentation.ts";
 import { ROOM_LIVE_POLL_INTERVAL_MS } from "#lib/utils/room-connection.ts";
 import { invalidateAll } from "$app/navigation";
 
@@ -137,13 +136,10 @@ const airingPhase = $derived(
 		.map((airing) => (now >= Date.parse(airing.scheduled_at) ? 1 : 0) + (now > Date.parse(airing.ends_at) ? 1 : 0))
 		.join(","),
 );
-type RoomRow =
-	| { kind: "marker"; key: string; marker: AiringMarker }
-	| { kind: "post"; key: string; post: Post; joinPrevious: boolean; joinNext: boolean };
+type RoomRow = { kind: "marker"; key: string; marker: AiringMarker } | { kind: "post"; key: string; post: Post };
 /**
  * 一覧の行。投稿の間に、放送の開始・終了の線を時刻で差し込む（話数ルームだけ。新しい順では上下が逆になる）。
- * 古い順で見ているときは、どのルームでも同じ人の連投（isPostContinuation）を Discord のように 1 つにまとめる。
- * 新しい順ではまとめない。線をまたぐ投稿もまとめない
+ * 同じ人の投稿が続いても 1 つにまとめない（どの行も同じ形にして、いいねの場所をそろえる）
  */
 const rows = $derived.by<RoomRow[]>(() => {
 	const posts = feed.allPosts;
@@ -164,19 +160,10 @@ const rows = $derived.by<RoomRow[]>(() => {
 	};
 	posts.forEach((post, index) => {
 		pushMarkers(index);
-		list.push({ kind: "post", key: post.id, post, joinPrevious: false, joinNext: false });
+		list.push({ kind: "post", key: post.id, post });
 	});
 	pushMarkers(posts.length);
-	if (postOrder !== "oldest") return list.reverse();
-	for (let index = 1; index < list.length; index += 1) {
-		const row = list[index];
-		const previous = list[index - 1];
-		if (row?.kind !== "post" || previous?.kind !== "post") continue;
-		if (!isPostContinuation(row.post, previous.post)) continue;
-		row.joinPrevious = true;
-		previous.joinNext = true;
-	}
-	return list;
+	return postOrder === "oldest" ? list : list.reverse();
 });
 const postCountLabel = $derived(feed.postCount.toLocaleString("ja-JP"));
 const showLatestJumpButton = $derived(status === "open" && (!isFollowingLatest || unreadNewPostCount > 0));
@@ -760,8 +747,6 @@ function formatCompactDate(iso: string) {
 								>
 									<LiveRoomPostCard
 										{post}
-										joinPrevious={row.joinPrevious}
-										joinNext={row.joinNext}
 										currentUserId={data.user?.id ?? null}
 										hiddenPostIds={feed.hiddenPostIds}
 										onOpenRepliesChange={feed.handleOpenRepliesChange}

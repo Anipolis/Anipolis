@@ -117,6 +117,57 @@ describe("shared reaction rows", () => {
 		expect(target.querySelector(".post-row-main .post-like-btn")).not.toBeNull();
 		expect(target.querySelector(".post-row-actions")).toBeNull();
 	});
+	it("実況ルームの閉じた行は、返信が付いているときだけ返信の記号と件数を先に出す", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Response.json({ replies: [], nextCursor: null, hasMore: false })),
+		);
+		cleanup.push(async () => {
+			vi.unstubAllGlobals();
+		});
+		const target = document.body.appendChild(document.createElement("div"));
+		const component = mount(PostRow, {
+			target,
+			props: { post: { ...fixturePost(0), reply_count: 2, like_count: 0, liked_by_me: false }, insideRoom: true },
+		});
+		cleanup.push(() => unmount(component));
+		await tick();
+		// 閉じていても返信の記号と件数が出る。リポストと「…」は出さず、いいねは本文の右のまま
+		const bar = target.querySelector(".post-row-actions");
+		expect(bar?.querySelectorAll(".post-footer-item")).toHaveLength(1);
+		expect(bar?.querySelector(".post-footer-item .reaction-count-static")?.textContent?.trim()).toBe("2");
+		expect(bar?.querySelector(".post-more")).toBeNull();
+		expect(target.querySelector(".post-row-main .post-like-btn")).not.toBeNull();
+		// まだ付いていないいいねは、薄い色にする印が付く
+		expect(target.querySelector(".post-row")?.classList.contains("post-row--no-likes")).toBe(true);
+		const replyButton = bar?.querySelector(".post-reply-btn");
+		expect(replyButton).not.toBeNull();
+		target.querySelector<HTMLButtonElement>('[aria-label="投稿の返信を表示"]')?.click();
+		await tick();
+		// 開くと、同じ返信ボタンの隣にリポスト・いいね・「…」が足される（返信ボタンは作り直さない）
+		expect(target.querySelector(".post-row-actions .post-reply-btn")).toBe(replyButton);
+		expect(target.querySelectorAll(".post-row-actions .post-footer-item")).toHaveLength(3);
+		expect(target.querySelector(".post-row-actions .post-more")).not.toBeNull();
+	});
+	it("実況ルームの行は、同じ人の投稿が続いてもアイコン・名前・いいねを毎回出す", async () => {
+		const target = document.body.appendChild(document.createElement("div"));
+		const first = { ...fixturePost(0), like_count: 3 };
+		const second = { ...fixturePost(0), id: "same-author-next", like_count: 0, liked_by_me: false };
+		const rows = [first, second].map((post) => mount(PostRow, { target, props: { post, insideRoom: true } }));
+		cleanup.push(async () => {
+			for (const row of rows) await unmount(row);
+		});
+		await tick();
+		const mounted = [...target.querySelectorAll(".post-row")];
+		expect(mounted).toHaveLength(2);
+		for (const row of mounted) {
+			expect(row.querySelector(".post-row-head .post-row-avatar")).not.toBeNull();
+			expect(row.querySelector(".post-row-head .post-row-name")).not.toBeNull();
+			expect(row.querySelector(".post-row-main .post-like-btn")).not.toBeNull();
+		}
+		// いいねが付いている行は薄くしない
+		expect(mounted.map((row) => row.classList.contains("post-row--no-likes"))).toEqual([false, true]);
+	});
 	it("keeps the same action row before and after opening, with the rest in the more menu", async () => {
 		const target = document.body.appendChild(document.createElement("div"));
 		const component = mount(PostRow, {

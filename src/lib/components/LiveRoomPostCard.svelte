@@ -8,21 +8,12 @@ import PostReplyNode from "./post/PostReplyNode.svelte";
 interface Props {
 	post: Post;
 	currentUserId?: string | null;
-	joinPrevious?: boolean;
-	joinNext?: boolean;
 	/** ルームの再確認で見えなくなった投稿・返信の ID。返信欄からも外す（#559） */
 	hiddenPostIds?: ReadonlySet<string>;
 	/** 返信欄で表示中の返信の ID（新しい順）を知らせる。閉じたら空。ルームが再確認に含める（#559） */
 	onOpenRepliesChange?: (postId: string, replyIds: string[]) => void;
 }
-let {
-	post,
-	currentUserId = null,
-	joinPrevious = false,
-	joinNext = false,
-	hiddenPostIds,
-	onOpenRepliesChange,
-}: Props = $props();
+let { post, currentUserId = null, hiddenPostIds, onOpenRepliesChange }: Props = $props();
 let expanded = $state(false);
 let replies = $state<Post[]>([]);
 let repliesLoaded = $state(false);
@@ -192,16 +183,7 @@ async function loadMoreReplies(event: MouseEvent) {
 	}
 }
 </script>
-<PostRow
-	{post}
-	{currentUserId}
-	{joinPrevious}
-	{joinNext}
-	insideRoom
-	{expanded}
-	onExpand={toggleExpanded}
-	onReplied={loadLatestReply}
->
+<PostRow {post} {currentUserId} insideRoom {expanded} onExpand={toggleExpanded} onReplied={loadLatestReply}>
 	<div class="live-replies">
 		{#if repliesLoading}
 			<p class="live-reply-status">返信を読み込み中...</p>
