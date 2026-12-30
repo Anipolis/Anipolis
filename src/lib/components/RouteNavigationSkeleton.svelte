@@ -167,13 +167,13 @@ const kind = $derived(resolveKind(pathname));
 .route-navigation-search-input {
 	flex: 1;
 	height: 40px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 }
 
 .route-navigation-search-toggle {
 	width: 132px;
 	height: 40px;
-	border-radius: var(--radius-btn);
+	border-radius: var(--radius-control);
 }
 
 .route-navigation-anime-grid {

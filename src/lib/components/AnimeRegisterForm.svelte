@@ -705,7 +705,7 @@ async function handleFileChange(e: Event) {
 .rf-textarea,
 .rf-select {
 	padding: 8px 10px;
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	border: 1px solid var(--color-border);
 	background: var(--color-surface);
 	color: var(--color-text);
@@ -765,7 +765,7 @@ async function handleFileChange(e: Event) {
 }
 .tag-add-btn {
 	padding: 8px 14px;
-	border-radius: var(--radius-btn);
+	border-radius: var(--radius-control);
 	border: 1px solid var(--color-border);
 	background: var(--color-surface-hover);
 	color: var(--color-text);
@@ -818,7 +818,7 @@ async function handleFileChange(e: Event) {
 }
 .submit-btn {
 	padding: 10px 28px;
-	border-radius: var(--radius-btn);
+	border-radius: var(--radius-control);
 	background: var(--color-accent);
 	color: var(--color-on-accent);
 	border: none;

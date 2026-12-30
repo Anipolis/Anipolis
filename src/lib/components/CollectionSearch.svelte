@@ -212,7 +212,7 @@ $effect(() => () => {
 	width: 100%;
 	padding: 8px 36px 8px 30px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-bg);
 	color: var(--color-text);
 	font-size: 13px;
@@ -232,7 +232,7 @@ $effect(() => () => {
 	width: 36px;
 	padding: 0;
 	border: none;
-	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	border-radius: 0 var(--radius-control) var(--radius-control) 0;
 	background: transparent;
 	color: var(--color-text-muted);
 	font-size: 16px;
@@ -280,7 +280,7 @@ $effect(() => () => {
 	min-height: 44px;
 	padding: 8px 12px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-bg);
 	color: var(--color-text-muted);
 	font-size: 14px;

@@ -480,7 +480,7 @@ form {
 	width: 38px;
 	height: 38px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	color: var(--color-text-muted);
 	cursor: pointer;
@@ -519,7 +519,7 @@ form {
 	width: 44px;
 	height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	color: var(--color-text);
 	cursor: pointer;
@@ -540,7 +540,7 @@ form {
 	width: 66px;
 	height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	outline: none;
 	background: var(--color-bg);
 	color: var(--color-text);
@@ -578,7 +578,7 @@ form {
 	grid-column: span 2;
 	min-height: 44px;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	color: var(--color-text-muted);
 	cursor: pointer;
@@ -725,7 +725,7 @@ form {
 	min-width: 0;
 	box-sizing: border-box;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	color: var(--color-text);
 	font: inherit;

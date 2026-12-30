@@ -1437,7 +1437,7 @@ function listButtonFor(anime: Anime) {
 .report-field textarea {
 	width: 100%;
 	border: 1px solid var(--color-border, var(--border, #334155));
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-bg, var(--bg, #0f172a));
 	color: var(--color-text, var(--fg, #e2e8f0));
 	padding: 9px 10px;

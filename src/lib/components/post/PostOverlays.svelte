@@ -333,7 +333,7 @@ function stopRowClick(event: MouseEvent) {
 .report-field textarea {
 	width: 100%;
 	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--color-bg);
 	color: var(--color-text);
 	padding: 9px 10px;
