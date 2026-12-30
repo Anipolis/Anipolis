@@ -62,6 +62,8 @@ export const API_RATE_RULES: RateRule[] = [
 	// 実況中の連投を考慮して 20回/分（3秒に1回ペース）まで許容
 	{ name: "post-create", pattern: /^\/api\/posts$/, methods: ["POST"], limit: 20, windowMs: 60_000 },
 	{ name: "report", pattern: /^\/api\/reports$/, methods: ["POST"], limit: 5, windowMs: 60_000 },
+	// 未ログインの人のアニメボトル。ふつうは1日3本（画面側の目安）なので、少なく絞る
+	{ name: "guest-bottle", pattern: /^\/api\/exchange\/guest$/, methods: ["POST"], limit: 6, windowMs: 10 * 60_000 },
 	// パスキーは1回の登録・ログインで options と verify の2回叩く
 	{ name: "passkey", pattern: /^\/api\/auth\/passkey\//, methods: ["POST"], limit: 20, windowMs: 60_000 },
 	{ name: "reaction", pattern: /^\/api\/posts\/[^/]+\/reactions$/, limit: 60, windowMs: 60_000 },

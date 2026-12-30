@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onDestroy } from "svelte";
+import { onDestroy, onMount } from "svelte";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
 import AnimeSearchSheet from "#lib/components/AnimeSearchSheet.svelte";
@@ -10,10 +10,18 @@ import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { enhance } from "#lib/enhance.ts";
+import {
+	GUEST_BOTTLE_DAILY_LIMIT,
+	GUEST_BOTTLE_STORAGE_KEY,
+	type GuestBottleState,
+	guestBottleRemaining,
+	parseGuestBottleState,
+	recordGuestBottle,
+} from "#lib/exchange-guest.ts";
 import { EXCHANGE_DAILY_LIMIT } from "#lib/exchange-limit.ts";
 import { withReportedMessage } from "#lib/exchange-report.ts";
 import { EXCHANGE_SUBJECTIVE_TAG_OPTIONS, MAX_EXCHANGE_SUBJECTIVE_TAGS } from "#lib/exchange-tags.ts";
-import type { AnimeExchangeAnime } from "#lib/types.ts";
+import type { AnimeExchangeAnime, AnimeExchangeItem } from "#lib/types.ts";
 import type { SubmitFunction } from "$app/forms";
 import type { PageProps } from "./$types";
 
@@ -57,8 +65,26 @@ const justTraded = $derived.by(() => {
 	return entry && entry.id === reportedId ? withReportedMessage(entry) : entry;
 });
 const latestExchange = $derived(data.exchanges[0] ?? null);
+
+// 未ログインの人は、主観タグだけを添えて流せる（メッセージは書けない）。届くのは運営の在庫で、履歴は残らない。
+// 回数と、前に届いた作品は、この端末に覚えておく（回数は目安。接続元ごとの制限はサーバー側でかける）
+const isGuest = $derived(!data.user);
+let guestState = $state<GuestBottleState | null>(null);
+let guestResult = $state<AnimeExchangeItem | null>(null);
+const guestRemaining = $derived(guestState ? guestBottleRemaining(guestState) : GUEST_BOTTLE_DAILY_LIMIT);
+
+onMount(() => {
+	if (!isGuest) return;
+	try {
+		guestState = parseGuestBottleState(localStorage.getItem(GUEST_BOTTLE_STORAGE_KEY));
+	} catch {
+		// 保存先を使えない設定のブラウザでも、流すことはできる
+		guestState = parseGuestBottleState(null);
+	}
+});
+
 // 数えられなかったとき（null）は押せるままにして、DB の判定に任せる
-const limitReached = $derived(data.remainingToday === 0);
+const limitReached = $derived(isGuest ? guestRemaining === 0 : data.remainingToday === 0);
 const canExchange = $derived(Boolean(selectedAnime) && !exchangeSubmitting && !limitReached);
 const selectedSubjectiveTagCount = $derived(selectedSubjectiveTags.length);
 const showRepeatAnimeWarning = $derived(
@@ -195,11 +221,162 @@ const handleExchangeSubmit: SubmitFunction = () => {
 
 function startAnotherTrade() {
 	justTradedId = null;
+	guestResult = null;
 	exchangeError = "";
+}
+
+/** 未ログインの人が流す。フォームの値をそのまま送り、届いた作品を画面に出す */
+async function submitGuestBottle(event: SubmitEvent) {
+	event.preventDefault();
+	if (!canExchange) return;
+	const body = new FormData(event.currentTarget as HTMLFormElement);
+	for (const animeId of guestState?.seen ?? []) body.append("seen", animeId);
+	exchangeSubmitting = true;
+	exchangeError = "";
+	exchangeTagMessage = "";
+	try {
+		const res = await fetch("/api/exchange/guest", { method: "POST", body });
+		const result = (await res.json().catch(() => null)) as {
+			exchange?: AnimeExchangeItem;
+			message?: string;
+		} | null;
+		if (!res.ok || !result?.exchange?.received_anime) {
+			exchangeError =
+				res.status === 429
+					? "少し時間をおいてから、もう一度試してください"
+					: (result?.message ?? "ボトルを流せませんでした");
+			return;
+		}
+		const next = recordGuestBottle(guestState ?? parseGuestBottleState(null), result.exchange.received_anime.id);
+		guestState = next;
+		try {
+			localStorage.setItem(GUEST_BOTTLE_STORAGE_KEY, JSON.stringify(next));
+		} catch {
+			// 保存できなくても、届いた作品は出す
+		}
+		clearAnime();
+		selectedSubjectiveTags = [];
+		guestResult = result.exchange;
+	} catch {
+		exchangeError = "ボトルを流せませんでした";
+	} finally {
+		exchangeSubmitting = false;
+	}
 }
 </script>
 
 <svelte:head> <title>アニメボトル - Anipolis</title> </svelte:head>
+
+{#snippet formFields()}
+	<div class="anime-picker">
+		<!-- 主観タグと同じ見た目の見出しを付ける（プレースホルダーは入力を始めると消え、ラベルの代わりにならない） -->
+		<label class="exchange-field-label" for="anime-query">流す作品</label>
+		<input
+			id="anime-query"
+			class="exchange-input"
+			type="search"
+			placeholder="タイトルで検索"
+			bind:value={animeQuery}
+			oninput={handleAnimeQueryInput}
+		>
+		<!-- スマホでは入力欄の代わりにこのボタンを出し、全画面の作品選びを開く -->
+		<button
+			type="button"
+			class="exchange-input exchange-anime-trigger"
+			class:exchange-anime-trigger--empty={!selectedAnime}
+			aria-label={selectedAnime ? "流す作品を選び直す" : "流す作品を選ぶ"}
+			aria-haspopup="dialog"
+			onclick={() => (animeSheetOpen = true)}
+		>
+			{selectedAnime ? "作品を選び直す" : "タイトルで検索"}
+		</button>
+		{#if animeResults.length > 0}
+			<div class="anime-results">
+				{#each animeResults as anime (anime.id)}
+					<AnimeRow
+						coverUrl={anime.cover_url}
+						title={anime.title}
+						meta={animePickMeta(anime)}
+						onclick={() => selectAnime(anime)}
+					/>
+				{/each}
+			</div>
+		{:else if animeSearching}
+			<p class="search-hint">検索中…</p>
+		{/if}
+		{#if selectedAnime}
+			<div class="selected-anime">
+				{#if selectedAnime.cover_url}
+					<img
+						src={coverThumbSrc(selectedAnime.cover_url)}
+						{@attach coverThumbFallback(selectedAnime.cover_url)}
+						alt=""
+					>
+				{/if}
+				<span>{selectedAnime.title}</span>
+				<button type="button" onclick={clearAnime} aria-label="選択を解除">×</button>
+			</div>
+			<input type="hidden" name="anime_id" value={selectedAnime.id}>
+		{/if}
+		{#if showRepeatAnimeWarning}
+			<p class="exchange-repeat-warning" role="status">
+				<span class="i-lucide-megaphone" aria-hidden="true"></span>
+				前回流した作品と同じです。別の作品を流してみませんか？
+			</p>
+		{/if}
+	</div>
+
+	{#if isGuest}
+		<p class="exchange-guest-note">メッセージは、ログインすると書けます。</p>
+	{:else}
+		<div class="exchange-comment-field">
+			<label class="exchange-field-label" for="exchange-comment">メッセージ（任意）</label>
+			<textarea
+				id="exchange-comment"
+				name="comment"
+				class="exchange-comment-input"
+				rows="2"
+				maxlength={COMMENT_MAX_LENGTH}
+				bind:value={exchangeComment}
+			></textarea>
+			<small> <span class="sr-only">入力した文字数</span>{exchangeComment.length}/{COMMENT_MAX_LENGTH} </small>
+		</div>
+	{/if}
+
+	<div class="exchange-tag-field">
+		<div class="exchange-tag-header">
+			<span>主観タグ（任意）</span>
+			<small>{selectedSubjectiveTagCount}/{MAX_EXCHANGE_SUBJECTIVE_TAGS}</small>
+		</div>
+		<div class="exchange-tag-options">
+			{#each EXCHANGE_SUBJECTIVE_TAG_OPTIONS as tag}
+				{@const selected = isSubjectiveTagSelected(tag)}
+				<button
+					type="button"
+					class="exchange-tag-chip"
+					class:exchange-tag-chip--selected={selected}
+					class:exchange-tag-chip--locked={!selected &&
+						selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
+					aria-pressed={selected}
+					aria-disabled={!selected && selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
+					onclick={() => toggleSubjectiveTag(tag)}
+				>
+					{tag}
+				</button>
+			{/each}
+		</div>
+		{#if exchangeTagMessage}
+			<small class="exchange-tag-message" role="status">{exchangeTagMessage}</small>
+		{/if}
+		{#each selectedSubjectiveTags as tag}
+			<input type="hidden" name="subjective_tags" value={tag}>
+		{/each}
+	</div>
+
+	<button type="submit" class="btn btn-primary exchange-submit" disabled={!canExchange}>
+		{exchangeSubmitting ? "流しています…" : "ボトルを流す"}
+	</button>
+{/snippet}
 
 <div class="page-container">
 	<div class="feed-column exchange-page">
@@ -209,7 +386,9 @@ function startAnotherTrade() {
 					<h1>アニメボトル</h1>
 				</div>
 				<!-- 見出しの横の操作は、ほかの画面（コレクションなど）と同じ灰色の枠のボタンにする。青は「ボトルを流す」だけ -->
-				<a href="/exchange/history" class="btn btn-secondary">ボトルの履歴</a>
+				{#if !isGuest}
+					<a href="/exchange/history" class="btn btn-secondary">ボトルの履歴</a>
+				{/if}
 			</header>
 
 			{#if justTraded}
@@ -246,21 +425,51 @@ function startAnotherTrade() {
 						</button>
 					{/if}
 				</section>
+			{:else if guestResult}
+				<section class="received-section" aria-live="polite">
+					<h2>作品が届きました</h2>
+					<BottleResult exchange={guestResult} />
+					<!-- 次の操作は枠の外に置く。未ログインの人には、ログインすると何が増えるかを1行で伝える -->
+					<p class="exchange-limit-note">
+						ログインすると、メッセージを添えて流せて、ほかの人が流したボトルも届きます。
+					</p>
+					<div class="guest-next-actions">
+						<a href="/auth?next=%2Fexchange" class="btn btn-primary">ログインして続ける</a>
+						{#if !limitReached}
+							<button type="button" class="btn btn-secondary" onclick={startAnotherTrade}>
+								もう1本流す
+							</button>
+						{/if}
+					</div>
+				</section>
 			{:else}
 				<section class="exchange-panel">
 					<div class="exchange-copy">
 						<h2 class="with-info-tip">
 							作品を1本流すと、1本届く
 							<InfoTip label="アニメボトル">
-								<p>作品にメッセージを添えて1本流すと、ほかの人が流した作品が1本、その場で届きます。</p>
-								<p>流した作品は、あとから来た誰かに届きます。</p>
-								<p>相手の名前は出ません。メッセージと主観タグは、届いた人に表示されます。</p>
-								<p>届いた人が結果をシェアすると、メッセージと主観タグはほかの人にも表示されます。</p>
-								<p>
-									届いたメッセージに問題があるときは、メッセージの下の「通報」から知らせてください。
-								</p>
-								<p>届いた作品は、自動ではマイリストに入りません。</p>
-								<p>流せるのは1日{EXCHANGE_DAILY_LIMIT}本までです。</p>
+								{#if isGuest}
+									<p>作品に主観タグを添えて1本流すと、おすすめの作品が1本、その場で届きます。</p>
+									<p>流した作品は、あとから来た誰かに届きます。名前は出ません。</p>
+									<p>ログインしていないときに流せるのは、1日{GUEST_BOTTLE_DAILY_LIMIT}本までです。</p>
+									<p>
+										ログインすると、メッセージを添えて1日{EXCHANGE_DAILY_LIMIT}本まで流せて、ほかの人が流したボトルも届きます。
+									</p>
+								{:else}
+									<p>
+										作品にメッセージを添えて1本流すと、ほかの人が流した作品が1本、その場で届きます。
+									</p>
+									<p>流した作品は、あとから来た誰かに届きます。</p>
+									<p>相手の名前は出ません。メッセージと主観タグは、届いた人に表示されます。</p>
+									<p>
+										届いた人が結果をシェアすると、メッセージと主観タグはほかの人にも表示されます。
+									</p>
+									<p>
+										届いたメッセージに問題があるときは、メッセージの下の「通報」から知らせてください。
+									</p>
+									<p>届いた作品は、自動ではマイリストに入りません。</p>
+									<p>流せるのは1日{EXCHANGE_DAILY_LIMIT}本までです。</p>
+								{/if}
 							</InfoTip>
 						</h2>
 					</div>
@@ -269,8 +478,15 @@ function startAnotherTrade() {
 						<p class="form-error" role="alert">{exchangeError || form?.exchangeMessage}</p>
 					{/if}
 
-					{#if limitReached}
+					{#if limitReached && isGuest}
+						<p class="exchange-limit-note">
+							今日は{GUEST_BOTTLE_DAILY_LIMIT}本流しました。ログインすると、1日{EXCHANGE_DAILY_LIMIT}本まで流せます。
+						</p>
+						<a href="/auth?next=%2Fexchange" class="btn btn-primary bottle-again-btn">ログインして続ける</a>
+					{:else if limitReached}
 						<p class="exchange-limit-note">今日は{EXCHANGE_DAILY_LIMIT}本流しました。明日また流せます。</p>
+					{:else if isGuest}
+						<form class="exchange-form" onsubmit={submitGuestBottle}>{@render formFields()}</form>
 					{:else}
 						<form
 							method="POST"
@@ -278,115 +494,7 @@ function startAnotherTrade() {
 							use:enhance={handleExchangeSubmit}
 							class="exchange-form"
 						>
-							<div class="anime-picker">
-								<!-- 主観タグと同じ見た目の見出しを付ける（プレースホルダーは入力を始めると消え、ラベルの代わりにならない） -->
-								<label class="exchange-field-label" for="anime-query">流す作品</label>
-								<input
-									id="anime-query"
-									class="exchange-input"
-									type="search"
-									placeholder="タイトルで検索"
-									bind:value={animeQuery}
-									oninput={handleAnimeQueryInput}
-								>
-								<!-- スマホでは入力欄の代わりにこのボタンを出し、全画面の作品選びを開く -->
-								<button
-									type="button"
-									class="exchange-input exchange-anime-trigger"
-									class:exchange-anime-trigger--empty={!selectedAnime}
-									aria-label={selectedAnime ? "流す作品を選び直す" : "流す作品を選ぶ"}
-									aria-haspopup="dialog"
-									onclick={() => (animeSheetOpen = true)}
-								>
-									{selectedAnime ? "作品を選び直す" : "タイトルで検索"}
-								</button>
-								{#if animeResults.length > 0}
-									<div class="anime-results">
-										{#each animeResults as anime (anime.id)}
-											<AnimeRow
-												coverUrl={anime.cover_url}
-												title={anime.title}
-												meta={animePickMeta(anime)}
-												onclick={() => selectAnime(anime)}
-											/>
-										{/each}
-									</div>
-								{:else if animeSearching}
-									<p class="search-hint">検索中…</p>
-								{/if}
-								{#if selectedAnime}
-									<div class="selected-anime">
-										{#if selectedAnime.cover_url}
-											<img
-												src={coverThumbSrc(selectedAnime.cover_url)}
-												{@attach coverThumbFallback(selectedAnime.cover_url)}
-												alt=""
-											>
-										{/if}
-										<span>{selectedAnime.title}</span>
-										<button type="button" onclick={clearAnime} aria-label="選択を解除">×</button>
-									</div>
-									<input type="hidden" name="anime_id" value={selectedAnime.id}>
-								{/if}
-								{#if showRepeatAnimeWarning}
-									<p class="exchange-repeat-warning" role="status">
-										<span class="i-lucide-megaphone" aria-hidden="true"></span>
-										前回流した作品と同じです。別の作品を流してみませんか？
-									</p>
-								{/if}
-							</div>
-
-							<div class="exchange-comment-field">
-								<label class="exchange-field-label" for="exchange-comment">メッセージ（任意）</label>
-								<textarea
-									id="exchange-comment"
-									name="comment"
-									class="exchange-comment-input"
-									rows="2"
-									maxlength={COMMENT_MAX_LENGTH}
-									bind:value={exchangeComment}
-								></textarea>
-								<small>
-									<span class="sr-only"
-										>入力した文字数</span
-									>{exchangeComment.length}/{COMMENT_MAX_LENGTH}
-								</small>
-							</div>
-
-							<div class="exchange-tag-field">
-								<div class="exchange-tag-header">
-									<span>主観タグ（任意）</span>
-									<small>{selectedSubjectiveTagCount}/{MAX_EXCHANGE_SUBJECTIVE_TAGS}</small>
-								</div>
-								<div class="exchange-tag-options">
-									{#each EXCHANGE_SUBJECTIVE_TAG_OPTIONS as tag}
-										{@const selected = isSubjectiveTagSelected(tag)}
-										<button
-											type="button"
-											class="exchange-tag-chip"
-											class:exchange-tag-chip--selected={selected}
-											class:exchange-tag-chip--locked={!selected &&
-												selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
-											aria-pressed={selected}
-											aria-disabled={!selected &&
-												selectedSubjectiveTagCount >= MAX_EXCHANGE_SUBJECTIVE_TAGS}
-											onclick={() => toggleSubjectiveTag(tag)}
-										>
-											{tag}
-										</button>
-									{/each}
-								</div>
-								{#if exchangeTagMessage}
-									<small class="exchange-tag-message" role="status">{exchangeTagMessage}</small>
-								{/if}
-								{#each selectedSubjectiveTags as tag}
-									<input type="hidden" name="subjective_tags" value={tag}>
-								{/each}
-							</div>
-
-							<button type="submit" class="btn btn-primary exchange-submit" disabled={!canExchange}>
-								{exchangeSubmitting ? "流しています…" : "ボトルを流す"}
-							</button>
+							{@render formFields()}
 						</form>
 					{/if}
 				</section>
@@ -410,11 +518,13 @@ function startAnotherTrade() {
 			{/if}
 		</div>
 
-		<MyListQuickEdit
-			bind:this={quickEdit}
-			entryOf={(anime) => userEntryOf(anime.id)}
-			action="/anime?/upsertWatchlist"
-		/>
+		{#if !isGuest}
+			<MyListQuickEdit
+				bind:this={quickEdit}
+				entryOf={(anime) => userEntryOf(anime.id)}
+				action="/anime?/upsertWatchlist"
+			/>
+		{/if}
 	</div>
 
 	<aside class="sidebar-column">
@@ -488,6 +598,21 @@ function startAnotherTrade() {
 
 .bottle-again-btn {
 	align-self: flex-start;
+}
+
+.guest-next-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* メッセージ欄の代わりに出す1行。フォームの2列をまたぐ */
+.exchange-guest-note {
+	grid-column: 1 / -1;
+	margin: 0;
+	color: var(--color-text-muted);
+	font-size: 0.8rem;
+	line-height: 1.6;
 }
 
 .exchange-form {

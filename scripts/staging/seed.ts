@@ -251,6 +251,8 @@ async function seedExchangeShelf() {
 			comment: note.comment,
 			subjective_tags: note.tags,
 			status: "waiting",
+			// 運営の在庫（230）。棚が空のときは、何人にでも届く
+			is_stock: true,
 		};
 	});
 	await must("アニメボトルの棚の在庫", admin.from("anime_exchange_entries").insert(rows));

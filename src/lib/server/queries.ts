@@ -1929,8 +1929,8 @@ export interface AdminBottleReport {
 		is_stock: boolean;
 		anime_id: string;
 		anime_title: string | null;
-		/** 流した人。通報の行には入れていないので、ボトルの行からたどる（230） */
-		sender_id: string;
+		/** 流した人。通報の行には入れていないので、ボトルの行からたどる（230）。未ログインの人のボトルは null（234） */
+		sender_id: string | null;
 		sender_username: string | null;
 		sender_moderation_status: ModerationStatus;
 	} | null;
@@ -2270,21 +2270,18 @@ export async function getAdminBottleReports(
 	const entryIds = [...new Set(rows.map((row) => row.target_id))];
 	if (entryIds.length === 0) return [];
 
-	// 型ファイルは本番の DB から作る。230 を本番に流して型を作り直すまで、is_stock は型に無い
-	const { data: entryData, error: entryError } = await (
-		supabase.from("anime_exchange_entries") as unknown as {
-			select: (columns: string) => {
-				in: (column: string, values: string[]) => PromiseLike<{ data: unknown; error: PostgrestError | null }>;
-			};
-		}
-	)
+	const { data: entryData, error: entryError } = await supabase
+		.from("anime_exchange_entries")
 		.select("id, user_id, anime_id, comment, subjective_tags, is_stock")
 		.in("id", entryIds);
 	if (entryError) logQueryFailure("getAdminBottleReports:entries", entryError);
-	const entries = (Array.isArray(entryData) ? entryData : []) as Record<string, unknown>[];
+	const entries = entryData ?? [];
 
-	const senderIds = [...new Set(entries.map((entry) => String(entry["user_id"])))];
-	const animeIds = [...new Set(entries.map((entry) => Number(entry["anime_id"])).filter(Number.isFinite))];
+	// 未ログインの人のボトルは持ち主が NULL（234）。型ファイルは本番の DB から作るので、
+	// 234 を本番に流して作り直すまで、型の上では string のまま
+	const senderOf = (entry: { user_id: string }) => entry.user_id as string | null;
+	const senderIds = [...new Set(entries.map(senderOf).filter((id): id is string => id !== null))];
+	const animeIds = [...new Set(entries.map((entry) => entry.anime_id))];
 	const [senders, moderation, animes] = await Promise.all([
 		senderIds.length > 0
 			? supabase.from("profiles").select("id, username").in("id", senderIds)
@@ -2299,12 +2296,12 @@ export async function getAdminBottleReports(
 	const usernameById = new Map((senders.data ?? []).map((row) => [row.id, row.username]));
 	const moderationById = new Map((moderation.data ?? []).map((row) => [row.user_id, row.status as ModerationStatus]));
 	const titleById = new Map((animes.data ?? []).map((row) => [String(row.id), row.title]));
-	const entryById = new Map(entries.map((entry) => [String(entry["id"]), entry]));
+	const entryById = new Map(entries.map((entry) => [entry.id, entry]));
 
 	return rows.map((row) => {
 		const reporter = Array.isArray(row.reporter) ? row.reporter[0] : row.reporter;
 		const entry = entryById.get(row.target_id);
-		const senderId = entry ? String(entry["user_id"]) : null;
+		const senderId = entry ? senderOf(entry) : null;
 		return {
 			id: row.id,
 			reporter_username: reporter?.username ?? null,
@@ -2312,21 +2309,18 @@ export async function getAdminBottleReports(
 			details: row.details,
 			status: row.status as ReportStatus,
 			created_at: row.created_at,
-			bottle:
-				entry && senderId
-					? {
-							comment: typeof entry["comment"] === "string" ? entry["comment"] : null,
-							subjective_tags: toValidExchangeSubjectiveTags(
-								Array.isArray(entry["subjective_tags"]) ? entry["subjective_tags"] : [],
-							),
-							is_stock: entry["is_stock"] === true,
-							anime_id: String(entry["anime_id"]),
-							anime_title: titleById.get(String(entry["anime_id"])) ?? null,
-							sender_id: senderId,
-							sender_username: usernameById.get(senderId) ?? null,
-							sender_moderation_status: moderationById.get(senderId) ?? "active",
-						}
-					: null,
+			bottle: entry
+				? {
+						comment: entry.comment,
+						subjective_tags: toValidExchangeSubjectiveTags(entry.subjective_tags),
+						is_stock: entry.is_stock,
+						anime_id: String(entry.anime_id),
+						anime_title: titleById.get(String(entry.anime_id)) ?? null,
+						sender_id: senderId,
+						sender_username: senderId ? (usernameById.get(senderId) ?? null) : null,
+						sender_moderation_status: senderId ? (moderationById.get(senderId) ?? "active") : "active",
+					}
+				: null,
 		};
 	});
 }
@@ -4718,6 +4712,70 @@ export async function getAnimeExchangeTodayCount(
 	return count ?? 0;
 }
 
+/**
+ * 未ログインの人が1本流した結果を、結果の部品（BottleResult）に渡す形で組み立てる。
+ * 流した作品・届いた作品のどちらかを読めなければ null。履歴には残らないので、id は画面の中だけで使う仮のもの
+ */
+export async function getGuestBottleResult(
+	supabase: SupabaseClient<Database>,
+	offered: { animeId: string; tags: string[] },
+	received: { animeId: string; comment: string | null; tags: string[] },
+): Promise<AnimeExchangeItem | null> {
+	const ids = [...new Set([offered.animeId, received.animeId])];
+	const { data, error } = await supabase
+		.from("anime")
+		.select("id, title, title_en, cover_url, episode_count")
+		.in("id", ids.map(Number));
+	if (error || !data) {
+		if (error) logQueryFailure("getGuestBottleResult", error);
+		return null;
+	}
+	// カードの項目（種別・シーズン・放送の状態・平均スコア）は、読めなくても題名とカバーだけで返す
+	const cards = await fetchAnimesByIds(supabase, ids);
+	await attachAnimeAverageScores(supabase, cards);
+	const cardById = new Map(cards.map((anime) => [anime.id, anime]));
+	const toCard = (animeId: string): AnimeExchangeAnime | null => {
+		const row = data.find((anime) => String(anime.id) === animeId);
+		if (!row) return null;
+		const card = cardById.get(animeId);
+		return {
+			...EXCHANGE_ANIME_CARD_DEFAULTS,
+			id: animeId,
+			title: row.title,
+			title_en: row.title_en,
+			cover_url: row.cover_url,
+			episode_count: row.episode_count == null ? null : String(row.episode_count),
+			...(card
+				? {
+						season: card.season,
+						type: card.type,
+						broadcast_day: card.broadcast_day,
+						computed_broadcast_status: card.computed_broadcast_status,
+						avg_score: card.avg_score ?? null,
+						...(card.score_count == null ? {} : { score_count: card.score_count }),
+					}
+				: {}),
+			user_entry: null,
+		};
+	};
+	const offeredAnime = toCard(offered.animeId);
+	const receivedAnime = toCard(received.animeId);
+	if (!offeredAnime || !receivedAnime) return null;
+	return {
+		id: "guest",
+		status: "matched",
+		created_at: new Date().toISOString(),
+		matched_at: null,
+		comment: null,
+		subjective_tags: toValidExchangeSubjectiveTags(offered.tags),
+		offered_anime: offeredAnime,
+		received_anime: receivedAnime,
+		received_comment: received.comment,
+		received_subjective_tags: toValidExchangeSubjectiveTags(received.tags),
+		received_reported: false,
+	};
+}
+
 /** カードの項目を読む前の値（読めなかったときもこのまま返す） */
 const EXCHANGE_ANIME_CARD_DEFAULTS = {
 	season: null,
@@ -4843,7 +4901,6 @@ async function fetchReceivedExchangeEntries(
 				},
 				comment: typeof row["comment"] === "string" ? row["comment"] : null,
 				subjective_tags: Array.isArray(row["subjective_tags"]) ? row["subjective_tags"] : [],
-				// 230 で足した列。型ファイルは本番の DB から作るので、230 を本番に流すまで型には無い
 				reported: row["reported"] === true,
 			});
 		}
