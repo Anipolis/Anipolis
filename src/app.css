@@ -1387,6 +1387,33 @@ textarea {
 	background: var(--color-accent-hover);
 }
 
+/* PC（961px 以上）はキーボードの Enter で送るので、送るボタンを出さず、左に灰色の虫めがねを置く。
+   切り替える幅と見た目は、アニメの一覧の検索欄と同じ */
+.global-search-icon {
+	position: absolute;
+	top: 50%;
+	left: 14px;
+	display: none;
+	transform: translateY(-50%);
+	color: var(--color-text-muted);
+	font-size: 16px;
+	pointer-events: none;
+}
+
+@media (min-width: 961px) {
+	.global-search-icon {
+		display: block;
+	}
+
+	.global-search-input {
+		padding: 0 16px 0 40px;
+	}
+
+	.global-search-button {
+		display: none;
+	}
+}
+
 /* --- Profile page --- */
 
 .profile-header {
