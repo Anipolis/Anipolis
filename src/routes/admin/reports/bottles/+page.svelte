@@ -5,8 +5,8 @@ import type { PageProps } from "./$types";
 
 /**
  * アニメボトルで届いたメッセージへの通報。流した人は通報した人には見せていないが、管理者には
- * ボトルの行からたどって出す。対応は、ボトルを隠す（もう届けず、届いた人にもメッセージを見せない）か、
- * 流した人への措置（BAN にすると、その人のボトルは届かなくなる）
+ * ボトルの行からたどって出す。メッセージは、通報した本人にはその時から出していない（ふつうのボトルは
+ * 1人にしか届かない）。ここで決めるのは、流した人への措置だけ（BAN にすると、その人のボトルは届かなくなる）
  */
 let { data }: PageProps = $props();
 
@@ -62,9 +62,6 @@ function toggleRow(id: string) {
 						<span class="reason">{reasonLabels[report.reason]}</span>
 						{#if bottle?.sender_username}
 							<span class="username">@{bottle.sender_username}</span>
-						{/if}
-						{#if bottle?.hidden_by_admin}
-							<span class="hidden-badge">非表示中</span>
 						{/if}
 						{#if bottle && bottle.sender_moderation_status !== "active"}
 							<span class="moderation-pill moderation-{bottle.sender_moderation_status}">
@@ -148,20 +145,6 @@ function toggleRow(id: string) {
 									</form>
 
 									{#if bottle}
-										<form method="POST" action="?/setBottleHidden" use:enhance>
-											<input type="hidden" name="report_id" value={report.id}>
-											<input type="hidden" name="entry_id" value={report.entry_id}>
-											<input type="hidden" name="hide" value={bottle.hidden_by_admin ? "0" : "1"}>
-											<button
-												type="submit"
-												class="btn {bottle.hidden_by_admin
-													? "btn-ghost"
-													: "btn-secondary"} btn-full"
-											>
-												{bottle.hidden_by_admin ? "表示に戻す" : "ボトルを隠す"}
-											</button>
-										</form>
-
 										<hr class="divider">
 
 										<form method="POST" action="?/updateAccountModeration" use:enhance>
@@ -554,19 +537,6 @@ function toggleRow(id: string) {
 	word-break: break-word;
 	font-size: 14px;
 	line-height: 1.6;
-}
-
-.hidden-badge {
-	display: inline-flex;
-	align-items: center;
-	padding: 2px 8px;
-	border-radius: 999px;
-	corner-shape: round;
-	background: color-mix(in srgb, #f59e0b 18%, transparent);
-	color: #f59e0b;
-	font-size: 12px;
-	font-weight: 700;
-	flex-shrink: 0;
 }
 
 .bottle-tags {

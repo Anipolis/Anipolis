@@ -70,7 +70,7 @@ const received = $derived(exchange.received_anime);
 			{/if}
 			<ExchangeSubjectiveTags {tags} compact />
 			{#if isReceived && exchange.received_reported}
-				<p class="bottle-result-note">通報したメッセージは表示していません。</p>
+				<p class="bottle-result-note">通報済みです</p>
 			{:else if isReceived && onreport && (comment || tags.length > 0)}
 				<button
 					type="button"

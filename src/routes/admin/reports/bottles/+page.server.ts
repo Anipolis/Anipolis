@@ -1,9 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
-import {
-	adminSetBottleHiddenAction,
-	updateAccountModerationAction,
-	updateReportStatusAction,
-} from "#lib/server/actions.ts";
+import { updateAccountModerationAction, updateReportStatusAction } from "#lib/server/actions.ts";
 import { getAdminBottleReports, isAdminUser } from "#lib/server/queries.ts";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -28,15 +24,6 @@ export const actions: Actions = {
 		if (!isAdmin) return fail(403, { message: "管理者権限が必要です" });
 
 		return updateReportStatusAction(request, supabase, user.id);
-	},
-	setBottleHidden: async ({ request, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { message: "ログインが必要です" });
-
-		const isAdmin = await isAdminUser(supabase, user.id);
-		if (!isAdmin) return fail(403, { message: "管理者権限が必要です" });
-
-		return adminSetBottleHiddenAction(request, supabase, user.id);
 	},
 	updateAccountModeration: async ({ request, locals: { supabase, safeGetSession } }) => {
 		const { user } = await safeGetSession();

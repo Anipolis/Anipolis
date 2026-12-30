@@ -2,21 +2,20 @@
 -- 230_anime_exchange_report_and_stock.sql
 -- アニメボトル: 届いたメッセージを通報できるようにし、届けられる作品が無いときは運営の在庫から届ける。
 --
--- 1. anime_exchange_entries に列を2つ足す
---    * is_stock: 運営が棚に入れた在庫の行。棚に届けられる作品が無いときに、何人にでも届けられる。
---      いまある在庫（本番の pool_dummy_NN のアカウントの行）に印を付ける。
---      ステージングの在庫は seed（scripts/staging/seed.ts）が印を付けて入れる。
---    * hidden_by_admin: 管理者が隠したボトル。もう届けず、届いた人にもメッセージと主観タグを見せない。
---    この表に利用者の INSERT / UPDATE のポリシーは無いので、どちらの列も利用者は書き換えられない。
+-- 1. anime_exchange_entries に is_stock の列を足す
+--    運営が棚に入れた在庫の行。棚に届けられる作品が無いときに、何人にでも届けられる。
+--    いまある在庫（本番の pool_dummy_NN のアカウントの行）に印を付ける。
+--    ステージングの在庫は seed（scripts/staging/seed.ts）が印を付けて入れる。
+--    この表に利用者の INSERT / UPDATE のポリシーは無いので、利用者は書き換えられない。
 --
 -- 2. create_anime_exchange
 --    棚に届けられる作品が無いとき（棚が自分の作品ばかりになったときなど）は、在庫から届ける。
 --    在庫は棚から下りていても選び、届けても書き換えない。同じ在庫を同じ人に2度は届けない。
---    棚から選ぶ条件には「管理者が隠していない」を足す。ほかは 227 と同じ。
+--    棚から選ぶところは 227 と同じ。
 --
 -- 3. get_received_anime_exchange_entries
---    戻り値に reported（呼んだ人がこの行を通報済みか）を足す。通報済みの行と、管理者が隠した行は、
---    メッセージと主観タグを返さない。戻り値の形が変わるので、関数を作り直す。
+--    戻り値に reported（呼んだ人がこの行を通報済みか）を足す。通報済みの行は、通報したその時から、
+--    メッセージと主観タグを返さない（運営の判断を待たない）。戻り値の形が変わるので、関数を作り直す。
 --
 -- 4. 通報（reports）
 --    対象の種類 anime_exchange_entry（228）のとき、自分に届いた行だけを通報できるようにする。
@@ -24,8 +23,10 @@
 --    管理者は、対象の行から流した人をたどる。
 --
 -- 5. 管理者
---    * 管理者は anime_exchange_entries を読める（通報されたメッセージと流した人を確かめるため）。
---    * admin_set_anime_exchange_entry_hidden: 管理者がボトルを隠す・戻す。
+--    管理者は anime_exchange_entries を読める（通報されたメッセージと流した人を確かめるため）。
+--    ボトルを隠す操作は作らない。ふつうのボトルは1人にしか届かず、通報した本人にはもう出ていない。
+--    管理者が決めるのは、流した人のアカウントを制限するかどうかだけ（BAN されたアカウントのボトルは、
+--    棚に残っている分も届かない）。
 --
 -- ロック: anime_exchange_entries は数十行の表。ADD COLUMN（定数の既定値）は表を書き換えず、
 -- ACCESS EXCLUSIVE は一瞬で済む。ほかは関数とポリシーの作成・置き換えだけ。
@@ -35,13 +36,10 @@
 -- ================================================================
 
 ALTER TABLE public.anime_exchange_entries
-    ADD COLUMN IF NOT EXISTS is_stock boolean NOT NULL DEFAULT false,
-    ADD COLUMN IF NOT EXISTS hidden_by_admin boolean NOT NULL DEFAULT false;
+    ADD COLUMN IF NOT EXISTS is_stock boolean NOT NULL DEFAULT false;
 
 COMMENT ON COLUMN public.anime_exchange_entries.is_stock IS
     '運営が棚に入れた在庫の行。棚に届けられる作品が無いとき、何人にでも届けられる';
-COMMENT ON COLUMN public.anime_exchange_entries.hidden_by_admin IS
-    '管理者が隠したボトル。もう届けず、届いた人にもメッセージと主観タグを見せない';
 
 -- いまある在庫に印を付ける。本番の在庫は、在庫用のアカウント（pool_dummy_NN）が持つ行。
 -- 「何も受け取っていない行」では見分けない（受け取った相手が退会すると、利用者の行も received_entry_id が
@@ -172,8 +170,6 @@ BEGIN
        AND entry.user_id <> current_user_id
        -- BAN されたアカウントの作品は届けない（投稿などと同じ扱い。BAN が解ければまた届く）
        AND NOT public.is_profile_banned(entry.user_id)
-       -- 管理者が隠したボトルは届けない
-       AND NOT entry.hidden_by_admin
        AND EXISTS (
            SELECT 1
              FROM public.anime anime
@@ -206,7 +202,6 @@ BEGIN
            AND entry.status <> 'cancelled'
            AND entry.user_id <> current_user_id
            AND NOT public.is_profile_banned(entry.user_id)
-           AND NOT entry.hidden_by_admin
            AND NOT EXISTS (
                SELECT 1
                  FROM public.anime_exchange_entries mine
@@ -302,11 +297,10 @@ AS $$
                       AND report.target_id = received.id
                ) AS reported
            ) mine
-           -- メッセージと主観タグを見せるのは、流した人が BAN されておらず、管理者が隠しておらず、
+           -- メッセージと主観タグを見せるのは、流した人が BAN されておらず、
            -- 自分が通報していないときだけ（作品は残す）
            CROSS JOIN LATERAL (
                SELECT NOT public.is_profile_banned(received.user_id)
-                      AND NOT received.hidden_by_admin
                       AND NOT mine.reported AS message
            ) visible
      WHERE received.id = ANY (p_entry_ids)
@@ -379,33 +373,9 @@ END;
 $$;
 
 -- ----------------------------------------------------------------
--- 管理者: 通報されたボトルを読む・隠す
+-- 管理者: 通報されたボトルを読む
 -- ----------------------------------------------------------------
 DROP POLICY IF EXISTS "anime_exchange_entries: admins can select" ON public.anime_exchange_entries;
 CREATE POLICY "anime_exchange_entries: admins can select"
     ON public.anime_exchange_entries FOR SELECT
     USING (public.is_current_user_admin());
-
-CREATE OR REPLACE FUNCTION public.admin_set_anime_exchange_entry_hidden(p_entry_id uuid, p_hidden boolean)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-    IF NOT public.is_current_user_admin() THEN
-        RAISE EXCEPTION 'admin required' USING ERRCODE = '42501';
-    END IF;
-
-    UPDATE public.anime_exchange_entries
-       SET hidden_by_admin = COALESCE(p_hidden, false)
-     WHERE id = p_entry_id;
-
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'anime exchange entry not found' USING ERRCODE = 'P0002';
-    END IF;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.admin_set_anime_exchange_entry_hidden(uuid, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.admin_set_anime_exchange_entry_hidden(uuid, boolean) TO authenticated, service_role;

@@ -69,7 +69,6 @@ describe("アニメボトルの通報と在庫（230）", () => {
 		let restored = create.replace(fallback, "");
 		const swaps: [string, string][] = [
 			["    from_stock boolean := false;\n", ""],
-			["       -- 管理者が隠したボトルは届けない\n       AND NOT entry.hidden_by_admin\n", ""],
 			[
 				[
 					"    -- 受け取った行を棚から下ろす。持ち主が受け取った作品（received_entry_id）は書き換えない。",
@@ -109,7 +108,6 @@ describe("アニメボトルの通報と在庫（230）", () => {
 		expect(fallback).toContain("WHERE entry.is_stock");
 		expect(fallback).toContain("AND entry.user_id <> current_user_id");
 		expect(fallback).toContain("AND NOT public.is_profile_banned(entry.user_id)");
-		expect(fallback).toContain("AND NOT entry.hidden_by_admin");
 		expect(fallback.replace(/\s+/g, " ")).toContain(
 			"AND NOT EXISTS ( SELECT 1 FROM public.anime_exchange_entries mine WHERE mine.user_id = current_user_id AND mine.received_entry_id = entry.id )",
 		);
@@ -143,14 +141,12 @@ describe("アニメボトルの通報と在庫（230）", () => {
 		);
 	});
 
-	it("メッセージと主観タグは、BAN・管理者が隠した・自分が通報した、のどれかなら返さない", () => {
+	it("メッセージと主観タグは、流した人が BAN されているか、自分が通報したなら返さない", () => {
 		const visible = block(reader, "SELECT NOT public.is_profile_banned(received.user_id)", "AS message").replace(
 			/\s+/g,
 			" ",
 		);
-		expect(visible).toBe(
-			"SELECT NOT public.is_profile_banned(received.user_id) AND NOT received.hidden_by_admin AND NOT mine.reported AS message",
-		);
+		expect(visible).toBe("SELECT NOT public.is_profile_banned(received.user_id) AND NOT mine.reported AS message");
 		expect(reader).toContain("CASE WHEN visible.message THEN received.comment ELSE NULL END");
 		expect(reader).toContain("CASE WHEN visible.message THEN received.subjective_tags ELSE ARRAY[]::text[] END");
 		// 通報済みかは、呼んだ人の通報だけを見る
@@ -171,60 +167,13 @@ describe("アニメボトルの通報と在庫（230）", () => {
 		expect(trigger).toContain("SECURITY INVOKER");
 	});
 
-	it("ボトルを隠せるのは管理者だけ", () => {
-		const hide = block(
-			migration,
-			"CREATE OR REPLACE FUNCTION public.admin_set_anime_exchange_entry_hidden(p_entry_id uuid, p_hidden boolean)",
-			"$$;",
-		);
-		expect(hide.indexOf("IF NOT public.is_current_user_admin() THEN")).toBeGreaterThan(0);
-		expect(hide.indexOf("IF NOT public.is_current_user_admin() THEN")).toBeLessThan(hide.indexOf("UPDATE"));
-		expect(migration).toContain(
-			"REVOKE ALL ON FUNCTION public.admin_set_anime_exchange_entry_hidden(uuid, boolean) FROM PUBLIC, anon;",
-		);
+	it("管理者は通報されたボトルを読めるが、ボトルを隠す仕組みは作らない", () => {
 		const policy = block(migration, 'CREATE POLICY "anime_exchange_entries: admins can select"', ";");
 		expect(policy.replace(/\s+/g, " ")).toContain("FOR SELECT USING (public.is_current_user_admin())");
-	});
-});
-
-describe("隠したボトルのシェア済みの写し（231）", () => {
-	const hideCopies = readMigration("231_anime_exchange_hide_shared_copies.sql");
-	const fn = block(
-		hideCopies,
-		"CREATE OR REPLACE FUNCTION public.admin_set_anime_exchange_entry_hidden(p_entry_id uuid, p_hidden boolean)",
-		"$$;",
-	);
-
-	it("関数の置き換えと権限だけで、表の定義は変えない", () => {
-		const list = statements(hideCopies);
-		expect(list.filter((statement) => /^(ALTER|CREATE|DROP) (TABLE|INDEX|POLICY|TRIGGER)/.test(statement))).toEqual(
-			[],
-		);
-		expect(hideCopies).toContain(
-			"REVOKE ALL ON FUNCTION public.admin_set_anime_exchange_entry_hidden(uuid, boolean) FROM PUBLIC, anon;",
-		);
-	});
-
-	it("管理者でなければ、元の行にも投稿にも触れない", () => {
-		const guard = fn.indexOf("IF NOT public.is_current_user_admin() THEN");
-		expect(guard).toBeGreaterThanOrEqual(0);
-		expect(fn.indexOf("UPDATE public.anime_exchange_entries")).toBeGreaterThan(guard);
-		expect(fn.indexOf("UPDATE public.posts")).toBeGreaterThan(guard);
-		expect(fn).toContain("SECURITY DEFINER");
-		expect(fn).toContain("SET search_path = public");
-	});
-
-	it("隠すときは印を付け、戻すときは印を外す（写しの本文は書き換えない）", () => {
-		expect(fn).toContain("WHEN hidden THEN post.exchange_share || jsonb_build_object('received_hidden', true)");
-		expect(fn).toContain("ELSE post.exchange_share - 'received_hidden'");
-		expect(fn).not.toContain("'received_comment', NULL");
-	});
-
-	it("印を付けるのは、そのボトルが届いた人の、同じ作品・同じメッセージのシェアだけ", () => {
-		expect(fn).toContain("post.exchange_share->>'type' = 'anime_exchange'");
-		expect(fn).toContain("post.exchange_share->'received_anime'->>'id' = target_anime_id::text");
-		expect(fn).toContain("(post.exchange_share->>'received_comment') IS NOT DISTINCT FROM target_comment");
-		expect(fn).toContain("WHERE mine.user_id = post.user_id");
-		expect(fn).toContain("AND mine.received_entry_id = p_entry_id");
+		// ふつうのボトルは1人にしか届かず、通報した本人にはもう出ていない。管理者が決めるのは流した人の制限だけ
+		expect(migration).not.toContain("admin_set_anime_exchange_entry_hidden");
+		expect(migration).not.toContain("entry.hidden_by_admin");
+		expect(migration).not.toContain("received.hidden_by_admin");
+		expect(migration).not.toContain("ADD COLUMN IF NOT EXISTS hidden_by_admin");
 	});
 });

@@ -59,7 +59,7 @@ async function submit() {
 		/>
 		<div class="bottle-report-body">
 			<p class="bottle-report-note">
-				通報すると、このメッセージと主観タグは表示されなくなります。流した人には知らされません。
+				通報すると、このメッセージと主観タグはすぐに表示されなくなります。流した人には知らされません。
 			</p>
 			<label class="bottle-report-field">
 				<span>理由</span>

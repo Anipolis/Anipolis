@@ -62,32 +62,3 @@ describe("toPost: exchange_share", () => {
 		);
 	});
 });
-
-describe("toPost: exchange_share の received_hidden", () => {
-	const withMessages = (extra: Record<string, unknown> = {}) => ({
-		...share(anime()),
-		offered_comment: "流した側の文",
-		received_comment: "届いた側の文",
-		offered_subjective_tags: [],
-		received_subjective_tags: [],
-		...extra,
-	});
-
-	it("印が無ければ、届いたメッセージをそのまま出す", () => {
-		expect(toPostWithShare(withMessages())?.received_comment).toBe("届いた側の文");
-	});
-
-	it("管理者が元のボトルを隠した印があれば、届いたメッセージと主観タグを出さない（作品と自分の文は残す）", () => {
-		const result = toPostWithShare(withMessages({ received_hidden: true }));
-		expect(result?.received_comment).toBeNull();
-		expect(result?.received_subjective_tags).toEqual([]);
-		expect(result?.received_anime.id).toBe("2");
-		expect(result?.offered_comment).toBe("流した側の文");
-	});
-
-	it("印は true のときだけ効く", () => {
-		for (const value of [false, "true", 1, null]) {
-			expect(toPostWithShare(withMessages({ received_hidden: value }))?.received_comment).toBe("届いた側の文");
-		}
-	});
-});

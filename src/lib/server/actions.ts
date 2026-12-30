@@ -849,57 +849,6 @@ export async function adminTogglePostVisibilityAction(
 	return { hidden: hide };
 }
 
-/**
- * 管理者が、通報されたアニメボトルを隠す・戻す（230 の admin_set_anime_exchange_entry_hidden）。
- * 隠したボトルはもう届かず、届いた人にもメッセージと主観タグが見えなくなる。管理者かどうかは DB の関数が確かめる
- */
-export async function adminSetBottleHiddenAction(
-	request: Request,
-	supabase: SupabaseClient<Database>,
-	adminId: string,
-) {
-	const form = await request.formData();
-	const entryId = (form.get("entry_id") as string | null)?.trim() ?? "";
-	const reportId = (form.get("report_id") as string | null)?.trim() || null;
-	const hide = form.get("hide") === "1";
-
-	if (!entryId) return fail(400, { message: "ボトルのIDが不正です" });
-
-	// 型ファイルは本番の DB から作る。230 を本番に流して型を作り直すまで、この関数は型に入っていない
-	const untyped = supabase as unknown as {
-		rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
-	};
-	const { error } = await untyped.rpc("admin_set_anime_exchange_entry_hidden", {
-		p_entry_id: entryId,
-		p_hidden: hide,
-	});
-	if (error) return fail(500, { message: "ボトルの表示状態の変更に失敗しました" });
-
-	logWriteFailure(
-		"adminSetBottleHidden audit log",
-		await supabase.from("admin_audit_logs").insert({
-			admin_id: adminId,
-			action: hide ? "bottle_hide" : "bottle_unhide",
-			target_type: "anime_exchange_entry",
-			target_id: entryId,
-			metadata: { report_id: reportId },
-		}),
-	);
-
-	if (reportId && hide) {
-		logWriteFailure(
-			"adminSetBottleHidden resolve report",
-			await supabase
-				.from("reports")
-				.update({ status: "resolved" })
-				.eq("id", reportId)
-				.in("status", ["open", "reviewing"]),
-		);
-	}
-
-	return { hidden: hide };
-}
-
 // ================================================================
 // イベント視聴ルーム アクション
 // ================================================================

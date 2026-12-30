@@ -1923,12 +1923,9 @@ export interface AdminBottleReport {
 	details: string | null;
 	status: ReportStatus;
 	created_at: string;
-	/** 通報されたボトル（anime_exchange_entries の行）の ID */
-	entry_id: string;
 	bottle: {
 		comment: string | null;
 		subjective_tags: string[];
-		hidden_by_admin: boolean;
 		is_stock: boolean;
 		anime_id: string;
 		anime_title: string | null;
@@ -2273,7 +2270,7 @@ export async function getAdminBottleReports(
 	const entryIds = [...new Set(rows.map((row) => row.target_id))];
 	if (entryIds.length === 0) return [];
 
-	// 型ファイルは本番の DB から作る。230 を本番に流して型を作り直すまで、is_stock と hidden_by_admin は型に無い
+	// 型ファイルは本番の DB から作る。230 を本番に流して型を作り直すまで、is_stock は型に無い
 	const { data: entryData, error: entryError } = await (
 		supabase.from("anime_exchange_entries") as unknown as {
 			select: (columns: string) => {
@@ -2281,7 +2278,7 @@ export async function getAdminBottleReports(
 			};
 		}
 	)
-		.select("id, user_id, anime_id, comment, subjective_tags, hidden_by_admin, is_stock")
+		.select("id, user_id, anime_id, comment, subjective_tags, is_stock")
 		.in("id", entryIds);
 	if (entryError) logQueryFailure("getAdminBottleReports:entries", entryError);
 	const entries = (Array.isArray(entryData) ? entryData : []) as Record<string, unknown>[];
@@ -2315,7 +2312,6 @@ export async function getAdminBottleReports(
 			details: row.details,
 			status: row.status as ReportStatus,
 			created_at: row.created_at,
-			entry_id: row.target_id,
 			bottle:
 				entry && senderId
 					? {
@@ -2323,7 +2319,6 @@ export async function getAdminBottleReports(
 							subjective_tags: toValidExchangeSubjectiveTags(
 								Array.isArray(entry["subjective_tags"]) ? entry["subjective_tags"] : [],
 							),
-							hidden_by_admin: entry["hidden_by_admin"] === true,
 							is_stock: entry["is_stock"] === true,
 							anime_id: String(entry["anime_id"]),
 							anime_title: titleById.get(String(entry["anime_id"])) ?? null,
