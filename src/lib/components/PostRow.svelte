@@ -76,8 +76,8 @@ const actionsOpen = $derived(showActions || expanded);
 // タイムラインの行は、操作の行（返信・リポスト・いいね・「…」）を閉じていても出す。
 // 実況ルームの行は短い本文が続くので、開くまで本文といいねだけにする
 const barVisible = $derived(!insideRoom || actionsOpen);
-// 返信が付いている行だけ、閉じていても返信の記号と件数を出す（開かなくても返信があると分かる）。
-// 開くと、同じ場所の隣にリポスト・いいね・「…」が足される（返信の記号と件数は動かない）
+// 返信が付いている行だけ、閉じていても「2件の返信」と出す（開かなくても返信があると分かる）。
+// 開くと、この文字は操作の行に置き換わる（件数は返信の記号の横に出る）
 const replyPeek = $derived(!barVisible && controller.replyCount > 0);
 // 書きかけの返信。行を閉じても残るよう、入力欄ではなくここに持つ
 let replyDraft = $state("");
@@ -261,9 +261,13 @@ function handleKeydown(event: KeyboardEvent) {
 			<div class="post-row-indent"><ReactionErrorNotice feedback={controller.reactionFeedback} /></div>
 		{/if}
 
-		{#if barVisible || replyPeek}
-			<!-- 操作（返信・リポスト・いいね）と「…」。行を開く前と後で中身を変えない。
-			     実況ルームの閉じた行は、返信が付いているときだけ返信の記号と件数を先に出す -->
+		{#if replyPeek}
+			<!-- 押せるボタンにはしない（行のどこを押しても開く）。記号だけだと返信を書くボタンと見分けがつかないので文字で出す -->
+			<p class="post-row-indent post-row-reply-count">{controller.replyCount.toLocaleString("ja-JP")}件の返信</p>
+		{/if}
+
+		{#if barVisible}
+			<!-- 操作（返信・リポスト・いいね）と「…」。行を開く前と後で中身を変えない -->
 			<div class="post-row-indent post-row-actions">
 				<PostActionBar
 					{controller}
@@ -271,11 +275,8 @@ function handleKeydown(event: KeyboardEvent) {
 					onReply={openForReply}
 					replyOpen={formVisible}
 					like
-					replyOnly={replyPeek}
 				/>
-				{#if replyPeek}
-					<!-- 閉じているあいだは返信だけ -->
-				{:else if actionsEnd}
+				{#if actionsEnd}
 					<div class="post-row-actions-end">{@render actionsEnd()}</div>
 				{:else if post.exchange_share}
 					<!-- アニメボトルの結果を付けた投稿は、自分も流せる入口を右端に置く -->
@@ -286,7 +287,7 @@ function handleKeydown(event: KeyboardEvent) {
 						</a>
 					</div>
 				{/if}
-				{#if !menuInHead && !replyPeek}
+				{#if !menuInHead}
 					<PostMoreMenu {controller} url={permalink} title="{displayName}の投稿" canMuteRoom={!insideRoom} />
 				{/if}
 			</div>
@@ -683,9 +684,14 @@ function handleKeydown(event: KeyboardEvent) {
 :global([data-theme="light"]) .post-row--no-likes .post-row-main :global(.post-like-btn:not(:disabled):not(:hover)) {
 	color: color-mix(in srgb, var(--color-text-muted) 78%, transparent);
 }
-/* 実況ルームの閉じた行に返信だけを先に出すとき、開いた後（「…」が並ぶ）と同じ高さにして、返信の記号を動かさない */
-.post-row--room > .post-row-upper > .post-row-actions {
-	min-height: 38px;
+/* 実況ルームの閉じた行の「2件の返信」。時刻などの添え書きと同じ、薄い色の小さな文字 */
+.post-row-reply-count {
+	margin: 0;
+	padding-top: 2px;
+	color: var(--color-text-muted);
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 18px;
 }
 
 /* Keep 40px touch targets without pushing the head and text lines apart. */
