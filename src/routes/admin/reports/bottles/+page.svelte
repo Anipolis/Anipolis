@@ -104,8 +104,11 @@ function toggleRow(id: string) {
 												<a href="/{bottle.sender_username}" class="user-link"
 													>@{bottle.sender_username}</a
 												>
-											{:else}
+											{:else if bottle.sender_id}
 												<span class="withdrawn-user">退会済みのユーザー</span>
+											{:else}
+												<!-- 未ログインの人のボトル。アカウントが無いので、制限する相手もいない -->
+												<span class="withdrawn-user">ログインしていない人</span>
 											{/if}
 											{#if bottle.sender_moderation_status !== "active"}
 												<span
@@ -144,7 +147,7 @@ function toggleRow(id: string) {
 										</div>
 									</form>
 
-									{#if bottle}
+									{#if bottle?.sender_id}
 										<hr class="divider">
 
 										<form method="POST" action="?/updateAccountModeration" use:enhance>

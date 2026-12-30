@@ -7,12 +7,19 @@ import {
 	getAnimeRankingTrending,
 	getTrendingHashtags,
 } from "#lib/server/queries.ts";
-import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSession } }) => {
+export const load: PageServerLoad = async ({ locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();
-	if (!user) redirectToLogin(url);
+	// 未ログインでも遊べる（主観タグだけを添えて流し、運営の在庫から届く。流すのは /api/exchange/guest）。
+	// 履歴は残さないので、届いた作品は画面が持つ
+	if (!user) {
+		const [trendingResult, animeTrending] = await Promise.all([
+			getTrendingHashtags(supabase, 10),
+			getAnimeRankingTrending(supabase, 5),
+		]);
+		return { user: null, exchanges: [], remainingToday: null, trending: trendingResult, animeTrending };
+	}
 
 	const [exchanges, todayCount, trendingResult, animeTrending] = await Promise.all([
 		getAnimeExchangeEntries(supabase, user.id),
