@@ -54,6 +54,8 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 
 		<form method="GET" action="/search" class="global-search-form">
 			<div class="global-search-input-wrap">
+				<!-- PC は Enter で送るので、送るボタンの代わりに左へ灰色の虫めがねを置く（アニメの一覧の PC と同じ見た目） -->
+				<span class="i-lucide-search global-search-icon" aria-hidden="true"></span>
 				<input
 					type="search"
 					name="q"
