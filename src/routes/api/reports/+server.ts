@@ -2,7 +2,7 @@ import { json, type RequestHandler } from "@sveltejs/kit";
 import { ensureAccountCanWrite } from "#lib/server/actions.ts";
 
 const reportReasons = new Set(["spam", "harassment", "sexual", "violence", "illegal", "other"]);
-const reportTargetTypes = new Set(["post", "user"]);
+const reportTargetTypes = new Set(["post", "user", "anime_exchange_entry"]);
 
 export const POST: RequestHandler = async ({ request, locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();
@@ -26,8 +26,20 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 	if (!reportReasons.has(reason)) return json({ message: "通報理由を選択してください" }, { status: 400 });
 
 	let targetUserId: string | null = null;
+	let reportTargetId = targetId;
 
-	if (targetType === "post") {
+	if (targetType === "anime_exchange_entry") {
+		// アニメボトルで届いたメッセージ。画面から届くのは自分の行の ID で、通報の対象はその行が受け取った行。
+		// 流した人の ID は読まず、通報の行にも入れない（差出人は管理者がボトルの行からたどる。230）
+		const { data: own } = await supabase
+			.from("anime_exchange_entries")
+			.select("received_entry_id")
+			.eq("id", targetId)
+			.eq("user_id", user.id)
+			.maybeSingle();
+		if (!own?.received_entry_id) return json({ message: "通報するボトルが見つかりません" }, { status: 404 });
+		reportTargetId = own.received_entry_id;
+	} else if (targetType === "post") {
 		const { data: post } = await supabase.from("posts").select("user_id").eq("id", targetId).maybeSingle();
 		if (!post) return json({ message: "投稿が見つかりません" }, { status: 404 });
 		targetUserId = post.user_id;
@@ -40,8 +52,8 @@ export const POST: RequestHandler = async ({ request, locals: { supabase, safeGe
 
 	const { error } = await supabase.from("reports").insert({
 		reporter_id: user.id,
-		target_type: targetType as "post" | "user",
-		target_id: targetId,
+		target_type: targetType as "post" | "user" | "anime_exchange_entry",
+		target_id: reportTargetId,
 		target_user_id: targetUserId,
 		reason: reason as "spam" | "harassment" | "sexual" | "violence" | "illegal" | "other",
 		details,
