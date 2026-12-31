@@ -11,6 +11,7 @@ import type { TransferEntry } from "#lib/mylist-transfer.ts";
 import { normalizePostContent } from "#lib/post-content.ts";
 import { isPostImageUsable } from "#lib/post-image-lifetime.ts";
 import { ownedPostImagePath } from "#lib/post-image-url.ts";
+import { MAX_RECOMMEND_RECIPIENTS } from "#lib/recommendation.ts";
 import { fetchOAuthAvatar } from "#lib/server/oauth-avatar.ts";
 import {
 	getEvent,
@@ -1338,41 +1339,72 @@ export async function removeUserAnimeEntry(supabase: SupabaseClient<Database>, r
 	return { success: true };
 }
 
+/**
+ * 作品を推薦する。相手は複数選べる（recipient_id を相手の数だけ送る）。
+ *
+ * 相手ごとに1行ずつ入れる。まとめて入れると、1人が条件に合わない（視聴済み・その相手への1日の上限）だけで
+ * 全員ぶんが取り消されるため。送れなかった相手は failedRecipientIds で返し、理由は相手ごとに分けない
+ * （非公開のマイリストやブロックの有無が、応答の違いから分からないようにする）。
+ *
+ * 同じ相手に同じ作品は二度送れない（migration 235 の UNIQUE）。画面は推薦済みの相手を選べないようにしているが、
+ * 別のタブで送ったあとなどに届いた場合は、ここでも送れなかった相手として返す。
+ */
 export async function recommendAnimeAction(supabase: SupabaseClient<Database>, request: Request, userId: string) {
 	const moderationFailure = await ensureAccountCanWrite(supabase, userId);
 	if (moderationFailure) return moderationFailure;
 
 	const form = await request.formData();
 	const animeId = (form.get("anime_id") as string | null)?.trim() ?? "";
-	const recipientId = (form.get("recipient_id") as string | null)?.trim() ?? "";
+	const recipientIds = [
+		...new Set(
+			form
+				.getAll("recipient_id")
+				.map((value) => (typeof value === "string" ? value.trim() : ""))
+				.filter(Boolean),
+		),
+	];
 
 	if (!animeId || Number.isNaN(Number(animeId))) return fail(400, { recommendMessage: "アニメが見つかりません" });
-	if (!recipientId) return fail(400, { recommendMessage: "推薦先のユーザーを選択してください" });
-	if (recipientId === userId) return fail(400, { recommendMessage: "自分自身には推薦できません" });
+	if (recipientIds.length === 0) return fail(400, { recommendMessage: "推薦先のユーザーを選択してください" });
+	if (recipientIds.includes(userId)) return fail(400, { recommendMessage: "自分自身には推薦できません" });
+	if (recipientIds.length > MAX_RECOMMEND_RECIPIENTS) {
+		return fail(400, { recommendMessage: `一度に送れるのは${MAX_RECOMMEND_RECIPIENTS}人までです` });
+	}
 
 	const { data: anime } = await supabase.from("anime").select("id").eq("id", Number(animeId)).maybeSingle();
 	if (!anime) return fail(404, { recommendMessage: "アニメが見つかりません" });
 
-	const { data: recipient } = await supabase.from("profiles").select("id").eq("id", recipientId).maybeSingle();
-	if (!recipient) return fail(404, { recommendMessage: "ユーザーが見つかりません" });
+	const failedRecipientIds: string[] = [];
+	for (const recipientId of recipientIds) {
+		const { data: recipient } = await supabase.from("profiles").select("id").eq("id", recipientId).maybeSingle();
+		const blockFailure = recipient ? await ensureNotBlocked(supabase, userId, recipientId) : null;
+		if (!recipient || blockFailure) {
+			failedRecipientIds.push(recipientId);
+			continue;
+		}
 
-	const blockFailure = await ensureNotBlocked(supabase, userId, recipientId);
-	if (blockFailure) {
-		return fail(403, { recommendMessage: "このユーザーにはおすすめを送れません" });
+		const { error } = await supabase.from("anime_recommendations").insert({
+			recommender_id: userId,
+			recipient_id: recipientId,
+			anime_id: Number(animeId),
+		});
+		if (error) {
+			// 23505 は推薦済み（UNIQUE）。異常ではないので記録しない
+			if (error.code !== "23505") console.error("anime recommendation error:", error);
+			failedRecipientIds.push(recipientId);
+		}
 	}
 
-	const { error } = await supabase.from("anime_recommendations").insert({
-		recommender_id: userId,
-		recipient_id: recipientId,
-		anime_id: Number(animeId),
-	});
-
-	if (error) {
-		console.error("anime recommendation error:", error);
-		return fail(500, { recommendMessage: "推薦の送信に失敗しました" });
+	const sentCount = recipientIds.length - failedRecipientIds.length;
+	if (sentCount === 0) {
+		return fail(400, {
+			recommendMessage:
+				recipientIds.length === 1 ? "このユーザーには推薦を送れませんでした" : "推薦を送れませんでした",
+			failedRecipientIds,
+		});
 	}
 
-	return { recommendSuccess: true };
+	return { recommendSuccess: true, sentCount, failedRecipientIds };
 }
 
 export async function exchangeAnimeAction(supabase: SupabaseClient<Database>, request: Request, userId: string) {

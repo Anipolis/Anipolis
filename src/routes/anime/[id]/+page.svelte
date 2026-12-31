@@ -25,6 +25,7 @@ import {
 	isEpisodeRoomEntryLive,
 } from "#lib/episode-room.ts";
 import { ANIME_STATUS_LABELS } from "#lib/mylist/status.ts";
+import { MAX_RECOMMEND_RECIPIENTS } from "#lib/recommendation.ts";
 import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
 import {
 	type BroadcastOverrideKind,
@@ -282,6 +283,11 @@ $effect(() => {
 	untrack(() => {
 		collectionModalOpen = false;
 		myListStatusOpen = false;
+		// 推薦も、前の作品で選んだ相手のまま新しい作品を送らないように閉じて選び直しにする
+		recommendModalOpen = false;
+		clearRecipients();
+		recommendFeedback = "";
+		recommendError = "";
 	});
 });
 let hideRecommendFormResult = $state(false);
@@ -391,7 +397,9 @@ async function uploadCover(e: Event) {
 }
 let recipientQuery = $state("");
 let recipientResults = $state<UserResult[]>([]);
-let selectedRecipient = $state<UserResult | null>(null);
+let selectedRecipients = $state<UserResult[]>([]);
+const recipientLimitReached = $derived(selectedRecipients.length >= MAX_RECOMMEND_RECIPIENTS);
+let recipientInput = $state<HTMLInputElement | null>(null);
 let recipientSearching = $state(false);
 let recipientDebounce = $state<ReturnType<typeof setTimeout> | null>(null);
 let recommendSubmitting = $state(false);
@@ -402,12 +410,11 @@ let liveEpisodeRoomKeys = $state(new Set<string>());
 let episodeRoomNow = $state(Date.now());
 
 function handleRecipientInput() {
-	selectedRecipient = null;
 	recommendFeedback = "";
 	recommendError = "";
 	if (recipientDebounce) clearTimeout(recipientDebounce);
 	const q = recipientQuery.trim().replace(/^@/, "");
-	if (q.length === 0) {
+	if (q.length === 0 || recipientLimitReached) {
 		recipientResults = [];
 		return;
 	}
@@ -416,26 +423,69 @@ function handleRecipientInput() {
 		try {
 			const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}`);
 			const users: UserResult[] = res.ok ? await res.json() : [];
+			// 打ち直したあとに届いた古い結果は出さない
+			if (q !== recipientQuery.trim().replace(/^@/, "")) return;
 			recipientResults = users.filter((user) => user.id !== data.user?.id);
 		} catch {
 			recipientResults = [];
+		} finally {
+			recipientSearching = false;
 		}
-		recipientSearching = false;
 	}, 250);
 }
 
+// この作品をすでに推薦した相手。同じ相手に同じ作品は二度送れないので、候補では「推薦済み」と出して選べなくする。
+// 読み込んだ分に、この画面で送った分を足す。送った分は作品ごとに覚える（ページは作品をまたいで使い回される）
+let sentRecipientsByAnime = $state<Record<string, string[]>>({});
+const recommendedRecipientIds = $derived(
+	new Set([...data.recommendedRecipientIds, ...(sentRecipientsByAnime[data.anime.id] ?? [])]),
+);
+
+// 選んだ相手は候補から外す（同じ人を二度選べないように）
+const recipientCandidates = $derived(
+	recipientResults.filter((user) => !selectedRecipients.some((selected) => selected.id === user.id)),
+);
+
 function selectRecipient(user: UserResult) {
-	selectedRecipient = user;
-	recipientQuery = `@${user.username}`;
+	// 送信中に足した相手は送る内容に入らないので、応答が返るまで足せないようにする
+	if (recommendSubmitting) return;
+	if (recommendedRecipientIds.has(user.id)) return;
+	if (recipientLimitReached || selectedRecipients.some((selected) => selected.id === user.id)) return;
+	selectedRecipients = [...selectedRecipients, user];
+	if (recipientDebounce) clearTimeout(recipientDebounce);
+	recipientQuery = "";
 	recipientResults = [];
 	recommendFeedback = "";
 	recommendError = "";
+	// 押した候補の行は消えるので、続けて次の相手を探せるように入力欄へ戻す
+	recipientInput?.focus();
 }
 
-function clearRecipient() {
-	selectedRecipient = null;
+function removeRecipient(userId: string) {
+	if (recommendSubmitting) return;
+	selectedRecipients = selectedRecipients.filter((user) => user.id !== userId);
+	recommendFeedback = "";
+	recommendError = "";
+	recipientInput?.focus();
+}
+
+function clearRecipients() {
+	if (recipientDebounce) clearTimeout(recipientDebounce);
+	selectedRecipients = [];
 	recipientQuery = "";
 	recipientResults = [];
+}
+
+// 送り終えたらモーダルは閉じ、押した「推薦する」のボタンをしばらく「送信しました」にする
+let recommendSent = $state(false);
+let recommendSentTimer: ReturnType<typeof setTimeout> | null = null;
+
+function flashRecommendSent() {
+	recommendSent = true;
+	if (recommendSentTimer) clearTimeout(recommendSentTimer);
+	recommendSentTimer = setTimeout(() => {
+		recommendSent = false;
+	}, 3000);
 }
 
 const handleRecommendSubmit: SubmitFunction = () => {
@@ -443,15 +493,46 @@ const handleRecommendSubmit: SubmitFunction = () => {
 	recommendFeedback = "";
 	recommendError = "";
 	hideRecommendFormResult = true;
-	return async ({ result, update }) => {
+	// 送信中は相手を変えられないようにする（探している途中の候補も片づける）
+	if (recipientDebounce) clearTimeout(recipientDebounce);
+	recipientQuery = "";
+	recipientResults = [];
+	// 応答を待つあいだに別の作品へ移ることがあるので、送った時点の作品と相手を覚えておく
+	const submittedAnimeId = data.anime.id;
+	const submittedRecipients = selectedRecipients;
+	return async ({ result }) => {
 		recommendSubmitting = false;
-		if (result.type === "failure") {
+		const sent =
+			result.type === "success"
+				? (result.data as { sentCount?: number; failedRecipientIds?: string[] } | undefined)
+				: undefined;
+		const failedIds = new Set(sent?.failedRecipientIds ?? []);
+		if (result.type === "success") {
+			const sentIds = submittedRecipients.map((user) => user.id).filter((id) => !failedIds.has(id));
+			sentRecipientsByAnime = {
+				...sentRecipientsByAnime,
+				[submittedAnimeId]: [...(sentRecipientsByAnime[submittedAnimeId] ?? []), ...sentIds],
+			};
+		}
+		// 別の作品へ移っていたら、結果をいまの画面には出さない（送った作品の「推薦済み」だけ覚えた）
+		if (data.anime.id !== submittedAnimeId) return;
+		if (result.type === "success") {
+			if (failedIds.size === 0) {
+				// 同じ作品を続けて推薦することはまず無いので、送れたら閉じる
+				clearRecipients();
+				recommendModalOpen = false;
+				flashRecommendSent();
+				return;
+			}
+			// 一部だけ送れたときは閉じず、送れなかった相手だけを残して知らせる
+			selectedRecipients = submittedRecipients.filter((user) => failedIds.has(user.id));
+			recommendFeedback = `${sent?.sentCount ?? 0}人に送信しました`;
+			recommendError = "残りの相手には送れませんでした";
+		} else if (result.type === "failure") {
 			recommendError =
 				(result.data as { recommendMessage?: string })?.recommendMessage ?? "推薦の送信に失敗しました";
 		} else {
-			recommendFeedback = "推薦を送信しました";
-			clearRecipient();
-			await update();
+			recommendError = "推薦の送信に失敗しました";
 		}
 	};
 };
@@ -884,7 +965,7 @@ $effect(() => {
 							<line x1="22" y1="2" x2="11" y2="13" />
 							<polygon points="22 2 15 22 11 13 2 9 22 2" />
 						</svg>
-						<span>推薦する</span>
+						<span aria-live="polite">{recommendSent ? "送信しました" : "推薦する"}</span>
 					</button>
 				</div>
 			{/if}
@@ -1874,73 +1955,108 @@ $effect(() => {
 				/>
 			</div>
 
-			{#if recommendFormMessage || recommendError}
-				<p class="form-error">{recommendError || recommendFormMessage}</p>
-			{/if}
 			{#if recommendFormSuccess || recommendFeedback}
 				<p class="form-success">{recommendFeedback || "推薦を送信しました"}</p>
+			{/if}
+			{#if recommendFormMessage || recommendError}
+				<p class="form-error">{recommendError || recommendFormMessage}</p>
 			{/if}
 
 			<form method="POST" action="?/recommendAnime" use:enhance={handleRecommendSubmit} class="recommend-form">
 				<input type="hidden" name="anime_id" value={data.anime.id}>
-				<input type="hidden" name="recipient_id" value={selectedRecipient?.id ?? ""}>
+				{#each selectedRecipients as user (user.id)}
+					<input type="hidden" name="recipient_id" value={user.id}>
+				{/each}
 
 				<div class="recommend-recipient-field">
-					<label class="form-label">
-						相手
-						<input
-							type="search"
-							class="form-input recommend-user-input"
-							placeholder="@username"
-							bind:value={recipientQuery}
-							oninput={handleRecipientInput}
-							autocomplete="off"
-						>
+					<label class="form-label" for="recommend-recipient-input">
+						相手（{MAX_RECOMMEND_RECIPIENTS}人まで）
 					</label>
 
-					{#if selectedRecipient}
-						<div class="selected-recipient">
-							{#if selectedRecipient.avatar_url}
-								<img src={selectedRecipient.avatar_url} alt={selectedRecipient.username}>
-							{/if}
-							<span>{selectedRecipient.display_name ?? selectedRecipient.username}</span>
-							<button type="button" onclick={clearRecipient} aria-label="相手をクリア">×</button>
-						</div>
-					{/if}
-
-					{#if recipientResults.length > 0}
-						<div class="recommend-user-results">
-							{#each recipientResults as user (user.id)}
-								<button
-									type="button"
-									class="recommend-user-result"
-									onclick={() => selectRecipient(user)}
-								>
+					{#if selectedRecipients.length > 0}
+						<ul class="selected-recipients" aria-label="選んだ相手">
+							{#each selectedRecipients as user (user.id)}
+								<li class="selected-recipient">
 									{#if user.avatar_url}
-										<img src={user.avatar_url} alt={user.username}>
+										<img src={user.avatar_url} alt="">
 									{:else}
-										<span class="recommend-user-avatar-fallback">
+										<span class="recommend-user-avatar-fallback" aria-hidden="true">
 											{(user.display_name ?? user.username).charAt(0).toUpperCase()}
 										</span>
 									{/if}
-									<span>
-										<strong>{user.display_name ?? user.username}</strong>
-										<small>@{user.username}</small>
-									</span>
-								</button>
+									<span class="selected-recipient-name">{user.display_name ?? user.username}</span>
+									<button
+										type="button"
+										onclick={() => removeRecipient(user.id)}
+										disabled={recommendSubmitting}
+										aria-label="{user.display_name ?? user.username} を外す"
+									>
+										<span class="i-lucide-x" aria-hidden="true"></span>
+									</button>
+								</li>
 							{/each}
-						</div>
-					{:else if recipientSearching}
-						<p class="recommend-search-hint">検索中…</p>
+						</ul>
 					{/if}
+
+					<div class="recommend-recipient-search">
+						<input
+							id="recommend-recipient-input"
+							type="search"
+							class="form-input recommend-user-input"
+							placeholder={selectedRecipients.length > 0 ? "相手を追加" : "@username"}
+							bind:this={recipientInput}
+							bind:value={recipientQuery}
+							oninput={handleRecipientInput}
+							readonly={recommendSubmitting}
+							autocomplete="off"
+						>
+
+						{#if recipientLimitReached && recipientQuery.trim()}
+							<p class="recommend-search-hint">一度に送れるのは{MAX_RECOMMEND_RECIPIENTS}人までです</p>
+						{:else if recipientCandidates.length > 0}
+							<div class="recommend-user-results">
+								{#each recipientCandidates as user (user.id)}
+									<button
+										type="button"
+										class="recommend-user-result"
+										onclick={() => selectRecipient(user)}
+										disabled={recommendSubmitting || recommendedRecipientIds.has(user.id)}
+									>
+										{#if user.avatar_url}
+											<img src={user.avatar_url} alt="">
+										{:else}
+											<span class="recommend-user-avatar-fallback" aria-hidden="true">
+												{(user.display_name ?? user.username).charAt(0).toUpperCase()}
+											</span>
+										{/if}
+										<span class="recommend-user-result-name">
+											<strong>{user.display_name ?? user.username}</strong>
+											<small>@{user.username}</small>
+										</span>
+										{#if recommendedRecipientIds.has(user.id)}
+											<span class="recommend-user-result-note">推薦済み</span>
+										{/if}
+									</button>
+								{/each}
+							</div>
+						{:else if recipientSearching}
+							<p class="recommend-search-hint">検索中…</p>
+						{/if}
+					</div>
 				</div>
 
 				<button
 					type="submit"
 					class="btn-primary recommend-submit"
-					disabled={!selectedRecipient || recommendSubmitting}
+					disabled={selectedRecipients.length === 0 || recommendSubmitting}
 				>
-					{recommendSubmitting ? "送信中…" : "推薦する"}
+					{#if recommendSubmitting}
+						送信中…
+					{:else if selectedRecipients.length > 1}
+						{selectedRecipients.length}人に推薦する
+					{:else}
+						推薦する
+					{/if}
 				</button>
 			</form>
 		</div>
@@ -3055,6 +3171,19 @@ $effect(() => {
 }
 
 .recommend-recipient-field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+/* 縦に積むので、横並び用の伸び縮み（高さ 130px を取ってしまう）は切る */
+.recommend-recipient-field .form-label {
+	flex: none;
+}
+
+/* 候補の一覧は入力欄のすぐ下に出す（選んだ相手の並びをまたがない） */
+.recommend-recipient-search {
 	position: relative;
 	min-width: 0;
 }
@@ -3064,12 +3193,21 @@ $effect(() => {
 	min-width: 0;
 }
 
+.selected-recipients {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
 .selected-recipient {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	margin-top: 8px;
-	padding: 4px 8px;
+	min-width: 0;
+	padding: 4px 6px 4px 4px;
 	border: 1px solid var(--color-border);
 	border-radius: 999px;
 	corner-shape: round;
@@ -3090,13 +3228,41 @@ $effect(() => {
 	flex-shrink: 0;
 }
 
+.selected-recipient-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .selected-recipient button {
+	position: relative;
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
 	border: none;
+	border-radius: 50%;
+	corner-shape: round;
 	background: transparent;
 	color: var(--color-text-muted);
 	cursor: pointer;
-	font-size: var(--text-md);
-	line-height: 1;
+	font-size: 14px;
+}
+
+/* 見た目は小さいまま、押せる範囲だけ広げる */
+.selected-recipient button::after {
+	position: absolute;
+	inset: -8px;
+	content: "";
+}
+
+.selected-recipient button:hover:not(:disabled) {
+	background: var(--color-border);
+	color: var(--color-text);
 }
 
 .recommend-user-results {
@@ -3126,14 +3292,30 @@ $effect(() => {
 	cursor: pointer;
 }
 
-.recommend-user-result:hover {
+.recommend-user-result:hover:not(:disabled) {
 	background: var(--color-surface-hover);
 }
 
-.recommend-user-result span:last-child {
+.recommend-user-result:disabled {
+	cursor: default;
+}
+
+/* 推薦済みの相手は、名前とアイコンを薄くして選べないことを示す（右の「推薦済み」は薄くしない） */
+.recommend-user-result:disabled > :not(.recommend-user-result-note) {
+	opacity: 0.5;
+}
+
+.recommend-user-result-name {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	min-width: 0;
+}
+
+.recommend-user-result-note {
+	flex-shrink: 0;
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
 }
 
 .recommend-user-result strong,
