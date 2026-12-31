@@ -588,12 +588,21 @@ function listButtonFor(anime: Anime) {
 									}}
 								>
 									<input type="hidden" name="target_id" value={profile.id}>
+									<!-- 切り替えではなく、見えている状態からどうしたいかを送る（申請中・フォロー中なら外す） -->
+									<input
+										type="hidden"
+										name="follow"
+										value={isFollowing || followRequestStatus === "pending" ? "0" : "1"}
+									>
 									<button
 										type="submit"
 										class="btn {isFollowing || followRequestStatus === "pending"
 											? "btn-secondary"
 											: "btn-primary"}"
-										disabled={isProcessing || followRequestStatus === "pending"}
+										disabled={isProcessing}
+										aria-label={!isFollowing && followRequestStatus === "pending"
+											? "フォロー申請中（押すと取り消し）"
+											: undefined}
 										style="font-size: 13px;"
 									>
 										{isFollowing

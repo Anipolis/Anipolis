@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "#lib/supabase/database.types.ts";
-import { setFollow } from "./actions.ts";
+import { followAction, setFollow } from "./actions.ts";
 import { attachBios, attachFollowStates, getViewerFollowStates } from "./user-rows.ts";
 
 type Result = { data: unknown; error: { message: string } | null };
@@ -101,6 +101,19 @@ describe("setFollow（一覧の「フォローする」ボタン）", () => {
 		expect(writes).toEqual([]);
 	});
 
+	it("「申請中」を押したら申請だけを消す。消せなかったら失敗を返す", async () => {
+		const pending = { follow_requests: { data: [{ requester_id: "me" }], error: null } };
+		const cancel = fakeSupabase(pending);
+		expect(await setFollow(cancel.client, "me", "a", false)).toEqual({ followed: false, requestStatus: "none" });
+		expect(cancel.writes).toEqual(["follow_requests.delete"]);
+
+		const failed = fakeSupabase({
+			...pending,
+			"follow_requests.delete": { data: null, error: { message: "boom" } },
+		});
+		expect(await setFollow(failed.client, "me", "a", false)).toMatchObject({ status: 500 });
+	});
+
 	it("フォローしていない相手を「解除」でフォローしない", async () => {
 		const { client, writes } = fakeSupabase({});
 		expect(await setFollow(client, "me", "a", false)).toEqual({ followed: false, requestStatus: "none" });
@@ -137,5 +150,28 @@ describe("setFollow（一覧の「フォローする」ボタン）", () => {
 		const { client } = fakeSupabase({ follows: { data: null, error: { message: "boom" } } });
 		expect(await setFollow(client, "me", "me", true)).toMatchObject({ status: 400 });
 		expect(await setFollow(client, "me", "a", true)).toMatchObject({ status: 500 });
+	});
+});
+
+describe("followAction（プロフィールとおすすめのボタン）", () => {
+	function post(fields: Record<string, string>) {
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		return new Request("http://localhost/profile/a?/follow", { method: "POST", body });
+	}
+
+	it("「申請中」を押す前に相手が申請を消していても、申請し直さない", async () => {
+		const { client, writes } = fakeSupabase({ profiles: { data: [{ id: "a", is_private: true }], error: null } });
+		expect(await followAction(post({ target_id: "a", follow: "0" }), client, "me")).toEqual({
+			followed: false,
+			requestStatus: "none",
+		});
+		expect(writes).toEqual([]);
+	});
+
+	it("どうしたいかが付いていなければ、何も書き込まない", async () => {
+		const { client, writes } = fakeSupabase({ profiles: { data: [{ id: "a", is_private: false }], error: null } });
+		expect(await followAction(post({ target_id: "a" }), client, "me")).toMatchObject({ status: 400 });
+		expect(writes).toEqual([]);
 	});
 });

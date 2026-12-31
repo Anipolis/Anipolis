@@ -22,7 +22,7 @@ let errorMessage = $state<string | null>(null);
 const current = $derived(changed ?? initial);
 
 async function submit() {
-	if (processing || current === "pending") return;
+	if (processing) return;
 	processing = true;
 	errorMessage = null;
 	try {
@@ -52,11 +52,11 @@ async function submit() {
 	<button
 		type="button"
 		class="btn {current === "none" ? "btn-primary" : "btn-secondary"} follow-button-btn"
-		disabled={processing || current === "pending"}
+		disabled={processing}
 		aria-label="{name}さんを{current === "followed"
 			? "フォロー中（押すと解除）"
 			: current === "pending"
-				? "フォロー申請中"
+				? "フォロー申請中（押すと取り消し）"
 				: "フォローする"}"
 		onclick={submit}
 	>

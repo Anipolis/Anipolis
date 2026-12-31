@@ -5,8 +5,8 @@ import type { FollowSuggestion } from "#lib/types.ts";
 
 /**
  * フォローのおすすめ（203）。理由は「共通の作品: 〇〇」、共通の作品が無い人は「最近よく投稿しています」。
- * その場でフォローできる。フォローしても一覧から消さない（押し間違えたらもう一度押して外せる）。
- * 置くページの ?/follow（toggleFollowAction）を使う
+ * その場でフォローできる。フォローしても一覧から消さない（押し間違えたらもう一度押して外せる。申請も同じ）。
+ * 置くページの ?/follow（followAction）を使う。切り替えではなく「こうしたい」（follow=1 / 0）を送る
  */
 interface Props {
 	suggestions: FollowSuggestion[];
@@ -73,14 +73,15 @@ function reasonOf(suggestion: FollowSuggestion): string {
 				}}
 			>
 				<input type="hidden" name="target_id" value={suggestion.id}>
+				<input type="hidden" name="follow" value={followState === "none" ? "1" : "0"}>
 				<button
 					type="submit"
 					class="btn {followState === "none" ? "btn-primary" : "btn-secondary"} follow-suggestion-button"
-					disabled={processing[suggestion.id] || followState === "pending"}
+					disabled={processing[suggestion.id]}
 					aria-label="{suggestion.displayName ?? suggestion.username}さんを{followState === "followed"
 						? "フォロー中（押すと解除）"
 						: followState === "pending"
-							? "フォロー申請中"
+							? "フォロー申請中（押すと取り消し）"
 							: "フォローする"}"
 				>
 					{followState === "followed" ? "フォロー中" : followState === "pending" ? "申請中" : "フォローする"}
