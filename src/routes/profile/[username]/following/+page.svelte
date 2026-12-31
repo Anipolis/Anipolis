@@ -72,7 +72,15 @@ const list = createAppendedList<ListUser>({
 			</div>
 		{:else if list.items.length === 0 && !list.nextCursor}
 			<div class="empty-state">
-				<p>{data.isContinuation ? "これより前はいません" : "まだフォローしているユーザーがいません"}</p>
+				{#if data.isContinuation}
+					<p>これより前はいません</p>
+				{:else if data.followCounts.following > 0}
+					<!-- 人数はいるのに並ばない: 鍵アカウントの行は、承認されたフォロワーにしか出ない（migration 236） -->
+					<p>表示できるアカウントがいません</p>
+					<p>鍵アカウントは、そのアカウントが承認したフォロワーにだけ表示されます</p>
+				{:else}
+					<p>まだフォローしているユーザーがいません</p>
+				{/if}
 			</div>
 		{:else}
 			<div class="user-list">
