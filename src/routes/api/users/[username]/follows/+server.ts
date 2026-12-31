@@ -1,4 +1,4 @@
-import { getFollowListWithStates } from "#lib/server/follow-list.ts";
+import { canViewFollowLists, getFollowListWithStates } from "#lib/server/follow-list.ts";
 import { LIST_CURSOR_INVALID_MESSAGE, listPageRefusal, listPageResponse } from "#lib/server/list-page-response.ts";
 import { parseTimelineCursor } from "#lib/timeline-cursor.ts";
 import type { RequestHandler } from "./$types";
@@ -6,7 +6,7 @@ import type { RequestHandler } from "./$types";
 /**
  * フォロワー・フォロー中の一覧の続き（「さらに読み込む」で下に足す1ページ）。
  * direction は followers（フォロワー）・following（フォロー中）。先頭のページは画面の load が返す。
- * 見える範囲は画面の load と同じ（follows の RLS と、見ている人とのブロックの関係）
+ * 見える範囲は画面の load と同じ（鍵アカウントの一覧は本人と承認されたフォロワーだけ）
  */
 export const GET: RequestHandler = async ({ params, url, locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();
@@ -17,10 +17,13 @@ export const GET: RequestHandler = async ({ params, url, locals: { supabase, saf
 
 	const { data: profile } = await supabase
 		.from("profiles")
-		.select("id")
+		.select("id, is_private")
 		.eq("username", params.username)
 		.maybeSingle();
 	if (!profile) return listPageRefusal(404, "ユーザーが見つかりません");
+	if (!(await canViewFollowLists(supabase, profile, user?.id ?? null))) {
+		return listPageRefusal(403, "この一覧は表示できません");
+	}
 
 	try {
 		const page = await getFollowListWithStates(supabase, direction, profile.id, user?.id ?? null, cursor);

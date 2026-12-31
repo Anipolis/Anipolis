@@ -70,7 +70,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		requestedTab === "list" ||
 		requestedTab === "activity" ||
 		requestedTab === "likes" ||
-		requestedTab === "bookmarks"
+		(requestedTab === "bookmarks" && isOwn)
 			? requestedTab
 			: "posts";
 	const cursor = parseTimelineCursor(url.searchParams);
