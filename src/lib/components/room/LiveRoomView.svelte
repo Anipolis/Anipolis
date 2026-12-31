@@ -796,11 +796,17 @@ function formatCompactDate(iso: string) {
 		{#if data.anime && (data.anime.cover_url || data.user)}
 			<div class="room-side-work">
 				{#if data.anime.cover_url}
-					<a href="/anime/{data.anime.id}" class="room-side-cover">
-						<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="160" height="226">
-					</a>
+					<div class="room-side-cover-block">
+						<a href="/anime/{data.anime.id}" class="room-side-cover">
+							<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="160" height="226">
+						</a>
+						<!-- カバーを出す場所には、権利表記を添える（作品詳細と同じ） -->
+						{#if data.anime.copyright}
+							<p class="room-side-copyright">{data.anime.copyright}</p>
+						{/if}
+					</div>
 				{/if}
-				<!-- カバーの横の空きに、作品への操作を小さな記号のボタンで縦に積む。青は「投稿する」だけなので灰色の枠にする。
+				<!-- カバーの横の空きに、作品への操作を小さな記号のボタンで縦に積む。オフのあいだは灰色の枠（青は「投稿する」に譲る）。
 				     引用は横の投稿欄と紛らわしく、推薦は実況中に使わないので置かない -->
 				{#if data.user}
 					<div class="room-side-actions" class:room-side-actions--row={!data.anime.cover_url}>
@@ -830,7 +836,7 @@ function formatCompactDate(iso: string) {
 							<span class="i-lucide-folder-plus" aria-hidden="true"></span>
 						</button>
 						{#if notifyVisible}
-							<!-- 記号は目覚まし時計（ベルは「通知」の記号なので使わない）。オンはチェックつきと濃い色（マイリストの登録済みと同じ示し方）。押すたびに切り替わる -->
+							<!-- 記号は目覚まし時計（ベルは「通知」の記号なので使わない）。オンはチェックつきにして、ボタンを青くする（カレンダーと同じ。マイリストの登録済みも同じ示し方）。押すたびに切り替わる -->
 							<button
 								type="button"
 								class="room-side-action"
@@ -1177,10 +1183,13 @@ function formatCompactDate(iso: string) {
 	border-bottom: 1px solid var(--color-border);
 }
 /* カバーは列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、160px に抑える */
-.room-side-cover {
-	display: block;
+.room-side-cover-block {
 	flex: 0 0 160px;
 	width: 160px;
+	min-width: 0;
+}
+.room-side-cover {
+	display: block;
 	overflow: hidden;
 	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
@@ -1223,10 +1232,24 @@ function formatCompactDate(iso: string) {
 	background: var(--color-surface-hover);
 	color: var(--color-text);
 }
-/* マイリストに登録済み。記号（list-check）に加えて、濃い色でも示す */
+/* オン（マイリストに登録済み・リマインダーあり）。記号のチェックに加えて、枠と記号を青くする
+   （カレンダーのリマインダー、アニメ一覧のカードの登録済みと同じ示し方） */
 .room-side-action--on {
-	color: var(--color-text);
-	background: var(--color-surface-hover);
+	border-color: var(--color-accent);
+	background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+	color: var(--color-accent);
+}
+.room-side-action--on:hover {
+	background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+	color: var(--color-accent);
+}
+/* 権利表記（作品詳細のカバーの下と同じ大きさ・色） */
+.room-side-copyright {
+	margin: 6px 0 0;
+	color: var(--color-text-muted);
+	font-size: var(--text-2xs);
+	line-height: 1.4;
+	word-break: break-all;
 }
 .room-header-title {
 	grid-area: title;
