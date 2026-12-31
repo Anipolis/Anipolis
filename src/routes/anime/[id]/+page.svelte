@@ -435,6 +435,8 @@ const recipientCandidates = $derived(
 );
 
 function selectRecipient(user: UserResult) {
+	// 送信中に足した相手は送る内容に入らないので、応答が返るまで足せないようにする
+	if (recommendSubmitting) return;
 	if (recipientLimitReached || selectedRecipients.some((selected) => selected.id === user.id)) return;
 	selectedRecipients = [...selectedRecipients, user];
 	if (recipientDebounce) clearTimeout(recipientDebounce);
@@ -447,6 +449,7 @@ function selectRecipient(user: UserResult) {
 }
 
 function removeRecipient(userId: string) {
+	if (recommendSubmitting) return;
 	selectedRecipients = selectedRecipients.filter((user) => user.id !== userId);
 	recommendFeedback = "";
 	recommendError = "";
@@ -477,6 +480,10 @@ const handleRecommendSubmit: SubmitFunction = () => {
 	recommendFeedback = "";
 	recommendError = "";
 	hideRecommendFormResult = true;
+	// 送信中は相手を変えられないようにする（探している途中の候補も片づける）
+	if (recipientDebounce) clearTimeout(recipientDebounce);
+	recipientQuery = "";
+	recipientResults = [];
 	return async ({ result }) => {
 		recommendSubmitting = false;
 		if (result.type === "success") {
@@ -1972,6 +1979,7 @@ $effect(() => {
 							bind:this={recipientInput}
 							bind:value={recipientQuery}
 							oninput={handleRecipientInput}
+							readonly={recommendSubmitting}
 							autocomplete="off"
 						>
 
@@ -1984,6 +1992,7 @@ $effect(() => {
 										type="button"
 										class="recommend-user-result"
 										onclick={() => selectRecipient(user)}
+										disabled={recommendSubmitting}
 									>
 										{#if user.avatar_url}
 											<img src={user.avatar_url} alt="">
