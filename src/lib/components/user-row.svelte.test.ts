@@ -47,7 +47,7 @@ describe("UserRow", () => {
 		await cleanup();
 	});
 
-	it("失敗したら状態を変えずに理由を出す。申請中は押せない", async () => {
+	it("失敗したら状態を変えずに理由を出す", async () => {
 		vi.stubGlobal(
 			"fetch",
 			vi.fn(async () => Response.json({ message: "フォローできませんでした" }, { status: 403 })),
@@ -59,10 +59,19 @@ describe("UserRow", () => {
 		);
 		expect(failed.target.querySelector("button")?.textContent?.trim()).toBe("フォロー中");
 		await failed.cleanup();
+	});
 
-		const pending = render("pending");
-		expect(pending.target.querySelector<HTMLButtonElement>("button")?.disabled).toBe(true);
-		expect(pending.target.querySelector("button")?.textContent?.trim()).toBe("申請中");
-		await pending.cleanup();
+	it("「申請中」を押すと取り消しを送り、「フォローする」に戻る", async () => {
+		const fetchMock = vi.fn(async () => Response.json({ followed: false, requestStatus: "none" }));
+		vi.stubGlobal("fetch", fetchMock);
+		const { target, cleanup } = render("pending");
+		const button = target.querySelector<HTMLButtonElement>("button");
+		expect(button?.textContent?.trim()).toBe("申請中");
+		expect(button?.disabled).toBe(false);
+		button?.click();
+		await vi.waitFor(() => expect(target.querySelector("button")?.textContent?.trim()).toBe("フォローする"));
+		const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: FormData }];
+		expect(init.body.get("follow")).toBe("0");
+		await cleanup();
 	});
 });

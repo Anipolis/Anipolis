@@ -3,7 +3,7 @@ import { setFollow } from "#lib/server/actions.ts";
 
 /**
  * 人の一覧（フォロワー・検索・いいねやリポストした人・作品を登録している人）の「フォローする」ボタンから呼ぶ。
- * follow=1 でフォロー（鍵アカウントには申請）、follow=0 で解除。すでにその状態なら何も変えない
+ * follow=1 でフォロー（鍵アカウントには申請）、follow=0 で解除（申請中なら申請の取り消し）。すでにその状態なら何も変えない
  */
 export const POST: RequestHandler = async ({ request, locals: { supabase, safeGetSession } }) => {
 	const { user } = await safeGetSession();

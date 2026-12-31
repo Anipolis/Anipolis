@@ -1044,7 +1044,8 @@ export async function toggleFollowAction(request: Request, supabase: SupabaseCli
 /**
  * 人の一覧の「フォローする」ボタン用。押した人が見ていた状態（want）に合わせる。
  * 一覧は開いたときの状態を出しているので、切り替え（toggle）のままだと、別の画面でもうフォローしていた相手を
- * 「フォローする」で外してしまう。すでに望みどおりなら何も変えずに今の状態を返す。申請中の相手への申請も取り消さない。
+ * 「フォローする」で外してしまう。すでに望みどおりなら何も変えずに今の状態を返す。申請中の相手への申請も「フォローする」では取り消さない。
+ * 「フォロー中」「申請中」を押したとき（want が false）は、フォローも申請も残さない。
  * 書き込みも「足す」か「消す」のどちらかだけにする（確認のあとに別の画面の操作が挟まっても、逆の操作をしない）
  */
 export async function setFollow(supabase: SupabaseClient<Database>, userId: string, targetId: string, want: boolean) {
@@ -1072,20 +1073,27 @@ export async function setFollow(supabase: SupabaseClient<Database>, userId: stri
 
 	const followed = follow.data != null;
 	const pending = request.data != null;
-	if (want === followed) {
-		return { followed, requestStatus: !followed && pending ? ("pending" as const) : ("none" as const) };
-	}
-
 	if (!want) {
 		// 消すだけ。もう消えていても結果は同じ
-		const { error } = await supabase
-			.from("follows")
-			.delete()
-			.eq("follower_id", userId)
-			.eq("following_id", targetId);
-		if (error) return fail(500, { message: "フォロー解除に失敗しました" });
+		if (followed) {
+			const { error } = await supabase
+				.from("follows")
+				.delete()
+				.eq("follower_id", userId)
+				.eq("following_id", targetId);
+			if (error) return fail(500, { message: "フォロー解除に失敗しました" });
+		}
+		if (pending) {
+			const { error } = await supabase
+				.from("follow_requests")
+				.delete()
+				.eq("requester_id", userId)
+				.eq("target_id", targetId);
+			if (error) return fail(500, { message: "フォロー申請を取り消せませんでした" });
+		}
 		return { followed: false, requestStatus: "none" as const };
 	}
+	if (followed) return { followed: true, requestStatus: "none" as const };
 
 	const blockFailure = await ensureNotBlocked(supabase, userId, targetId);
 	if (blockFailure) return blockFailure;
@@ -1165,10 +1173,16 @@ async function toggleFollow(supabase: SupabaseClient<Database>, userId: string, 
 			.maybeSingle();
 
 		if (pendingRequest) {
-			logWriteFailure(
-				"toggleFollow cancel request",
-				await supabase.from("follow_requests").delete().eq("requester_id", userId).eq("target_id", targetId),
-			);
+			// 取り消せなかったのに「取り消した」と返さない（画面が「フォロー申請」に戻ってしまう）
+			const cancelResult = await supabase
+				.from("follow_requests")
+				.delete()
+				.eq("requester_id", userId)
+				.eq("target_id", targetId);
+			if (cancelResult.error) {
+				logWriteFailure("toggleFollow cancel request", cancelResult);
+				return fail(500, { message: "フォロー申請を取り消せませんでした" });
+			}
 			return { followed: false, requestStatus: "none" };
 		}
 

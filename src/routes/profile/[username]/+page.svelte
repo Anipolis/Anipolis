@@ -593,7 +593,10 @@ function listButtonFor(anime: Anime) {
 										class="btn {isFollowing || followRequestStatus === "pending"
 											? "btn-secondary"
 											: "btn-primary"}"
-										disabled={isProcessing || followRequestStatus === "pending"}
+										disabled={isProcessing}
+										aria-label={!isFollowing && followRequestStatus === "pending"
+											? "フォロー申請中（押すと取り消し）"
+											: undefined}
 										style="font-size: 13px;"
 									>
 										{isFollowing

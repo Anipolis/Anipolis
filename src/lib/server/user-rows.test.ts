@@ -101,6 +101,19 @@ describe("setFollow（一覧の「フォローする」ボタン）", () => {
 		expect(writes).toEqual([]);
 	});
 
+	it("「申請中」を押したら申請だけを消す。消せなかったら失敗を返す", async () => {
+		const pending = { follow_requests: { data: [{ requester_id: "me" }], error: null } };
+		const cancel = fakeSupabase(pending);
+		expect(await setFollow(cancel.client, "me", "a", false)).toEqual({ followed: false, requestStatus: "none" });
+		expect(cancel.writes).toEqual(["follow_requests.delete"]);
+
+		const failed = fakeSupabase({
+			...pending,
+			"follow_requests.delete": { data: null, error: { message: "boom" } },
+		});
+		expect(await setFollow(failed.client, "me", "a", false)).toMatchObject({ status: 500 });
+	});
+
 	it("フォローしていない相手を「解除」でフォローしない", async () => {
 		const { client, writes } = fakeSupabase({});
 		expect(await setFollow(client, "me", "a", false)).toEqual({ followed: false, requestStatus: "none" });
