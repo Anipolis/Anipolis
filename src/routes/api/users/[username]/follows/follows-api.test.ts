@@ -1,17 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("#lib/server/follow-list.ts", () => ({
+	canViewFollowLists: vi.fn(async () => true),
 	getFollowListWithStates: vi.fn(async () => ({ users: [{ id: "u1", follow_state: "none" }], nextCursor: null })),
 }));
 
-import { getFollowListWithStates } from "#lib/server/follow-list.ts";
+import { canViewFollowLists, getFollowListWithStates } from "#lib/server/follow-list.ts";
 import { GET } from "./+server";
 
 const CURSOR = { createdAt: "2026-12-24T03:00:00.123456+00:00", id: "22222222-2222-4222-8222-222222222222" };
 const CURSOR_QUERY = `before=${encodeURIComponent(CURSOR.createdAt)}&before_id=${CURSOR.id}`;
 
-function get(query: string, options: { userId?: string | null; profile?: { id: string } | null } = {}) {
-	const { userId = "viewer", profile = { id: "owner" } } = options;
+function get(
+	query: string,
+	options: { userId?: string | null; profile?: { id: string; is_private: boolean } | null } = {},
+) {
+	const { userId = "viewer", profile = { id: "owner", is_private: false } } = options;
 	const lookup = {
 		select: () => lookup,
 		eq: vi.fn(() => lookup),
@@ -42,7 +46,7 @@ describe("GET /api/users/[username]/follows（フォロワー・フォロー中�
 		expect(getFollowListWithStates).toHaveBeenCalledWith(supabase, "followers", "owner", "viewer", CURSOR);
 	});
 
-	it("ログインしていなくても読める（画面の load と同じ。見える範囲は RLS が決める）", async () => {
+	it("ログインしていなくても読める（画面の load と同じ）", async () => {
 		const { response, supabase } = get(`direction=following&${CURSOR_QUERY}`, { userId: null });
 		expect((await response).status).toBe(200);
 		expect(getFollowListWithStates).toHaveBeenCalledWith(supabase, "following", "owner", null, CURSOR);
@@ -52,6 +56,15 @@ describe("GET /api/users/[username]/follows（フォロワー・フォロー中�
 		expect((await get(`direction=mutuals&${CURSOR_QUERY}`).response).status).toBe(400);
 		expect((await get("direction=followers").response).status).toBe(400);
 		expect((await get(`direction=followers&${CURSOR_QUERY}`, { profile: null }).response).status).toBe(404);
+		expect(getFollowListWithStates).not.toHaveBeenCalled();
+	});
+
+	it("鍵アカウントの一覧は、見せてよい相手でなければ断る", async () => {
+		vi.mocked(canViewFollowLists).mockResolvedValueOnce(false);
+		const profile = { id: "owner", is_private: true };
+		const { response, supabase } = get(`direction=followers&${CURSOR_QUERY}`, { userId: null, profile });
+		expect((await response).status).toBe(403);
+		expect(canViewFollowLists).toHaveBeenCalledWith(supabase, profile, null);
 		expect(getFollowListWithStates).not.toHaveBeenCalled();
 	});
 

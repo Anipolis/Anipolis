@@ -101,7 +101,8 @@ const activeTab = $derived(
 		requestedTab === "list" ||
 		requestedTab === "activity" ||
 		requestedTab === "likes" ||
-		requestedTab === "bookmarks"
+		// ブックマークは自分だけのタブ。ほかの人のページで直接開かれたら投稿のタブを出す（空白にしない）
+		(requestedTab === "bookmarks" && isOwn)
 		? requestedTab
 		: "posts",
 );
@@ -698,14 +699,26 @@ function listButtonFor(anime: Anime) {
 							<strong>{data.postCount}</strong>
 							<span>投稿</span>
 						</span>
-						<a href="/profile/{profile.username}/followers" class="profile-stat profile-stat--link">
-							<strong>{followerCount}</strong>
-							<span>フォロワー</span>
-						</a>
-						<a href="/profile/{profile.username}/following" class="profile-stat profile-stat--link">
-							<strong>{data.followCounts.following}</strong>
-							<span>フォロー中</span>
-						</a>
+						{#if canViewContent}
+							<a href="/profile/{profile.username}/followers" class="profile-stat profile-stat--link">
+								<strong>{followerCount}</strong>
+								<span>フォロワー</span>
+							</a>
+							<a href="/profile/{profile.username}/following" class="profile-stat profile-stat--link">
+								<strong>{data.followCounts.following}</strong>
+								<span>フォロー中</span>
+							</a>
+						{:else}
+							<!-- 鍵アカウントの一覧は承認されたフォロワーだけが見られるので、人数だけを押せない数字で出す -->
+							<span class="profile-stat">
+								<strong>{followerCount}</strong>
+								<span>フォロワー</span>
+							</span>
+							<span class="profile-stat">
+								<strong>{data.followCounts.following}</strong>
+								<span>フォロー中</span>
+							</span>
+						{/if}
 						{#if canViewContent && (profile.list_is_public || isOwn)}
 							<span class="profile-stat">
 								<strong>{animeList.length}</strong>

@@ -58,7 +58,11 @@ const list = createAppendedList<ListUser>({
 			<p class="page-subtitle">{data.followCounts.followers}人</p>
 		</div>
 
-		{#if resolved.value === null}
+		{#if data.listHidden}
+			<div class="empty-state">
+				<p>フォロワーの一覧は、このアカウントが承認したフォロワーだけが見られます</p>
+			</div>
+		{:else if resolved.value === null}
 			<div class="posts-loading-spinner" role="status" aria-label="読み込み中">
 				<div class="spinner" aria-hidden="true"></div>
 				<span>読み込み中…</span>
