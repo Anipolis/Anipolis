@@ -283,6 +283,11 @@ $effect(() => {
 	untrack(() => {
 		collectionModalOpen = false;
 		myListStatusOpen = false;
+		// 推薦も、前の作品で選んだ相手のまま新しい作品を送らないように閉じて選び直しにする
+		recommendModalOpen = false;
+		clearRecipients();
+		recommendFeedback = "";
+		recommendError = "";
 	});
 });
 let hideRecommendFormResult = $state(false);
@@ -430,10 +435,10 @@ function handleRecipientInput() {
 }
 
 // この作品をすでに推薦した相手。同じ相手に同じ作品は二度送れないので、候補では「推薦済み」と出して選べなくする。
-// 読み込んだ分に、この画面で送った分を足す（別の作品のページへ移ったら、足した分は使わない）
-let sentRecipients = $state<{ animeId: string; ids: string[] }>({ animeId: "", ids: [] });
+// 読み込んだ分に、この画面で送った分を足す。送った分は作品ごとに覚える（ページは作品をまたいで使い回される）
+let sentRecipientsByAnime = $state<Record<string, string[]>>({});
 const recommendedRecipientIds = $derived(
-	new Set([...data.recommendedRecipientIds, ...(sentRecipients.animeId === data.anime.id ? sentRecipients.ids : [])]),
+	new Set([...data.recommendedRecipientIds, ...(sentRecipientsByAnime[data.anime.id] ?? [])]),
 );
 
 // 選んだ相手は候補から外す（同じ人を二度選べないように）
@@ -492,16 +497,26 @@ const handleRecommendSubmit: SubmitFunction = () => {
 	if (recipientDebounce) clearTimeout(recipientDebounce);
 	recipientQuery = "";
 	recipientResults = [];
+	// 応答を待つあいだに別の作品へ移ることがあるので、送った時点の作品と相手を覚えておく
+	const submittedAnimeId = data.anime.id;
+	const submittedRecipients = selectedRecipients;
 	return async ({ result }) => {
 		recommendSubmitting = false;
+		const sent =
+			result.type === "success"
+				? (result.data as { sentCount?: number; failedRecipientIds?: string[] } | undefined)
+				: undefined;
+		const failedIds = new Set(sent?.failedRecipientIds ?? []);
 		if (result.type === "success") {
-			const sent = result.data as { sentCount?: number; failedRecipientIds?: string[] } | undefined;
-			const failedIds = new Set(sent?.failedRecipientIds ?? []);
-			const sentIds = selectedRecipients.map((user) => user.id).filter((id) => !failedIds.has(id));
-			sentRecipients = {
-				animeId: data.anime.id,
-				ids: [...(sentRecipients.animeId === data.anime.id ? sentRecipients.ids : []), ...sentIds],
+			const sentIds = submittedRecipients.map((user) => user.id).filter((id) => !failedIds.has(id));
+			sentRecipientsByAnime = {
+				...sentRecipientsByAnime,
+				[submittedAnimeId]: [...(sentRecipientsByAnime[submittedAnimeId] ?? []), ...sentIds],
 			};
+		}
+		// 別の作品へ移っていたら、結果をいまの画面には出さない（送った作品の「推薦済み」だけ覚えた）
+		if (data.anime.id !== submittedAnimeId) return;
+		if (result.type === "success") {
 			if (failedIds.size === 0) {
 				// 同じ作品を続けて推薦することはまず無いので、送れたら閉じる
 				clearRecipients();
@@ -510,7 +525,7 @@ const handleRecommendSubmit: SubmitFunction = () => {
 				return;
 			}
 			// 一部だけ送れたときは閉じず、送れなかった相手だけを残して知らせる
-			selectedRecipients = selectedRecipients.filter((user) => failedIds.has(user.id));
+			selectedRecipients = submittedRecipients.filter((user) => failedIds.has(user.id));
 			recommendFeedback = `${sent?.sentCount ?? 0}人に送信しました`;
 			recommendError = "残りの相手には送れませんでした";
 		} else if (result.type === "failure") {
