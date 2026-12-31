@@ -8,6 +8,7 @@ import {
 	getAnimeExchangeErrorDetail,
 	insertPostWithHashtags,
 	POST_RATE_LIMIT_MESSAGE,
+	recommendAnimeAction,
 	requireAccountCanWrite,
 	unblockUserAction,
 } from "./actions";
@@ -410,6 +411,114 @@ describe("blockUserAction / unblockUserAction", () => {
 	it("target_id が無ければ 400", async () => {
 		const { client } = blockClient();
 		expect(await unblockUserAction(formRequest({}), client, "me")).toMatchObject({ status: 400 });
+	});
+});
+
+describe("recommendAnimeAction", () => {
+	function recommendClient(
+		options: { missing?: string[]; blocked?: string[]; rejected?: string[]; animeExists?: boolean } = {},
+	) {
+		const inserted: string[] = [];
+		const client = {
+			from: vi.fn((table: string) => {
+				// 書き込める状態かどうかの確認（行が無ければ制限なし）
+				if (table === "account_moderation") return maybeSingleChain({ data: null, error: null });
+				if (table === "profiles") {
+					return {
+						select: vi.fn(() => ({
+							eq: vi.fn((_column: string, id: string) => ({
+								maybeSingle: vi.fn(async () => ({
+									data: options.missing?.includes(id) ? null : { id },
+									error: null,
+								})),
+							})),
+						})),
+					};
+				}
+				if (table === "anime") {
+					return maybeSingleChain({ data: options.animeExists === false ? null : { id: 1 }, error: null });
+				}
+				if (table === "anime_recommendations") {
+					return {
+						insert: vi.fn(async (row: { recipient_id: string }) => {
+							if (options.rejected?.includes(row.recipient_id)) return { error: { message: "rejected" } };
+							inserted.push(row.recipient_id);
+							return { error: null };
+						}),
+					};
+				}
+				throw new Error(`unexpected table ${table}`);
+			}),
+			rpc: vi.fn(async (_name: string, args: { user_b: string }) => ({
+				data: options.blocked?.includes(args.user_b) ?? false,
+				error: null,
+			})),
+		} as unknown as SupabaseClient<Database>;
+		return { client, inserted };
+	}
+
+	function recommendRequest(recipientIds: string[], animeId = "1") {
+		const body = new FormData();
+		body.set("anime_id", animeId);
+		for (const id of recipientIds) body.append("recipient_id", id);
+		return new Request("http://localhost/anime/1?/recommendAnime", { method: "POST", body });
+	}
+
+	it("選んだ相手それぞれに1件ずつ送る（同じ相手は1回だけ）", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const { client, inserted } = recommendClient();
+		const result = await recommendAnimeAction(client, recommendRequest(["a", "b", "a", "c"]), "me");
+		expect(inserted).toEqual(["a", "b", "c"]);
+		expect(result).toEqual({ recommendSuccess: true, sentCount: 3, failedRecipientIds: [] });
+	});
+
+	it("送れない相手がいても、ほかの相手には送り、送れなかった相手を返す", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const { client, inserted } = recommendClient({
+			missing: ["gone"],
+			blocked: ["blocked"],
+			rejected: ["watched"],
+		});
+		const result = await recommendAnimeAction(
+			client,
+			recommendRequest(["a", "gone", "blocked", "watched", "b"]),
+			"me",
+		);
+		expect(inserted).toEqual(["a", "b"]);
+		expect(result).toEqual({
+			recommendSuccess: true,
+			sentCount: 2,
+			failedRecipientIds: ["gone", "blocked", "watched"],
+		});
+	});
+
+	it("誰にも送れなかったときは失敗を返す（理由は相手ごとに分けない）", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const messages: unknown[] = [];
+		for (const options of [{ missing: ["a"] }, { blocked: ["a"] }, { rejected: ["a"] }]) {
+			const { client, inserted } = recommendClient(options);
+			const result = await recommendAnimeAction(client, recommendRequest(["a"]), "me");
+			expect(inserted).toEqual([]);
+			expect(result).toMatchObject({ status: 400, data: { failedRecipientIds: ["a"] } });
+			messages.push((result as { data: { recommendMessage: string } }).data.recommendMessage);
+		}
+		expect(new Set(messages).size).toBe(1);
+	});
+
+	it("相手なし・自分あて・人数の上限を超えたときは何も送らない", async () => {
+		for (const recipientIds of [[], ["a", "me"], ["a", "b", "c", "d", "e", "f"]]) {
+			const { client, inserted } = recommendClient();
+			const result = await recommendAnimeAction(client, recommendRequest(recipientIds), "me");
+			expect(result).toMatchObject({ status: 400 });
+			expect(inserted).toEqual([]);
+		}
+	});
+
+	it("上限ちょうどの人数は送れる", async () => {
+		const { client, inserted } = recommendClient();
+		const result = await recommendAnimeAction(client, recommendRequest(["a", "b", "c", "d", "e"]), "me");
+		expect(inserted).toHaveLength(5);
+		expect(result).toMatchObject({ recommendSuccess: true, sentCount: 5 });
 	});
 });
 
