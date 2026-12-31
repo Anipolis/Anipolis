@@ -1077,17 +1077,8 @@ function formatCompactDate(iso: string) {
 	background: color-mix(in srgb, var(--color-surface) 84%, var(--color-primary));
 }
 
+/* 新着の件数は、ボタンの文字としてそのまま出す（中にもう 1 つ塗った枠を作らない） */
 .new-posts-count {
-	display: grid;
-	min-width: 20px;
-	height: 20px;
-	place-items: center;
-	padding: 0 6px;
-	border-radius: 999px;
-	corner-shape: round;
-	background: var(--color-primary);
-	color: var(--color-on-accent);
-	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
