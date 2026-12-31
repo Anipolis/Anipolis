@@ -766,11 +766,16 @@ function formatCompactDate(iso: string) {
 			{/if}
 
 			{#if showLatestJumpButton}
+				<!-- 最新の投稿がある側の端に置く（古い順は下、新しい順は上）。文字は付けず矢印だけ。新着があるときだけ件数を添える -->
 				<button
 					type="button"
 					class="new-posts-badge"
+					class:new-posts-badge--top={postOrder === "newest"}
 					onclick={resumeLatestFollow}
-					aria-label="最新の投稿へ移動"
+					aria-label={unreadNewPostCount > 0
+						? `最新の投稿へ移動（新着 ${unreadNewPostCount}件）`
+						: "最新の投稿へ移動"}
+					title="最新の投稿へ移動"
 				>
 					{#if postOrder === "oldest"}
 						<span class="i-lucide-arrow-down latest-jump-icon" aria-hidden="true"></span>
@@ -779,8 +784,6 @@ function formatCompactDate(iso: string) {
 					{/if}
 					{#if unreadNewPostCount > 0}
 						<span class="new-posts-count">新着 {unreadNewPostCount}件</span>
-					{:else}
-						<span>最新へ</span>
 					{/if}
 				</button>
 			{/if}
@@ -1035,7 +1038,7 @@ function formatCompactDate(iso: string) {
 }
 .room-older-loading--bottom {
 	top: auto;
-	bottom: 60px;
+	bottom: 8px;
 }
 .new-posts-badge {
 	position: absolute;
@@ -1049,7 +1052,8 @@ function formatCompactDate(iso: string) {
 	min-width: 40px;
 	min-height: 40px;
 	max-width: calc(100% - 32px);
-	padding: 8px 12px;
+	/* 矢印だけのときに 40px の正円になる幅（記号 16px + 左右 11px + 枠 1px） */
+	padding: 8px 11px;
 	border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
 	border-radius: 999px;
 	corner-shape: round;
@@ -1061,6 +1065,12 @@ function formatCompactDate(iso: string) {
 	line-height: 1.2;
 	transform: translateX(-50%);
 	animation: new-posts-pop 160ms ease-out;
+}
+/* 新しい順では最新が上の端にあるので、ボタンも上に置く（古い側の「読み込み中...」は下に出る） */
+.new-posts-badge--top {
+	top: 12px;
+	bottom: auto;
+	animation-name: new-posts-pop-top;
 }
 
 .new-posts-badge:hover {
@@ -1091,6 +1101,16 @@ function formatCompactDate(iso: string) {
 	from {
 		opacity: 0;
 		transform: translate(-50%, 8px) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: translate(-50%, 0) scale(1);
+	}
+}
+@keyframes new-posts-pop-top {
+	from {
+		opacity: 0;
+		transform: translate(-50%, -8px) scale(0.96);
 	}
 	to {
 		opacity: 1;
@@ -1455,8 +1475,11 @@ function formatCompactDate(iso: string) {
 		padding-bottom: 14px;
 	}
 
-	.room-page-container .new-posts-badge {
+	.room-page-container .new-posts-badge:not(.new-posts-badge--top) {
 		bottom: 8px;
+	}
+	.room-page-container .new-posts-badge--top {
+		top: 8px;
 	}
 
 	:global(html.room-scroll-lock .mobile-bottom-nav) {
