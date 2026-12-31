@@ -504,9 +504,17 @@ function handleKeydown(event: KeyboardEvent) {
 }
 /* Fixed width so a growing like count never squeezes the text column. */
 .post-row-main :global(.post-footer-like) {
+	/* 名前の行と本文の 1 行目を合わせた高さの中央に置く（名前の行の半分だけ上げる）。
+	   行全体の中央にはしない（本文が長い行や画像のある行で下がり、行ごとに高さが変わる） */
+	position: relative;
+	top: calc(var(--post-row-head-line) / -2);
 	flex-shrink: 0;
 	justify-content: flex-end;
 	width: 56px;
+}
+/* 上げたいいねの下に、長い名前がもぐり込まないようにする（開いている間も同じ幅を空けて、名前が動かないようにする） */
+.post-row--room > .post-row-head {
+	padding-right: 56px;
 }
 .post-row-main :global(.post-footer-like > :first-child) {
 	margin: 0;
