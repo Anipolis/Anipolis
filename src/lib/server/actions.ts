@@ -1345,6 +1345,9 @@ export async function removeUserAnimeEntry(supabase: SupabaseClient<Database>, r
  * 相手ごとに1行ずつ入れる。まとめて入れると、1人が条件に合わない（視聴済み・その相手への1日の上限）だけで
  * 全員ぶんが取り消されるため。送れなかった相手は failedRecipientIds で返し、理由は相手ごとに分けない
  * （非公開のマイリストやブロックの有無が、応答の違いから分からないようにする）。
+ *
+ * 同じ相手に同じ作品は二度送れない（migration 235 の UNIQUE）。画面は推薦済みの相手を選べないようにしているが、
+ * 別のタブで送ったあとなどに届いた場合は、ここでも送れなかった相手として返す。
  */
 export async function recommendAnimeAction(supabase: SupabaseClient<Database>, request: Request, userId: string) {
 	const moderationFailure = await ensureAccountCanWrite(supabase, userId);
@@ -1386,7 +1389,8 @@ export async function recommendAnimeAction(supabase: SupabaseClient<Database>, r
 			anime_id: Number(animeId),
 		});
 		if (error) {
-			console.error("anime recommendation error:", error);
+			// 23505 は推薦済み（UNIQUE）。異常ではないので記録しない
+			if (error.code !== "23505") console.error("anime recommendation error:", error);
 			failedRecipientIds.push(recipientId);
 		}
 	}

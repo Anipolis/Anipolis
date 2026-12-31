@@ -26,6 +26,7 @@ import {
 	getEpisodeRoomBounds,
 	getEpisodeRoomLog,
 	getEventsForAnime,
+	getRecommendedRecipientIds,
 	getUsersWhoListedAnime,
 	hasAnimeMute,
 	isAdminUser,
@@ -38,7 +39,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 	const { user } = await safeGetSession();
 
 	const animeIdNumber = parsePositiveInt(params.id);
-	const [anime, listedUsers, isAdmin, roomMuted] = await Promise.all([
+	const [anime, listedUsers, isAdmin, roomMuted, recommendedRecipientIds] = await Promise.all([
 		getAnime(supabase, params.id, user?.id ?? null),
 		// 一覧の行の「フォローする」ボタンの状態も足す
 		getUsersWhoListedAnime(supabase, params.id).then((users) =>
@@ -47,6 +48,8 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		user ? isAdminUser(supabase, user.id) : Promise.resolve(false),
 		// 題名の右の「…」に「ルームをミュート／ミュートを解除」のどちらを出すか
 		user && animeIdNumber ? hasAnimeMute(supabase, user.id, animeIdNumber) : Promise.resolve(false),
+		// 推薦の相手を選ぶ画面で、すでに送った相手を「推薦済み」と出す
+		user && animeIdNumber ? getRecommendedRecipientIds(supabase, user.id, animeIdNumber) : Promise.resolve([]),
 	]);
 
 	if (!anime) throw error(404, "アニメが見つかりません");
@@ -85,6 +88,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		user,
 		isAdmin,
 		roomMuted,
+		recommendedRecipientIds,
 		listedUsers,
 		relations,
 		syobocalUrl,

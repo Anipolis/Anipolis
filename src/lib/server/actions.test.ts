@@ -416,7 +416,13 @@ describe("blockUserAction / unblockUserAction", () => {
 
 describe("recommendAnimeAction", () => {
 	function recommendClient(
-		options: { missing?: string[]; blocked?: string[]; rejected?: string[]; animeExists?: boolean } = {},
+		options: {
+			missing?: string[];
+			blocked?: string[];
+			rejected?: string[];
+			alreadySent?: string[];
+			animeExists?: boolean;
+		} = {},
 	) {
 		const inserted: string[] = [];
 		const client = {
@@ -442,6 +448,9 @@ describe("recommendAnimeAction", () => {
 					return {
 						insert: vi.fn(async (row: { recipient_id: string }) => {
 							if (options.rejected?.includes(row.recipient_id)) return { error: { message: "rejected" } };
+							if (options.alreadySent?.includes(row.recipient_id)) {
+								return { error: { code: "23505", message: "duplicate key value" } };
+							}
 							inserted.push(row.recipient_id);
 							return { error: null };
 						}),
@@ -503,6 +512,16 @@ describe("recommendAnimeAction", () => {
 			messages.push((result as { data: { recommendMessage: string } }).data.recommendMessage);
 		}
 		expect(new Set(messages).size).toBe(1);
+	});
+
+	it("推薦済みの相手（UNIQUE で弾かれた）は送れなかった相手として返し、異常として記録しない", async () => {
+		const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+		logged.mockClear();
+		const { client, inserted } = recommendClient({ alreadySent: ["a"] });
+		const result = await recommendAnimeAction(client, recommendRequest(["a", "b"]), "me");
+		expect(inserted).toEqual(["b"]);
+		expect(result).toEqual({ recommendSuccess: true, sentCount: 1, failedRecipientIds: ["a"] });
+		expect(logged).not.toHaveBeenCalled();
 	});
 
 	it("相手なし・自分あて・人数の上限を超えたときは何も送らない", async () => {

@@ -5387,6 +5387,25 @@ export async function hasAnimeMute(
 	return data != null;
 }
 
+/**
+ * この作品を、自分がすでに推薦した相手の id。
+ * 同じ相手に同じ作品は二度送れない（migration 235）ので、相手を選ぶ画面で「推薦済み」と出すのに使う。
+ */
+export async function getRecommendedRecipientIds(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+	animeId: number,
+): Promise<string[]> {
+	const { data, error } = await supabase
+		.from("anime_recommendations")
+		.select("recipient_id")
+		.eq("recommender_id", userId)
+		.eq("anime_id", animeId)
+		.limit(1000);
+	if (error) logQueryFailure("getRecommendedRecipientIds", error);
+	return (data ?? []).map((row) => row.recipient_id);
+}
+
 /** settings/mutes のイベントミュート一覧を取得する（イベントタイトル・開始日時を JOIN で付加） */
 export async function getEventMutes(supabase: SupabaseClient<Database>, userId: string): Promise<EventMute[]> {
 	type Row = {

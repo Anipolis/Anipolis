@@ -429,6 +429,13 @@ function handleRecipientInput() {
 	}, 250);
 }
 
+// この作品をすでに推薦した相手。同じ相手に同じ作品は二度送れないので、候補では「推薦済み」と出して選べなくする。
+// 読み込んだ分に、この画面で送った分を足す（別の作品のページへ移ったら、足した分は使わない）
+let sentRecipients = $state<{ animeId: string; ids: string[] }>({ animeId: "", ids: [] });
+const recommendedRecipientIds = $derived(
+	new Set([...data.recommendedRecipientIds, ...(sentRecipients.animeId === data.anime.id ? sentRecipients.ids : [])]),
+);
+
 // 選んだ相手は候補から外す（同じ人を二度選べないように）
 const recipientCandidates = $derived(
 	recipientResults.filter((user) => !selectedRecipients.some((selected) => selected.id === user.id)),
@@ -437,6 +444,7 @@ const recipientCandidates = $derived(
 function selectRecipient(user: UserResult) {
 	// 送信中に足した相手は送る内容に入らないので、応答が返るまで足せないようにする
 	if (recommendSubmitting) return;
+	if (recommendedRecipientIds.has(user.id)) return;
 	if (recipientLimitReached || selectedRecipients.some((selected) => selected.id === user.id)) return;
 	selectedRecipients = [...selectedRecipients, user];
 	if (recipientDebounce) clearTimeout(recipientDebounce);
@@ -489,6 +497,11 @@ const handleRecommendSubmit: SubmitFunction = () => {
 		if (result.type === "success") {
 			const sent = result.data as { sentCount?: number; failedRecipientIds?: string[] } | undefined;
 			const failedIds = new Set(sent?.failedRecipientIds ?? []);
+			const sentIds = selectedRecipients.map((user) => user.id).filter((id) => !failedIds.has(id));
+			sentRecipients = {
+				animeId: data.anime.id,
+				ids: [...(sentRecipients.animeId === data.anime.id ? sentRecipients.ids : []), ...sentIds],
+			};
 			if (failedIds.size === 0) {
 				// 同じ作品を続けて推薦することはまず無いので、送れたら閉じる
 				clearRecipients();
@@ -1992,7 +2005,7 @@ $effect(() => {
 										type="button"
 										class="recommend-user-result"
 										onclick={() => selectRecipient(user)}
-										disabled={recommendSubmitting}
+										disabled={recommendSubmitting || recommendedRecipientIds.has(user.id)}
 									>
 										{#if user.avatar_url}
 											<img src={user.avatar_url} alt="">
@@ -2001,10 +2014,13 @@ $effect(() => {
 												{(user.display_name ?? user.username).charAt(0).toUpperCase()}
 											</span>
 										{/if}
-										<span>
+										<span class="recommend-user-result-name">
 											<strong>{user.display_name ?? user.username}</strong>
 											<small>@{user.username}</small>
 										</span>
+										{#if recommendedRecipientIds.has(user.id)}
+											<span class="recommend-user-result-note">推薦済み</span>
+										{/if}
 									</button>
 								{/each}
 							</div>
@@ -3261,14 +3277,30 @@ $effect(() => {
 	cursor: pointer;
 }
 
-.recommend-user-result:hover {
+.recommend-user-result:hover:not(:disabled) {
 	background: var(--color-surface-hover);
 }
 
-.recommend-user-result span:last-child {
+.recommend-user-result:disabled {
+	cursor: default;
+}
+
+/* 推薦済みの相手は、名前とアイコンを薄くして選べないことを示す（右の「推薦済み」は薄くしない） */
+.recommend-user-result:disabled > :not(.recommend-user-result-note) {
+	opacity: 0.5;
+}
+
+.recommend-user-result-name {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	min-width: 0;
+}
+
+.recommend-user-result-note {
+	flex-shrink: 0;
+	color: var(--color-text-muted);
+	font-size: var(--text-xs);
 }
 
 .recommend-user-result strong,
