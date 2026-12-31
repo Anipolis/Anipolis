@@ -99,7 +99,7 @@ coverage の床（閾値）の決め方と、壊れると利用者に害が出�
 |---|---|---|
 | BAN・鍵アカウント・ブロックの判定を `can_view_profile_content` で落とさない | `ban-visibility-migration`・`user-blocks-migration`（SQL の文面） | |
 | 返信先・引用元・リポスト・ハッシュタグのつながりは、元の投稿を読める人だけ | `post-visibility-followups-migration`（SQL の文面） | |
-| 鍵アカウントへのフォローは申請の承認でだけ作る／申請者が停止中なら承認しない | `follows-insert-public-target-migration`・`follow-approval-requester-status-migration`（SQL の文面） | フォロー・承認・拒否の action（`toggleFollowAction` など）は未テスト |
+| 鍵アカウントへのフォローは申請の承認でだけ作る／申請者が停止中なら承認しない | `follows-insert-public-target-migration`・`follow-approval-requester-status-migration`（SQL の文面） | フォロー・承認・拒否の action（`followAction` など）は未テスト |
 | 停止中・制限中のアカウントは書き込めない（照会の失敗は 503 で止める） | `lib/server/actions.test.ts`（`requireAccountCanWrite`）・`account-status-write-guards-migration` | |
 | 管理者の操作（通報の処理・アカウントの制限・投稿の削除と非表示） | `lib/server/mfa.test.ts`（管理者は aal2 のときだけ） | 管理画面の route（`/admin/**`）と `updateReportStatusAction`・`updateAccountModerationAction`・`adminDeletePostAction`・`adminTogglePostVisibilityAction` は未テスト |
 
@@ -208,5 +208,5 @@ coverage の床（閾値）の決め方と、壊れると利用者に害が出�
 6. ログイン・登録・招待コードの「次へ」の form action のレート制限（`/auth`）
 7. 投稿の削除と画像の後始末（`deletePostAction`・`removePostImages`）
 8. スレッドの返信の読み直し（`getPostReplies`・`getPostRepliesAfter`）
-9. ミュート・フォローの action（`muteUserAction`・`toggleFollowAction`・承認・拒否）
+9. ミュート・フォローの action（`muteUserAction`・`followAction`・承認・拒否）
 10. パスキーの API route と `startPasskeyLogin`

@@ -6,7 +6,7 @@ import type { FollowSuggestion } from "#lib/types.ts";
 /**
  * フォローのおすすめ（203）。理由は「共通の作品: 〇〇」、共通の作品が無い人は「最近よく投稿しています」。
  * その場でフォローできる。フォローしても一覧から消さない（押し間違えたらもう一度押して外せる。申請も同じ）。
- * 置くページの ?/follow（toggleFollowAction）を使う
+ * 置くページの ?/follow（followAction）を使う。切り替えではなく「こうしたい」（follow=1 / 0）を送る
  */
 interface Props {
 	suggestions: FollowSuggestion[];
@@ -73,6 +73,7 @@ function reasonOf(suggestion: FollowSuggestion): string {
 				}}
 			>
 				<input type="hidden" name="target_id" value={suggestion.id}>
+				<input type="hidden" name="follow" value={followState === "none" ? "1" : "0"}>
 				<button
 					type="submit"
 					class="btn {followState === "none" ? "btn-primary" : "btn-secondary"} follow-suggestion-button"

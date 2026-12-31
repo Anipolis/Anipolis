@@ -3,10 +3,10 @@ import type { MylistActivity } from "#lib/activity.ts";
 import {
 	blockUserAction,
 	deletePostAction,
+	followAction,
 	muteUserAction,
 	removeUserAnimeEntry,
 	toggleBookmarkAction,
-	toggleFollowAction,
 	toggleLikeAction,
 	toggleRepostAction,
 	unblockUserAction,
@@ -213,7 +213,7 @@ export const actions: Actions = {
 	follow: async ({ request, locals: { supabase, safeGetSession } }) => {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { message: "ログインが必要です" });
-		return toggleFollowAction(request, supabase, user.id);
+		return followAction(request, supabase, user.id);
 	},
 
 	deletePost: async ({ request, locals: { supabase, safeGetSession } }) => {

@@ -3,9 +3,9 @@ import type { MylistActivity } from "#lib/activity.ts";
 import { COLLECTION_SHARE_SELECT, type CollectionShare, isCollectionId, toCollectionShare } from "#lib/collections.ts";
 import {
 	deletePostAction,
+	followAction,
 	insertPostWithHashtags,
 	toggleBookmarkAction,
-	toggleFollowAction,
 	toggleLikeAction,
 	toggleRepostAction,
 } from "#lib/server/actions.ts";
@@ -268,7 +268,7 @@ export const actions: Actions = {
 	follow: async ({ request, locals: { supabase, safeGetSession } }) => {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { message: "ログインが必要です" });
-		return toggleFollowAction(request, supabase, user.id);
+		return followAction(request, supabase, user.id);
 	},
 
 	like: async ({ request, locals: { supabase, safeGetSession } }) => {
