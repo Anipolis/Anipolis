@@ -1,23 +1,5 @@
 import { buildAnimeRoomLabel, buildAnimeRoomLabelSuffix, buildEventRoomLabel, type Post } from "#lib/types.ts";
 
-/** Only adjacent reactions in the same explicit context can share an author heading. */
-export function isPostContinuation(post: Post, previous: Post | undefined): boolean {
-	if (!previous || post.user_id !== previous.user_id || post.repost_context || previous.repost_context) return false;
-	const context = (item: Post) =>
-		item.event_room
-			? `event:${item.event_room.id}`
-			: item.episode_room_id
-				? `episode-room:${item.episode_room_id}`
-				: item.broadcast_room_session_id
-					? `room:${item.broadcast_room_session_id}`
-					: item.anime_id
-						? `anime:${item.anime_id}`
-						: null;
-	const key = context(post);
-	const elapsed = Math.abs(Date.parse(post.created_at) - Date.parse(previous.created_at));
-	return key !== null && key === context(previous) && post.parent_id === previous.parent_id && elapsed <= 120_000;
-}
-
 /**
  * title はルーム名の全文。suffix があるときは title が「{name} {suffix}」の形で、
  * 幅が足りないときは name（作品名）を省略し、suffix（話数など）は残す

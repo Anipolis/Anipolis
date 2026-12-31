@@ -26,7 +26,6 @@ import { roomStatus, roomTimerLabel } from "#lib/room-timer.ts";
 import { type RoomVisit, startRoomVisit } from "#lib/room-visit-analytics.ts";
 import type { LiveRoomActionData, LiveRoomData } from "#lib/types/live-room.ts";
 import type { AnimeStatus, Post, RoomAiring, UserAnimeEntry } from "#lib/types.ts";
-import { isPostContinuation } from "#lib/utils/post-presentation.ts";
 import { ROOM_LIVE_POLL_INTERVAL_MS } from "#lib/utils/room-connection.ts";
 import { invalidateAll } from "$app/navigation";
 
@@ -137,13 +136,10 @@ const airingPhase = $derived(
 		.map((airing) => (now >= Date.parse(airing.scheduled_at) ? 1 : 0) + (now > Date.parse(airing.ends_at) ? 1 : 0))
 		.join(","),
 );
-type RoomRow =
-	| { kind: "marker"; key: string; marker: AiringMarker }
-	| { kind: "post"; key: string; post: Post; joinPrevious: boolean; joinNext: boolean };
+type RoomRow = { kind: "marker"; key: string; marker: AiringMarker } | { kind: "post"; key: string; post: Post };
 /**
  * 一覧の行。投稿の間に、放送の開始・終了の線を時刻で差し込む（話数ルームだけ。新しい順では上下が逆になる）。
- * 古い順で見ているときは、どのルームでも同じ人の連投（isPostContinuation）を Discord のように 1 つにまとめる。
- * 新しい順ではまとめない。線をまたぐ投稿もまとめない
+ * 同じ人の投稿が続いても 1 つにまとめない（どの行も同じ形にして、いいねの場所をそろえる）
  */
 const rows = $derived.by<RoomRow[]>(() => {
 	const posts = feed.allPosts;
@@ -164,19 +160,10 @@ const rows = $derived.by<RoomRow[]>(() => {
 	};
 	posts.forEach((post, index) => {
 		pushMarkers(index);
-		list.push({ kind: "post", key: post.id, post, joinPrevious: false, joinNext: false });
+		list.push({ kind: "post", key: post.id, post });
 	});
 	pushMarkers(posts.length);
-	if (postOrder !== "oldest") return list.reverse();
-	for (let index = 1; index < list.length; index += 1) {
-		const row = list[index];
-		const previous = list[index - 1];
-		if (row?.kind !== "post" || previous?.kind !== "post") continue;
-		if (!isPostContinuation(row.post, previous.post)) continue;
-		row.joinPrevious = true;
-		previous.joinNext = true;
-	}
-	return list;
+	return postOrder === "oldest" ? list : list.reverse();
 });
 const postCountLabel = $derived(feed.postCount.toLocaleString("ja-JP"));
 const showLatestJumpButton = $derived(status === "open" && (!isFollowingLatest || unreadNewPostCount > 0));
@@ -760,8 +747,6 @@ function formatCompactDate(iso: string) {
 								>
 									<LiveRoomPostCard
 										{post}
-										joinPrevious={row.joinPrevious}
-										joinNext={row.joinNext}
 										currentUserId={data.user?.id ?? null}
 										hiddenPostIds={feed.hiddenPostIds}
 										onOpenRepliesChange={feed.handleOpenRepliesChange}
@@ -781,11 +766,16 @@ function formatCompactDate(iso: string) {
 			{/if}
 
 			{#if showLatestJumpButton}
+				<!-- 最新の投稿がある側の端に置く（古い順は下、新しい順は上）。文字は付けず矢印だけ。新着があるときだけ件数を添える -->
 				<button
 					type="button"
 					class="new-posts-badge"
+					class:new-posts-badge--top={postOrder === "newest"}
 					onclick={resumeLatestFollow}
-					aria-label="最新の投稿へ移動"
+					aria-label={unreadNewPostCount > 0
+						? `最新の投稿へ移動（新着 ${unreadNewPostCount}件）`
+						: "最新の投稿へ移動"}
+					title="最新の投稿へ移動"
 				>
 					{#if postOrder === "oldest"}
 						<span class="i-lucide-arrow-down latest-jump-icon" aria-hidden="true"></span>
@@ -794,8 +784,6 @@ function formatCompactDate(iso: string) {
 					{/if}
 					{#if unreadNewPostCount > 0}
 						<span class="new-posts-count">新着 {unreadNewPostCount}件</span>
-					{:else}
-						<span>最新へ</span>
 					{/if}
 				</button>
 			{/if}
@@ -808,11 +796,17 @@ function formatCompactDate(iso: string) {
 		{#if data.anime && (data.anime.cover_url || data.user)}
 			<div class="room-side-work">
 				{#if data.anime.cover_url}
-					<a href="/anime/{data.anime.id}" class="room-side-cover">
-						<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="160" height="226">
-					</a>
+					<div class="room-side-cover-block">
+						<a href="/anime/{data.anime.id}" class="room-side-cover">
+							<img src={data.anime.cover_url} alt="{data.anime.title}のカバー" width="160" height="226">
+						</a>
+						<!-- カバーを出す場所には、権利表記を添える（作品詳細と同じ） -->
+						{#if data.anime.copyright}
+							<p class="room-side-copyright">{data.anime.copyright}</p>
+						{/if}
+					</div>
 				{/if}
-				<!-- カバーの横の空きに、作品への操作を小さな記号のボタンで縦に積む。青は「投稿する」だけなので灰色の枠にする。
+				<!-- カバーの横の空きに、作品への操作を小さな記号のボタンで縦に積む。オフのあいだは灰色の枠（青は「投稿する」に譲る）。
 				     引用は横の投稿欄と紛らわしく、推薦は実況中に使わないので置かない -->
 				{#if data.user}
 					<div class="room-side-actions" class:room-side-actions--row={!data.anime.cover_url}>
@@ -842,7 +836,7 @@ function formatCompactDate(iso: string) {
 							<span class="i-lucide-folder-plus" aria-hidden="true"></span>
 						</button>
 						{#if notifyVisible}
-							<!-- 記号は目覚まし時計（ベルは「通知」の記号なので使わない）。オンはチェックつきと濃い色（マイリストの登録済みと同じ示し方）。押すたびに切り替わる -->
+							<!-- 記号は目覚まし時計（ベルは「通知」の記号なので使わない）。オンはチェックつきにして、ボタンを青くする（カレンダーと同じ。マイリストの登録済みも同じ示し方）。押すたびに切り替わる -->
 							<button
 								type="button"
 								class="room-side-action"
@@ -1050,7 +1044,7 @@ function formatCompactDate(iso: string) {
 }
 .room-older-loading--bottom {
 	top: auto;
-	bottom: 60px;
+	bottom: 8px;
 }
 .new-posts-badge {
 	position: absolute;
@@ -1064,7 +1058,8 @@ function formatCompactDate(iso: string) {
 	min-width: 40px;
 	min-height: 40px;
 	max-width: calc(100% - 32px);
-	padding: 8px 12px;
+	/* 矢印だけのときに 40px の正円になる幅（記号 16px + 左右 11px + 枠 1px） */
+	padding: 8px 11px;
 	border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
 	border-radius: 999px;
 	corner-shape: round;
@@ -1077,22 +1072,19 @@ function formatCompactDate(iso: string) {
 	transform: translateX(-50%);
 	animation: new-posts-pop 160ms ease-out;
 }
+/* 新しい順では最新が上の端にあるので、ボタンも上に置く（古い側の「読み込み中...」は下に出る） */
+.new-posts-badge--top {
+	top: 12px;
+	bottom: auto;
+	animation-name: new-posts-pop-top;
+}
 
 .new-posts-badge:hover {
 	background: color-mix(in srgb, var(--color-surface) 84%, var(--color-primary));
 }
 
+/* 新着の件数は、ボタンの文字としてそのまま出す（中にもう 1 つ塗った枠を作らない） */
 .new-posts-count {
-	display: grid;
-	min-width: 20px;
-	height: 20px;
-	place-items: center;
-	padding: 0 6px;
-	border-radius: 999px;
-	corner-shape: round;
-	background: var(--color-primary);
-	color: var(--color-on-accent);
-	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1106,6 +1098,16 @@ function formatCompactDate(iso: string) {
 	from {
 		opacity: 0;
 		transform: translate(-50%, 8px) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: translate(-50%, 0) scale(1);
+	}
+}
+@keyframes new-posts-pop-top {
+	from {
+		opacity: 0;
+		transform: translate(-50%, -8px) scale(0.96);
 	}
 	to {
 		opacity: 1;
@@ -1181,10 +1183,13 @@ function formatCompactDate(iso: string) {
 	border-bottom: 1px solid var(--color-border);
 }
 /* カバーは列の幅いっぱいにすると縦に長くなりトレンドを押し下げるので、160px に抑える */
-.room-side-cover {
-	display: block;
+.room-side-cover-block {
 	flex: 0 0 160px;
 	width: 160px;
+	min-width: 0;
+}
+.room-side-cover {
+	display: block;
 	overflow: hidden;
 	border-radius: var(--radius-xs);
 	background: var(--color-surface-hover);
@@ -1227,10 +1232,24 @@ function formatCompactDate(iso: string) {
 	background: var(--color-surface-hover);
 	color: var(--color-text);
 }
-/* マイリストに登録済み。記号（list-check）に加えて、濃い色でも示す */
+/* オン（マイリストに登録済み・リマインダーあり）。記号のチェックに加えて、枠と記号を青くする
+   （カレンダーのリマインダー、アニメ一覧のカードの登録済みと同じ示し方） */
 .room-side-action--on {
-	color: var(--color-text);
-	background: var(--color-surface-hover);
+	border-color: var(--color-accent);
+	background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+	color: var(--color-accent);
+}
+.room-side-action--on:hover {
+	background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+	color: var(--color-accent);
+}
+/* 権利表記（作品詳細のカバーの下と同じ大きさ・色） */
+.room-side-copyright {
+	margin: 6px 0 0;
+	color: var(--color-text-muted);
+	font-size: var(--text-2xs);
+	line-height: 1.4;
+	word-break: break-all;
 }
 .room-header-title {
 	grid-area: title;
@@ -1470,8 +1489,11 @@ function formatCompactDate(iso: string) {
 		padding-bottom: 14px;
 	}
 
-	.room-page-container .new-posts-badge {
+	.room-page-container .new-posts-badge:not(.new-posts-badge--top) {
 		bottom: 8px;
+	}
+	.room-page-container .new-posts-badge--top {
+		top: 8px;
 	}
 
 	:global(html.room-scroll-lock .mobile-bottom-nav) {

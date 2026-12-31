@@ -1,38 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeTimelinePosts } from "#lib/components/fixtures/timeline.ts";
 import { buildAnimeRoomLabel, type RawPost, toPost } from "#lib/types.ts";
-import { getPostDisplayContent, getPostPermalink, getPostRoomContext, isPostContinuation } from "./post-presentation";
-
-describe("adjacent post headings", () => {
-	const posts = makeTimelinePosts();
-	const first = posts[0];
-	const next = posts[1];
-	const other = posts[2];
-	if (!first || !next || !other) throw new Error("Missing timeline fixtures");
-	it("groups only an adjacent author in the same room within two minutes", () => {
-		expect(isPostContinuation(next, first)).toBe(true);
-		expect(isPostContinuation(next, undefined)).toBe(false);
-		expect(isPostContinuation(other, next)).toBe(false);
-		expect(isPostContinuation({ ...next, created_at: "2026-09-08T12:03:00Z" }, first)).toBe(false);
-	});
-	it("keeps distinct rooms, events, and reply threads separate", () => {
-		expect(isPostContinuation({ ...next, broadcast_room_session_id: "another-room" }, first)).toBe(false);
-		expect(
-			isPostContinuation({ ...next, event_room: { id: "event", title: "上映会", hashtag: "上映会" } }, first),
-		).toBe(false);
-		expect(isPostContinuation({ ...next, parent_id: "another-thread" }, first)).toBe(false);
-	});
-	it("requires an explicit context and supports the home timeline's descending order", () => {
-		expect(isPostContinuation(first, next)).toBe(true);
-		expect(
-			isPostContinuation(
-				{ ...next, anime_id: null, broadcast_room_session_id: null },
-				{ ...first, anime_id: null, broadcast_room_session_id: null },
-			),
-		).toBe(false);
-		expect(isPostContinuation({ ...next, created_at: "invalid" }, first)).toBe(false);
-	});
-});
+import { getPostDisplayContent, getPostPermalink, getPostRoomContext } from "./post-presentation";
 
 describe("room-aware post content", () => {
 	const base = makeTimelinePosts()[0];

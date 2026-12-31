@@ -21,12 +21,6 @@ import UserAvatar from "./UserAvatar.svelte";
 interface Props {
 	post: Post;
 	currentUserId?: string | null;
-	/**
-	 * 同じ人の連投を Discord のように 1 つにまとめる（話数ルームの時系列順だけ）。
-	 * joinPrevious: 前の行の続き（アイコンと名前を出さない）。joinNext: 次の行が続き（境界線を出さない）
-	 */
-	joinPrevious?: boolean;
-	joinNext?: boolean;
 	/** Inside a live room, which already shows the room and anime context. */
 	insideRoom?: boolean;
 	/**
@@ -49,8 +43,6 @@ interface Props {
 let {
 	post,
 	currentUserId = null,
-	joinPrevious = false,
-	joinNext = false,
 	insideRoom = false,
 	onExpand,
 	expanded = false,
@@ -75,15 +67,18 @@ const permalink = $derived(getPostPermalink(post));
 // 開いたままでも進むよう、共有の時計（30 秒ごと）で描き直す。正確な日時は title に出す
 const headTime = $derived(formatRelativeTime(post.created_at, new Date(minuteNow())));
 const postDateTime = $derived(formatPostDateTime(post.created_at));
-// まとまりの続きの行は、空のいいねを並べると圧迫感があるので、ホバー・フォーカス・操作中だけ出す。
-// いいねが付いている・自分がいいねした投稿は常に出す
-const quietLike = $derived(joinPrevious && controller.likeCount === 0 && !controller.likedByMe);
+// 実況ルームのいいねは、どの行でも本文の右の同じ場所に常に出す（重ねたときだけ出す形にしない。指で操作する端末では出ない）。
+// まだ付いていないものは薄い色にして、付いているものと見分ける
+const noLikes = $derived(insideRoom && controller.likeCount === 0 && !controller.likedByMe);
 
 let showActions = $state(untrack(() => defaultOpen));
 const actionsOpen = $derived(showActions || expanded);
 // タイムラインの行は、操作の行（返信・リポスト・いいね・「…」）を閉じていても出す。
 // 実況ルームの行は短い本文が続くので、開くまで本文といいねだけにする
 const barVisible = $derived(!insideRoom || actionsOpen);
+// 返信が付いている行だけ、閉じていても「2件の返信」と出す（開かなくても返信があると分かる）。
+// 開くと、この文字は操作の行に置き換わる（件数は返信の記号の横に出る）
+const replyPeek = $derived(!barVisible && controller.replyCount > 0);
 // 書きかけの返信。行を閉じても残るよう、入力欄ではなくここに持つ
 let replyDraft = $state("");
 // 返信の入力欄は、返信ボタンを押したときだけ出す（行を押して開いたときは返信の一覧だけ）
@@ -95,9 +90,8 @@ $effect(() => {
 	// 書きかけがあれば、次に開いたときも入力欄を出したままにする
 	if (!replyDraft.trim()) replying = false;
 });
-// 「…」の置き場所。タイムラインの行は名前の行の右端（行の右上）。
-// 実況ルームの行は名前の行が無い続きの行があるので、開いたときの操作の行の右端
-const menuInHead = $derived(!insideRoom && !joinPrevious);
+// 「…」の置き場所。タイムラインの行は名前の行の右端（行の右上）。実況ルームの行は、開いたときの操作の行の右端
+const menuInHead = $derived(!insideRoom);
 const formVisible = $derived(actionsOpen && replying);
 // 押して開くものがある行か。タイムラインの行は、返信が 0 件なら押しても何も開かない（実況ルームの行は操作の行が開く）
 const canOpen = $derived(insideRoom || actionsOpen || controller.replyCount > 0);
@@ -175,12 +169,10 @@ function handleKeydown(event: KeyboardEvent) {
 	class="post-row"
 	class:post-row--muted-away={mutedAway}
 	class:post-row--room={insideRoom}
-	class:post-row--join-previous={joinPrevious}
-	class:post-row--join-next={joinNext}
-	class:post-row--quiet-like={quietLike}
+	class:post-row--no-likes={noLikes}
 	class:post-row--selected={actionsOpen}
 	class:post-row--static={!canOpen}
-	class:post-row--room-link={!insideRoom && !joinPrevious && !!roomContext}
+	class:post-row--room-link={!insideRoom && !!roomContext}
 	class:post-row--highlight={highlight}
 	class:post-row--thread={showsThread}
 	class:post-row--deleting={controller.deleting}
@@ -209,43 +201,41 @@ function handleKeydown(event: KeyboardEvent) {
 		></button>
 	{/if}
 
-	{#if !joinPrevious}
-		<div class="post-row-head">
-			<a href="/profile/{post.username}" class="post-row-avatar" aria-label={displayName}>
-				<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="sm" />
+	<div class="post-row-head">
+		<a href="/profile/{post.username}" class="post-row-avatar" aria-label={displayName}>
+			<UserAvatar src={post.avatar_url} username={post.username} {displayName} size="sm" />
+		</a>
+		<a href="/profile/{post.username}" class="post-row-name" title={displayName}>{displayName}</a>
+		<!-- 時刻は押せない文字。投稿 1 件へのリンクは共有から取る -->
+		<span class="post-row-time" title={postDateTime}><time datetime={post.created_at}>{headTime}</time></span>
+		{#if !insideRoom && roomContext}
+			<!-- どのルームへの投稿かは、名前の行に出す（本文の後ろには置かない） -->
+			<a href={roomContext.href} class="post-row-room" title={roomContext.title}>
+				<span class="i-lucide-messages-square" aria-hidden="true"></span>
+				<!-- 作品名が長いときは作品名のほうを省略し、後ろの「第10話」は残す -->
+				<span class="post-row-room-name">{roomContext.name}</span>
+				{#if roomContext.suffix}
+					<span class="post-row-room-suffix">{roomContext.suffix}</span>
+				{/if}
 			</a>
-			<a href="/profile/{post.username}" class="post-row-name" title={displayName}>{displayName}</a>
-			<!-- 時刻は押せない文字。投稿 1 件へのリンクは共有から取る -->
-			<span class="post-row-time" title={postDateTime}><time datetime={post.created_at}>{headTime}</time></span>
-			{#if !insideRoom && roomContext}
-				<!-- どのルームへの投稿かは、名前の行に出す（本文の後ろには置かない） -->
-				<a href={roomContext.href} class="post-row-room" title={roomContext.title}>
-					<span class="i-lucide-messages-square" aria-hidden="true"></span>
-					<!-- 作品名が長いときは作品名のほうを省略し、後ろの「第10話」は残す -->
-					<span class="post-row-room-name">{roomContext.name}</span>
-					{#if roomContext.suffix}
-						<span class="post-row-room-suffix">{roomContext.suffix}</span>
-					{/if}
-				</a>
-			{/if}
-			{#if post.repost_context}
-				<a href="/profile/{post.repost_context.username}" class="post-row-repost">
-					<span class="i-lucide-repeat-2" aria-hidden="true"></span>
-					<span>{post.repost_context.display_name || post.repost_context.username}がリポスト</span>
-				</a>
-			{/if}
-			{#if menuInHead}
-				<!-- ブックマーク・共有・削除／通報は「…」のメニューにまとめる -->
-				<PostMoreMenu
-					{controller}
-					url={permalink}
-					title="{displayName}の投稿"
-					direction="down"
-					canMuteRoom={!insideRoom}
-				/>
-			{/if}
-		</div>
-	{/if}
+		{/if}
+		{#if post.repost_context}
+			<a href="/profile/{post.repost_context.username}" class="post-row-repost">
+				<span class="i-lucide-repeat-2" aria-hidden="true"></span>
+				<span>{post.repost_context.display_name || post.repost_context.username}がリポスト</span>
+			</a>
+		{/if}
+		{#if menuInHead}
+			<!-- ブックマーク・共有・削除／通報は「…」のメニューにまとめる -->
+			<PostMoreMenu
+				{controller}
+				url={permalink}
+				title="{displayName}の投稿"
+				direction="down"
+				canMuteRoom={!insideRoom}
+			/>
+		{/if}
+	</div>
 
 	<!-- 返信の一覧を出しているあいだ、アイコンの下から一覧まで幹の線を引く（.post-row--thread） -->
 	<div class="post-row-upper">
@@ -269,6 +259,11 @@ function handleKeydown(event: KeyboardEvent) {
 		<!-- 操作行を閉じたままのいいねでも見えるよう、展開ブロックの外に置く -->
 		{#if controller.reactionFeedback.message}
 			<div class="post-row-indent"><ReactionErrorNotice feedback={controller.reactionFeedback} /></div>
+		{/if}
+
+		{#if replyPeek}
+			<!-- 押せるボタンにはしない（行のどこを押しても開く）。記号だけだと返信を書くボタンと見分けがつかないので文字で出す -->
+			<p class="post-row-indent post-row-reply-count">{controller.replyCount.toLocaleString("ja-JP")}件の返信</p>
 		{/if}
 
 		{#if barVisible}
@@ -337,12 +332,14 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row {
 	--post-row-pad-x: 12px;
 	--post-row-avatar: 28px;
+	/* 名前の行の高さ。アイコンの高さには合わせず 1 行ぶんにして、本文をすぐ下に続ける */
+	--post-row-head-line: 18px;
 	--post-row-gap: 10px;
 	--post-row-indent: calc(var(--post-row-avatar) + var(--post-row-gap));
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	min-height: 46px;
+	min-height: calc(var(--post-row-avatar) + 16px);
 	padding: 8px var(--post-row-pad-x);
 	border-bottom: 1px solid var(--color-border);
 	cursor: pointer;
@@ -388,13 +385,22 @@ function handleKeydown(event: KeyboardEvent) {
 	position: relative;
 }
 
+/*
+ * アイコンは名前の行と本文の左に通して置く（X と同じ形）。タイムラインも実況ルームも同じ作りで、
+ * 大きさだけが違う（タイムラインは 36px、実況ルームは 28px）
+ */
 .post-row-head {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--post-row-gap);
-	height: var(--post-row-avatar);
+	min-height: var(--post-row-head-line);
+	padding-left: var(--post-row-indent);
 }
 .post-row-avatar {
+	position: absolute;
+	top: 0;
+	left: 0;
 	display: flex;
 	flex-shrink: 0;
 }
@@ -403,25 +409,10 @@ function handleKeydown(event: KeyboardEvent) {
 	height: var(--post-row-avatar);
 	font-size: 12px;
 }
-/*
- * タイムラインの行: アイコンを大きく（36px）し、名前の行と本文の左に通して置く（X と同じ形）。
- * 名前の行の高さはアイコンに合わせず 1 行ぶん（20px）にして、本文をすぐ下に続ける
- */
+/* タイムラインの行: アイコンを大きく（36px）し、名前の行を 20px にする */
 .post-row:not(.post-row--room) {
 	--post-row-avatar: 36px;
 	--post-row-head-line: 20px;
-	min-height: calc(var(--post-row-avatar) + 16px);
-}
-.post-row:not(.post-row--room) > .post-row-head {
-	position: relative;
-	height: auto;
-	min-height: var(--post-row-head-line);
-	padding-left: var(--post-row-indent);
-}
-.post-row:not(.post-row--room) > .post-row-head > .post-row-avatar {
-	position: absolute;
-	top: 0;
-	left: 0;
 }
 .post-row:not(.post-row--room) .post-row-avatar :global(.avatar) {
 	font-size: 14px;
@@ -482,17 +473,13 @@ function handleKeydown(event: KeyboardEvent) {
 .post-row--thread > .post-row-upper::before {
 	content: "";
 	position: absolute;
-	top: 4px;
+	/* 名前の行より下にはみ出したアイコンのすぐ下から引く */
+	top: calc(var(--post-row-avatar) - var(--post-row-head-line) + 4px);
 	/* 返信の一覧の上の余白（6px）まで届かせる */
 	bottom: -6px;
 	left: var(--post-thread-x);
 	border-left: var(--post-thread-line);
 }
-/* タイムラインの行は、名前の行より下にはみ出したアイコンのすぐ下から引く */
-.post-row:not(.post-row--room):not(.post-row--join-previous).post-row--thread > .post-row-upper::before {
-	top: calc(var(--post-row-avatar) - var(--post-row-head-line) + 4px);
-}
-
 /* Text and like share the second line; the like stays pinned to the right edge. */
 .post-row-main {
 	display: flex;
@@ -517,9 +504,17 @@ function handleKeydown(event: KeyboardEvent) {
 }
 /* Fixed width so a growing like count never squeezes the text column. */
 .post-row-main :global(.post-footer-like) {
+	/* 名前の行と本文の 1 行目を合わせた高さの中央に置く（名前の行の半分だけ上げる）。
+	   行全体の中央にはしない（本文が長い行や画像のある行で下がり、行ごとに高さが変わる） */
+	position: relative;
+	top: calc(var(--post-row-head-line) / -2);
 	flex-shrink: 0;
 	justify-content: flex-end;
 	width: 56px;
+}
+/* 上げたいいねの下に、長い名前がもぐり込まないようにする（開いている間も同じ幅を空けて、名前が動かないようにする） */
+.post-row--room > .post-row-head {
+	padding-right: 56px;
 }
 .post-row-main :global(.post-footer-like > :first-child) {
 	margin: 0;
@@ -529,6 +524,8 @@ function handleKeydown(event: KeyboardEvent) {
 }
 .post-row-main :global(.reaction-count-static) {
 	min-width: 0;
+	/* 本文の 1 行（24px）と同じ高さにして、いいねが行を高くしないようにする */
+	height: 24px;
 	font-size: 11px;
 	font-variant-numeric: tabular-nums;
 }
@@ -537,12 +534,12 @@ function handleKeydown(event: KeyboardEvent) {
 	flex-shrink: 0;
 	width: 56px;
 }
-/* 右端に 32px の列を取り、その中央に置く */
+/* 右端に 32px の列を取り、その中央に置く。押せる範囲は本文の 1 行（24px）から上下にはみ出させる */
 .post-row-main :global(.post-like-btn) {
 	width: 26px;
 	height: 26px;
 	min-height: 0;
-	margin: 0 4px 0 0;
+	margin: -1px 4px -1px 0;
 	padding: 4.5px;
 	justify-content: center;
 }
@@ -682,32 +679,34 @@ function handleKeydown(event: KeyboardEvent) {
 	margin-block: -6px;
 }
 
-/* 連投のまとまり（Discord 風）: 続きの行はアイコンと名前を出さず、本文だけを前の行に寄せる */
-.post-row--join-next {
-	padding-bottom: 2px;
-	border-bottom-color: transparent;
-}
-.post-row--join-previous {
-	min-height: 0;
-	padding-top: 2px;
-}
 /* 実況ルームは投稿の間に線を引かない（Discord と同じ）。人が変わるところはアイコンと名前の行で分かるので、
    行の上下の余白だけで区切る。横線は放送枠の区切りだけの意味にする */
 .post-row--room {
 	border-bottom-color: transparent;
 }
-/* 場所は残したまま隠す（本文の幅が変わらないように） */
-.post-row--quiet-like:not(:hover):not(:focus-within):not(.post-row--selected)
-	.post-row-main
-	:global(.post-footer-like) {
-	visibility: hidden;
+/* まだ付いていないいいねは薄くする（どの行にも出るので、並んでも重く見えないように）。重ねたときの色はそのまま。
+   地の色との明るさの比は 3:1 以上を保つ（ダークは 60%、ライトは 78% でそれぞれ約 3.4:1・3.1:1） */
+.post-row--no-likes .post-row-main :global(.post-like-btn:not(:disabled):not(:hover)) {
+	color: color-mix(in srgb, var(--color-text-muted) 60%, transparent);
+}
+:global([data-theme="light"]) .post-row--no-likes .post-row-main :global(.post-like-btn:not(:disabled):not(:hover)) {
+	color: color-mix(in srgb, var(--color-text-muted) 78%, transparent);
+}
+/* 実況ルームの閉じた行の「2件の返信」。時刻などの添え書きと同じ、薄い色の小さな文字 */
+.post-row-reply-count {
+	margin: 0;
+	padding-top: 2px;
+	color: var(--color-text-muted);
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 18px;
 }
 
 /* Keep 40px touch targets without pushing the head and text lines apart. */
 @media (max-width: 960px) {
 	.post-row-main :global(.post-like-btn) {
 		height: 40px;
-		margin-block: -6px;
+		margin-block: -8px;
 	}
 	.post-row-main :global(.post-like-btn) {
 		margin-left: 0;
@@ -726,8 +725,6 @@ function handleKeydown(event: KeyboardEvent) {
 	.post-row-head {
 		flex-wrap: wrap;
 		row-gap: 0;
-		height: auto;
-		min-height: var(--post-row-avatar);
 	}
 	.post-row-room {
 		order: 1;
