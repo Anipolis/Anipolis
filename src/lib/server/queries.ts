@@ -1834,14 +1834,6 @@ function toEvent(raw: EventRow): Event {
 // フォロー クエリ
 // ================================================================
 
-type FollowCountsRpc = (
-	name: "get_follow_counts",
-	args: { p_profile_id: string },
-) => PromiseLike<{
-	data: { followers: number; following: number }[] | null;
-	error: { message: string } | null;
-}>;
-
 /**
  * 指定ユーザーのフォロワー数・フォロー中数を返す。
  * follows を直接数えない。読める行は「一覧を見てよい相手」の分だけなので（migration 236）、
@@ -1851,9 +1843,7 @@ export async function getFollowCounts(
 	supabase: SupabaseClient<Database>,
 	profileId: string,
 ): Promise<{ followers: number; following: number }> {
-	const { data, error } = await (supabase.rpc as unknown as FollowCountsRpc)("get_follow_counts", {
-		p_profile_id: profileId,
-	});
+	const { data, error } = await supabase.rpc("get_follow_counts", { p_profile_id: profileId });
 	if (error) logQueryFailure("getFollowCounts", error);
 	const row = data?.[0];
 	return { followers: Number(row?.followers ?? 0), following: Number(row?.following ?? 0) };

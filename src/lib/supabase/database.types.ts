@@ -3885,6 +3885,10 @@ export type Database = {
 				Args: { entry_id: string };
 				Returns: boolean;
 			};
+			can_view_follow_lists: {
+				Args: { p_profile_id: string };
+				Returns: boolean;
+			};
 			can_view_post: { Args: { target_post_id: string }; Returns: boolean };
 			can_view_profile_content: {
 				Args: { profile_id: string };
@@ -4037,6 +4041,13 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: {
 					user_id: string;
+				}[];
+			};
+			get_follow_counts: {
+				Args: { p_profile_id: string };
+				Returns: {
+					followers: number;
+					following: number;
 				}[];
 			};
 			get_follow_suggestions: {
