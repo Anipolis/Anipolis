@@ -25,6 +25,6 @@ export const actions: Actions = {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { inviteMessage: "ログインが必要です" });
 
-		return resetPersonalInviteAction(supabase);
+		return resetPersonalInviteAction(supabase, user.id);
 	},
 };

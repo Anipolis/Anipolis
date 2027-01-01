@@ -117,7 +117,7 @@ coverage の床（閾値）の決め方と、壊れると利用者に害が出�
 |---|---|---|
 | 招待コードの確認・使用（`validateInviteCode`・`redeemInviteCode`）: service role で呼ぶ、形の合わない入力は DB に問い合わせない、二段階認証のコード待ちでは使わない、使えないときの理由 | `lib/server/invites.test.ts` | |
 | 招待コードの確認・償還の RPC（`check_invite_code`・`redeem_invite_for_user`・`redeem_invite`）は service role だけが呼べる（Supabase の API を直接呼ぶ総当たりを防ぐ）、発行するコードは 32 桁（docs/invites.md） | `invite-server-side-redeem-migration`・`invite-rpc-server-only-migration`（SQL の文面） | |
-| 個人の招待リンク（`ensurePersonalInvite`・`resetPersonalInviteAction`・`getMyInvitees`・`getInviteInviter`）: 作れない理由の見分け、上限に届いたか、招待した人の並び順、読めなかったときに「まだいません」と見せない、招待した人の名前は service role で引く | `lib/server/invites.test.ts` | 設定の「招待」の画面・action は未テスト（ステージングで確認） |
+| 個人の招待リンク（`ensurePersonalInvite`・`resetPersonalInviteAction`・`getMyInvitees`・`getInviteInviter`）: 作れない理由の見分け、上限に届いたか、作り直しで前の作りのコードも失効させる（管理者のコードは触らない）、招待した人の並び順、読めなかったときに「まだいません」と見せない、招待した人の名前は service role で引く | `lib/server/invites.test.ts` | 設定の「招待」の画面・action は未テスト（ステージングで確認） |
 | 個人の招待リンクの DB 側（1人1本、作れる人の条件、新しく作る本数の上限（今のリンクが無くても数える）、招待した人は自分の分だけ、発行者が制限中の招待は使えない、名前を引く関数は service role だけ） | `personal-invite-link-migration`（SQL の文面） | 振る舞いはステージングで確認 |
 | 招待リンクで来た人は「アカウント作成」から始める。誰からの招待かは、確かめ終えたコードにだけ引く | `routes/auth/invite-check-limit.test.ts` | |
 | `/auth` の表示での招待コードの確認は、IP 単位で 5 分に 30 回まで | `routes/auth/invite-check-limit.test.ts` | 「次へ」・登録・ログインの form action の制限は未テスト |
