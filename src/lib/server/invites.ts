@@ -201,20 +201,6 @@ export async function resetPersonalInviteAction(supabase: SupabaseClient<Databas
 	return { inviteReset: true };
 }
 
-/**
- * 自分の招待（今のリンク・作り直す前のリンク・前の作りのコード）で参加した人数。読めなかったときは null。
- * 誰が参加したかは、招待した側に見せない。リンクは公開の場にも貼れるので、そこから登録した人のアカウントが
- * 貼った人に黙って伝わらないようにする（migration 240）。
- */
-export async function getMyInviteCount(supabase: SupabaseClient<Database>, userId: string): Promise<number | null> {
-	const { data, error } = await supabase.from("invites").select("use_count").eq("created_by", userId);
-	if (error) {
-		console.error("getMyInviteCount error:", error);
-		return null;
-	}
-	return (data ?? []).reduce((sum, invite) => sum + invite.use_count, 0);
-}
-
 export type InviteInviter = { username: string; display_name: string | null; avatar_url: string | null };
 
 /**

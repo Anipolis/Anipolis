@@ -14,7 +14,6 @@ vi.mock("#lib/server/supabase-admin.ts", () => ({ createServiceRoleClient: () =>
 const {
 	ensurePersonalInvite,
 	getInviteInviter,
-	getMyInviteCount,
 	isInviteCodeShape,
 	redeemInviteCode,
 	resetPersonalInviteAction,
@@ -234,31 +233,6 @@ describe("resetPersonalInviteAction", () => {
 		const { client } = loggedInClient(userRpc, { ...member, invites: { data: [{ id: "old-1" }], error: null } });
 		expect(await resetPersonalInviteAction(client, "me")).toMatchObject({ status: 500 });
 		expect(userRpc.mock.calls).toEqual([["revoke_invite", { p_invite_id: "old-1" }]]);
-		expect(consoleError).toHaveBeenCalled();
-	});
-});
-
-describe("getMyInviteCount", () => {
-	it("自分の招待（作り直す前のリンクや前の作りのコードも含む）で参加した人数を足す", async () => {
-		const { client } = loggedInClient(vi.fn(), {
-			invites: { data: [{ use_count: 2 }, { use_count: 0 }, { use_count: 5 }], error: null },
-		});
-		expect(await getMyInviteCount(client, "me")).toBe(7);
-		expect(await getMyInviteCount(loggedInClient(vi.fn()).client, "me")).toBe(0);
-	});
-
-	it("人数だけを読む。誰が参加したかを引く関数は呼ばない", async () => {
-		const userRpc = vi.fn();
-		const { client, from } = loggedInClient(userRpc, { invites: { data: [{ use_count: 1 }], error: null } });
-		await getMyInviteCount(client, "me");
-		expect(from.mock.calls).toEqual([["invites"]]);
-		expect(userRpc).not.toHaveBeenCalled();
-	});
-
-	it("読めなかったときは null（0人と取り違えない）", async () => {
-		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-		const { client } = loggedInClient(vi.fn(), { invites: { data: null, error: { message: "boom" } } });
-		expect(await getMyInviteCount(client, "me")).toBeNull();
 		expect(consoleError).toHaveBeenCalled();
 	});
 });

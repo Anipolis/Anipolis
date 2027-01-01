@@ -2085,6 +2085,31 @@ export async function getInvites(
 	return (data ?? []) as InviteRow[];
 }
 
+/**
+ * 自分の招待（今のリンク・作り直す前のリンク・前の作りのコード）で参加した人数。読めなかったときは null。
+ * 誰が参加したかは、招待した側に見せない。リンクは公開の場にも貼れるので、そこから登録した人のアカウントが
+ * 貼った人に黙って伝わらないようにする（migration 240）。
+ *
+ * 使われた招待の行だけを、取得上限（max_rows）を超えても最後まで読んで足す。作り直しを重ねると
+ * 失効したリンクの行がたまるので、1回の取得で返った分だけを足すと少なく数える。
+ */
+export async function getMyInviteCount(supabase: SupabaseClient<Database>, userId: string): Promise<number | null> {
+	const { rows, error } = await fetchAllPages<{ use_count: number }>((from, to) =>
+		supabase
+			.from("invites")
+			.select("use_count")
+			.eq("created_by", userId)
+			.gt("use_count", 0)
+			.order("id")
+			.range(from, to),
+	);
+	if (error) {
+		console.error("getMyInviteCount error:", error);
+		return null;
+	}
+	return rows.reduce((sum, invite) => sum + invite.use_count, 0);
+}
+
 export type InviteWithCreator = InviteRow & { created_by_username: string | null };
 
 /**

@@ -1,10 +1,6 @@
 import { fail } from "@sveltejs/kit";
-import {
-	ensurePersonalInvite,
-	getMyInviteCount,
-	personalInviteFailureMessage,
-	resetPersonalInviteAction,
-} from "#lib/server/invites.ts";
+import { ensurePersonalInvite, personalInviteFailureMessage, resetPersonalInviteAction } from "#lib/server/invites.ts";
+import { getMyInviteCount } from "#lib/server/queries.ts";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
