@@ -64,6 +64,41 @@ describe("getNotificationPage（#249）", () => {
 		expect(calls.some((c) => c.method === "or" || c.method === "lte")).toBe(false);
 	});
 
+	it("推薦された作品は「種類・時期」を、いいねされたアクティビティはそのときのスコアを付けて返す", async () => {
+		const recommended = {
+			...row(0),
+			type: "anime_recommendation",
+			post_id: null,
+			post: null,
+			anime_recommendation_id: UUID(1),
+			recommendation: {
+				anime_id: 7,
+				anime: { title: "作品A", cover_url: null, type: "TV", season: "2026-spring" },
+			},
+		};
+		const liked = {
+			...row(1),
+			type: "activity_like",
+			post_id: null,
+			post: null,
+			activity_id: UUID(2),
+			activity: { status: "completed", score: 8, anime: { id: 9, title: "作品B", cover_url: null } },
+		};
+		const { client } = fakeSupabase({ data: [recommended, liked, row(2)], error: null });
+		const { notifications } = await getNotificationPage(client, "me");
+		expect(notifications[0]).toMatchObject({
+			recommendation_anime_id: "7",
+			recommendation_anime_meta: "TV・2026年春",
+		});
+		expect(notifications[1]).toMatchObject({
+			activity_anime_id: "9",
+			activity_status: "completed",
+			activity_score: 8,
+		});
+		// 作品もアクティビティも付かない通知は、空とスコアなし
+		expect(notifications[2]).toMatchObject({ recommendation_anime_meta: "", activity_score: null });
+	});
+
 	it("0件なら空で、続きは無い", async () => {
 		const { client } = fakeSupabase({ data: [], error: null });
 		expect(await getNotificationPage(client, "me")).toEqual({ notifications: [], nextCursor: null });

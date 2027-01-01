@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { isActivityStatus, type MylistActivity } from "#lib/activity.ts";
+import { animeCardMeta } from "#lib/anime-labels.ts";
 import { groupGenreFilters, translateAnimeGenres } from "#lib/anime-vocabulary.ts";
 import { computeBroadcastStatus } from "#lib/broadcast-status.ts";
 import { type CollectionKind, type CollectionMembership, isCollectionKind } from "#lib/collections.ts";
@@ -78,7 +79,7 @@ type NotificationPost = {
 
 type NotificationRecommendation = {
 	anime_id: number | null;
-	anime: { title: string | null; cover_url: string | null } | null;
+	anime: { title: string | null; cover_url: string | null; type: string | null; season: string | null } | null;
 };
 
 type NotificationBroadcastAnime = {
@@ -89,7 +90,7 @@ type NotificationBroadcastAnime = {
 
 type NotificationEvent = { id: string; title: string };
 
-type NotificationActivity = { status: string; anime: NotificationBroadcastAnime | null };
+type NotificationActivity = { status: string; score: number | null; anime: NotificationBroadcastAnime | null };
 
 type NotificationRow = {
 	id: string;
@@ -875,7 +876,9 @@ export async function getNotificationPage(
                 anime_id,
                 anime:anime_recommendations_anime_id_fkey (
                     title,
-                    cover_url
+                    cover_url,
+                    type,
+                    season
                 )
             ),
             broadcast_anime:anime!notifications_broadcast_anime_id_fkey (
@@ -889,6 +892,7 @@ export async function getNotificationPage(
             ),
             activity:mylist_activities!notifications_activity_id_fkey (
                 status,
+                score,
                 anime:anime!mylist_activities_anime_id_fkey (
                     id,
                     title,
@@ -1034,12 +1038,14 @@ function toNotification(row: NotificationRow): Notification {
 		recommendation_anime_id: recommendation?.anime_id != null ? String(recommendation.anime_id) : null,
 		recommendation_anime_title: recommendation?.anime?.title ?? null,
 		recommendation_anime_cover_url: recommendation?.anime?.cover_url ?? null,
+		recommendation_anime_meta: recommendation?.anime ? animeCardMeta(recommendation.anime) : "",
 		broadcast_anime_title: broadcastAnime?.title ?? null,
 		broadcast_anime_cover_url: broadcastAnime?.cover_url ?? null,
 		event_id: row.event_id,
 		event_title: event?.title ?? null,
 		activity_id: row.activity_id,
 		activity_status: isActivityStatus(activity?.status) ? activity.status : null,
+		activity_score: activity?.score ?? null,
 		activity_anime_id: activity?.anime ? String(activity.anime.id) : null,
 		activity_anime_title: activity?.anime?.title ?? null,
 		activity_anime_cover_url: activity?.anime?.cover_url ?? null,

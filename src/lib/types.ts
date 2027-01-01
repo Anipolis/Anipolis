@@ -205,6 +205,8 @@ export interface Notification {
 	recommendation_anime_id: string | null;
 	recommendation_anime_title: string | null;
 	recommendation_anime_cover_url: string | null;
+	/** 推薦された作品の「TV・2026年春」（分からなければ空） */
+	recommendation_anime_meta: string;
 	broadcast_anime_title: string | null;
 	broadcast_anime_cover_url: string | null;
 	event_id: string | null;
@@ -212,6 +214,8 @@ export interface Notification {
 	/** アクティビティへのいいね（181）: いいねされた記録の作品とステータス */
 	activity_id: string | null;
 	activity_status: ActivityStatus | null;
+	/** いいねされた記録のスコア（付けていなければ null） */
+	activity_score: number | null;
 	activity_anime_id: string | null;
 	activity_anime_title: string | null;
 	activity_anime_cover_url: string | null;
