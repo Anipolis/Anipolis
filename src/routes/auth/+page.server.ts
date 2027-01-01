@@ -4,6 +4,7 @@ import { grantBetaAccess, isBetaGateEnabled, isBetaMember } from "#lib/server/di
 import {
 	clearInviteCodeCookie,
 	getInviteCodeCookie,
+	getInviteInviter,
 	inviteRedeemErrorMessage,
 	redeemInviteCode,
 	setInviteCodeCookie,
@@ -36,7 +37,14 @@ export const load: PageServerLoad = async (event) => {
 	const { user } = await safeGetSession();
 	const next = getSafeNext(url.searchParams.get("next"));
 	const rawMode = url.searchParams.get("mode");
-	const mode = rawMode === "register" ? "register" : rawMode === "add_account" ? "add_account" : "login";
+	// 招待リンク（/auth?invite=CODE）で来た人は、まだアカウントが無いことが多い。タブを選んでいなければ
+	// 「アカウント作成」から始める（「〇〇さんから招待されました」もこのタブに出る）
+	const mode =
+		rawMode === "register" || (rawMode === null && url.searchParams.has("invite"))
+			? "register"
+			: rawMode === "add_account"
+				? "add_account"
+				: "login";
 
 	// add_account はログイン済みユーザーのみアクセス可
 	if (mode === "add_account" && !user) redirect(303, "/auth?mode=login");
@@ -88,12 +96,17 @@ export const load: PageServerLoad = async (event) => {
 		setInviteCodeCookie(cookies, queryInviteCode);
 	}
 
+	// 個人の招待リンクなら、誰からの招待かを出す。確かめ終えたコードにだけ引くので、
+	// 上の回数制限の外でコードの当たり判定には使えない
+	const inviter = betaGateEnabled && inviteCodeValid ? await getInviteInviter(inviteCode) : null;
+
 	return {
 		mode,
 		next,
 		betaGateEnabled,
 		inviteCode,
 		inviteCodeValid,
+		inviter,
 		passkeyEnabled: isPasskeyEnabled(),
 		// この端末で前回ログインに使った方法（ボタンに「前回のログイン」と出す）
 		lastLoginMethod: getLastLoginMethod(cookies),

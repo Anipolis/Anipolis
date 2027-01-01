@@ -1,9 +1,16 @@
 <script lang="ts">
 import { enhance } from "#lib/enhance.ts";
 import { formatRelativeTime } from "#lib/utils/format.ts";
+import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
+
+let creating = $state(false);
+
+function inviteUrl(code: string): string {
+	return `${page.url.origin}/auth?invite=${code}`;
+}
 
 function inviteStatus(invite: (typeof data.invites)[number]): { label: string; active: boolean } {
 	if (invite.revoked_at) return { label: "失効済み", active: false };
@@ -26,9 +33,47 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 		</div>
 	</header>
 
-	{#if form && "inviteMessage" in form}
+	{#if form && "inviteMessage" in form && !("inviteSuccess" in form)}
 		<div class="flash-error" role="alert">{form.inviteMessage}</div>
 	{/if}
+
+	{#if form && "inviteSuccess" in form && form.inviteSuccess}
+		<div class="flash-success invite-created">
+			招待コードを発行しました: <strong>{form.inviteCode}</strong>
+			<br>
+			<a href={inviteUrl(form.inviteCode)}>{inviteUrl(form.inviteCode)}</a>
+		</div>
+	{/if}
+
+	<!-- 回数と期限を決めた招待コード（イベント用など）。利用者の招待は1人1本のリンクで、ここでは作らない -->
+	<form
+		method="POST"
+		action="?/create"
+		class="invite-create"
+		use:enhance={() => {
+			creating = true;
+			return async ({ update }) => {
+				creating = false;
+				await update();
+			};
+		}}
+	>
+		<h2 class="invite-create-title">招待コードを発行</h2>
+		<div class="invite-create-fields">
+			<div class="field">
+				<label for="invite-max-uses" class="field-label">使用回数</label>
+				<input id="invite-max-uses" name="max_uses" type="number" min="1" value="10" class="field-input">
+			</div>
+			<div class="field">
+				<label for="invite-expires-at" class="field-label">有効期限（任意）</label>
+				<input id="invite-expires-at" name="expires_at" type="date" class="field-input">
+				<p class="field-hint">未指定の場合は無期限になります</p>
+			</div>
+		</div>
+		<button type="submit" class="btn btn-primary" disabled={creating}>
+			{creating ? "発行中…" : "招待コードを発行"}
+		</button>
+	</form>
 
 	{#if data.invites.length === 0}
 		<p class="empty">発行された招待コードはありません。</p>
@@ -38,6 +83,7 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 				<thead>
 					<tr>
 						<th>コード</th>
+						<th>種類</th>
 						<th>発行者</th>
 						<th>状態</th>
 						<th>使用回数</th>
@@ -51,6 +97,7 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 						{@const inviteState = inviteStatus(invite)}
 						<tr>
 							<td><code>{invite.code}</code></td>
+							<td>{invite.is_personal ? "個人のリンク" : "コード"}</td>
 							<td>
 								{#if invite.created_by_username}
 									<a href="/{invite.created_by_username}">@{invite.created_by_username}</a>
@@ -85,6 +132,34 @@ function inviteStatus(invite: (typeof data.invites)[number]): { label: string; a
 </div>
 
 <style>
+.invite-create {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 12px;
+	margin-bottom: 28px;
+	padding: 16px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+}
+
+.invite-create-title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+.invite-create-fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+}
+
+/* コードは 32 桁あるので、狭い画面では途中で折り返す（リンクも同じ） */
+.invite-created {
+	overflow-wrap: anywhere;
+}
+
 .list-page {
 	width: min(1040px, calc(100% - 32px));
 	margin: 0 auto;

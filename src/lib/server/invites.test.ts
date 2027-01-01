@@ -11,7 +11,15 @@ vi.mock("$app/env/private", () => ({
 }));
 vi.mock("#lib/server/supabase-admin.ts", () => ({ createServiceRoleClient: () => ({ rpc }) }));
 
-const { isInviteCodeShape, redeemInviteCode, validateInviteCode } = await import("./invites");
+const {
+	ensurePersonalInvite,
+	getInviteInviter,
+	getMyInvitees,
+	isInviteCodeShape,
+	redeemInviteCode,
+	resetPersonalInviteAction,
+	validateInviteCode,
+} = await import("./invites");
 
 /** ログインした本人のクライアント（二段階認証の判定にだけ使われる） */
 function userClient(
@@ -105,5 +113,161 @@ describe("redeemInviteCode", () => {
 		rpc.mockResolvedValueOnce({ data: null, error: null });
 		const verified = userClient({ currentLevel: "aal2", nextLevel: "aal2" });
 		expect(await redeemInviteCode(verified, "user-1", "CODE1")).toEqual({ success: true });
+	});
+});
+
+/** 利用者のログインのクライアント。rpc と、表ごとに決めた読み取りの結果を返す */
+function loggedInClient(
+	userRpc: ReturnType<typeof vi.fn>,
+	tables: Record<string, { data: unknown; error: { message: string } | null }> = {},
+) {
+	const from = vi.fn((table: string) => {
+		const result = tables[table] ?? { data: [], error: null };
+		const query = {
+			select: () => query,
+			eq: () => query,
+			in: () => query,
+			// biome-ignore lint/suspicious/noThenProperty: Supabase のクエリと同じく await できる形にする
+			then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
+		};
+		return query;
+	});
+	return { client: { rpc: userRpc, from } as never, from };
+}
+
+describe("ensurePersonalInvite", () => {
+	it("自分のリンクを利用者のクライアントで取り、上限に届いたかを返す", async () => {
+		const userRpc = vi
+			.fn()
+			.mockResolvedValueOnce({ data: [{ code: "ABC", use_count: 3, max_uses: 100 }], error: null });
+		const { client } = loggedInClient(userRpc);
+		expect(await ensurePersonalInvite(client)).toEqual({ ok: true, code: "ABC", full: false });
+		expect(userRpc).toHaveBeenCalledWith("ensure_personal_invite", { p_reset: false });
+
+		userRpc.mockResolvedValueOnce({ data: [{ code: "ABC", use_count: 100, max_uses: 100 }], error: null });
+		expect(await ensurePersonalInvite(client)).toEqual({ ok: true, code: "ABC", full: true });
+	});
+
+	it("作れない理由を見分ける。知らない失敗は failed にする", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const userRpc = vi.fn();
+		const { client } = loggedInClient(userRpc);
+		const cases = [
+			["INVITE_ACCOUNT_RESTRICTED", "restricted"],
+			["INVITE_FORBIDDEN", "forbidden"],
+			["INVITE_RESET_LIMIT", "reset_limit"],
+			[undefined, "failed"],
+		] as const;
+		for (const [details, reason] of cases) {
+			userRpc.mockResolvedValueOnce({ data: null, error: { message: "x", details } });
+			expect(await ensurePersonalInvite(client)).toEqual({ ok: false, reason });
+		}
+		// 行が返らなかったときも、リンクがあるものとして扱わない
+		userRpc.mockResolvedValueOnce({ data: [], error: null });
+		expect(await ensurePersonalInvite(client)).toEqual({ ok: false, reason: "failed" });
+		expect(consoleError).toHaveBeenCalled();
+	});
+});
+
+describe("resetPersonalInviteAction", () => {
+	it("作り直しを頼み、できなかったら理由を返す", async () => {
+		const userRpc = vi
+			.fn()
+			.mockResolvedValueOnce({ data: [{ code: "NEW", use_count: 0, max_uses: 100 }], error: null });
+		const { client } = loggedInClient(userRpc);
+		expect(await resetPersonalInviteAction(client)).toEqual({ inviteReset: true });
+		expect(userRpc).toHaveBeenCalledWith("ensure_personal_invite", { p_reset: true });
+
+		userRpc.mockResolvedValueOnce({ data: null, error: { message: "x", details: "INVITE_RESET_LIMIT" } });
+		expect(await resetPersonalInviteAction(client)).toMatchObject({
+			status: 429,
+			data: { inviteMessage: expect.stringContaining("上限") },
+		});
+		userRpc.mockResolvedValueOnce({ data: null, error: { message: "x", details: "INVITE_ACCOUNT_RESTRICTED" } });
+		expect(await resetPersonalInviteAction(client)).toMatchObject({ status: 403 });
+	});
+});
+
+describe("getMyInvitees", () => {
+	it("参加した順（新しい順）のまま並べ、プロフィールを読めなかった人は並べない", async () => {
+		const userRpc = vi.fn().mockResolvedValueOnce({
+			data: [
+				{ user_id: "new", redeemed_at: "2027-01-02T00:00:00Z", total: 3 },
+				{ user_id: "gone", redeemed_at: "2027-01-01T12:00:00Z", total: 3 },
+				{ user_id: "old", redeemed_at: "2027-01-01T00:00:00Z", total: 3 },
+			],
+			error: null,
+		});
+		const { client } = loggedInClient(userRpc, {
+			profiles: {
+				data: [
+					{ id: "old", username: "old", display_name: null, avatar_url: null, bio: null },
+					{ id: "new", username: "new", display_name: "New", avatar_url: null, bio: "hi" },
+				],
+				error: null,
+			},
+			follows: { data: [{ following_id: "new" }], error: null },
+			follow_requests: { data: [], error: null },
+		});
+		const list = await getMyInvitees(client, "me");
+		expect(list.failed).toBe(false);
+		expect(list.total).toBe(3);
+		expect(list.users.map((user) => [user.id, user.follow_state])).toEqual([
+			["new", "followed"],
+			["old", "none"],
+		]);
+	});
+
+	it("まだ誰もいないときは、プロフィールを読みに行かない", async () => {
+		const userRpc = vi.fn().mockResolvedValueOnce({ data: [], error: null });
+		const { client, from } = loggedInClient(userRpc);
+		expect(await getMyInvitees(client, "me")).toEqual({ users: [], total: 0, failed: false });
+		expect(from).not.toHaveBeenCalled();
+	});
+
+	it("読めなかったときは failed を立てる（「まだいません」と見せない）", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		const userRpc = vi.fn().mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+		expect((await getMyInvitees(loggedInClient(userRpc).client, "me")).failed).toBe(true);
+
+		userRpc.mockResolvedValueOnce({
+			data: [{ user_id: "a", redeemed_at: "2027-01-01T00:00:00Z", total: 1 }],
+			error: null,
+		});
+		const broken = loggedInClient(userRpc, { profiles: { data: null, error: { message: "boom" } } });
+		expect((await getMyInvitees(broken.client, "me")).failed).toBe(true);
+		expect(consoleError).toHaveBeenCalled();
+	});
+});
+
+describe("getInviteInviter", () => {
+	beforeEach(() => {
+		rpc.mockReset();
+	});
+
+	it("service role で get_invite_inviter を呼び、持ち主がいればその人を返す", async () => {
+		rpc.mockResolvedValueOnce({
+			data: [{ username: "alice", display_name: "ありす", avatar_url: null }],
+			error: null,
+		});
+		expect(await getInviteInviter(" ABCDEF1234 ")).toEqual({
+			username: "alice",
+			display_name: "ありす",
+			avatar_url: null,
+		});
+		expect(rpc).toHaveBeenCalledWith("get_invite_inviter", { p_code: "ABCDEF1234" });
+	});
+
+	it("管理者のコード・使えないコード・失敗のときは null。コードの形でなければ問い合わせない", async () => {
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		rpc.mockResolvedValueOnce({ data: [], error: null });
+		expect(await getInviteInviter("ABCDEF1234")).toBeNull();
+		rpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+		expect(await getInviteInviter("ABCDEF1234")).toBeNull();
+		expect(consoleError).toHaveBeenCalled();
+
+		rpc.mockClear();
+		expect(await getInviteInviter("ABC-123")).toBeNull();
+		expect(rpc).not.toHaveBeenCalled();
 	});
 });

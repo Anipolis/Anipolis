@@ -72,7 +72,7 @@ const sections = $derived.by((): Section[] => {
 				{ label: "ユーザー名", description: "ユーザー名を変更します", href: "/settings/account" },
 				{
 					label: "招待",
-					description: "招待コードを発行して他のユーザーを招待します",
+					description: "招待リンクを送って友だちを招待します",
 					href: "/settings/invites",
 				},
 				{

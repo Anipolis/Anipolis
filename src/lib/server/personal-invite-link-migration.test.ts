@@ -1,0 +1,88 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(
+	new URL("../../../supabase/migrations/238_personal_invite_link.sql", import.meta.url),
+	"utf8",
+);
+
+function functionBody(signature: string): string {
+	const start = migration.indexOf(`CREATE OR REPLACE FUNCTION public.${signature}`);
+	expect(start).toBeGreaterThanOrEqual(0);
+	const end = migration.indexOf("\n-- ------", start);
+	return migration.slice(start, end === -1 ? undefined : end);
+}
+
+describe("238: 1人1本の招待リンク", () => {
+	it("有効な個人のリンクは1人1本", () => {
+		expect(migration).toMatch(/ADD COLUMN IF NOT EXISTS is_personal boolean NOT NULL DEFAULT false;/);
+		expect(migration).toMatch(
+			/CREATE UNIQUE INDEX IF NOT EXISTS invites_one_personal_link_per_user_idx\s+ON public\.invites \(created_by\)\s+WHERE is_personal AND revoked_at IS NULL;/,
+		);
+	});
+
+	it("リンクを作れるのは、制限されていない参加者か管理者だけ（create_invite と同じ条件）", () => {
+		const body = functionBody("ensure_personal_invite(p_reset boolean DEFAULT false)");
+		expect(body).toMatch(/current_user_id uuid := auth\.uid\(\);/);
+		expect(body).toMatch(
+			/IF NOT public\.is_profile_active_for_writes\(current_user_id\) THEN\s+RAISE EXCEPTION 'account restricted' USING DETAIL = 'INVITE_ACCOUNT_RESTRICTED';/,
+		);
+		expect(body).toMatch(
+			/IF NOT public\.is_current_user_admin\(\) AND NOT caller_is_beta_member THEN[\s\S]*?USING DETAIL = 'INVITE_FORBIDDEN';/,
+		);
+		expect(migration).toMatch(
+			/REVOKE ALL ON FUNCTION public\.ensure_personal_invite\(boolean\) FROM PUBLIC, anon;/,
+		);
+	});
+
+	it("リンクは期限なし・100人まで。作り直しは前のリンクを失効させ、回数に上限がある", () => {
+		const body = functionBody("ensure_personal_invite(p_reset boolean DEFAULT false)");
+		expect(body).toMatch(
+			/pg_advisory_xact_lock\(hashtextextended\('personal_invite:' \|\| current_user_id::text, 0\)\)/,
+		);
+		expect(body).toMatch(/VALUES \(generated_code, current_user_id, 100, NULL, true\);/);
+		expect(body).toMatch(
+			/IF recent_link_count >= 10 THEN\s+RAISE EXCEPTION 'invite reset limit reached' USING DETAIL = 'INVITE_RESET_LIMIT';/,
+		);
+		// 上限を確かめてから失効させる（上限で止まったときに、今のリンクを失わせない）
+		expect(body.indexOf("INVITE_RESET_LIMIT")).toBeLessThan(body.indexOf("SET revoked_at = now()"));
+	});
+
+	it("招待した人の一覧は、自分の招待の分だけ。ブロックの関係にある相手は出さない", () => {
+		const body = functionBody("get_my_invitees()");
+		expect(body).toMatch(/SECURITY DEFINER/);
+		expect(body).toMatch(/WHERE i\.created_by = auth\.uid\(\)/);
+		expect(body).toMatch(/AND NOT public\.is_blocked_between\(auth\.uid\(\), r\.user_id\)/);
+		expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.get_my_invitees\(\) FROM PUBLIC, anon;/);
+	});
+
+	it("招待した人の名前を引けるのは service role だけ。使える個人のリンクの分だけ返す", () => {
+		const body = functionBody("get_invite_inviter(p_code text)");
+		expect(body).toMatch(/AND i\.is_personal\s+AND i\.revoked_at IS NULL\s+AND i\.use_count < i\.max_uses/);
+		expect(body).toMatch(/AND public\.is_profile_active_for_writes\(i\.created_by\);/);
+		expect(migration).toMatch(
+			/REVOKE ALL ON FUNCTION public\.get_invite_inviter\(text\) FROM PUBLIC, anon, authenticated;\s+GRANT EXECUTE ON FUNCTION public\.get_invite_inviter\(text\) TO service_role;/,
+		);
+	});
+
+	it("発行者が利用制限中の招待は、確認でも償還でも使えない。どちらも service role だけのまま", () => {
+		expect(functionBody("check_invite_code(p_code text)")).toMatch(
+			/AND public\.is_profile_active_for_writes\(i\.created_by\)/,
+		);
+		const redeem = functionBody("redeem_invite_for_user(p_user_id uuid, p_code text)");
+		expect(redeem).toMatch(
+			/IF NOT public\.is_profile_active_for_writes\(target_invite\.created_by\) THEN\s+RAISE EXCEPTION 'invite invalid' USING DETAIL = 'INVITE_INVALID';/,
+		);
+		// 制限の確認は、行をロックして読んだあと・使用回数を増やす前
+		expect(redeem.indexOf("FOR UPDATE")).toBeLessThan(redeem.indexOf("is_profile_active_for_writes"));
+		expect(redeem.indexOf("is_profile_active_for_writes")).toBeLessThan(
+			redeem.indexOf("SET use_count = use_count + 1"),
+		);
+		expect(migration).toMatch(
+			/REVOKE ALL ON FUNCTION public\.check_invite_code\(text\) FROM PUBLIC, anon, authenticated;/,
+		);
+		expect(migration).toMatch(
+			/REVOKE ALL ON FUNCTION public\.redeem_invite_for_user\(uuid, text\) FROM PUBLIC, anon, authenticated;/,
+		);
+	});
+});

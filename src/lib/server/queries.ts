@@ -2059,6 +2059,8 @@ export type InviteRow = {
 	expires_at: string | null;
 	revoked_at: string | null;
 	created_at: string;
+	/** 個人の招待リンク（1人1本、migration 238）。false は回数と期限を決めて発行した招待コード */
+	is_personal: boolean;
 };
 
 /**

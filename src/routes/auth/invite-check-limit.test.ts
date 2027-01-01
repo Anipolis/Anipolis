@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const validateInviteCode = vi.fn();
+const getInviteInviter = vi.fn();
 const setInviteCodeCookie = vi.fn();
 let cookieCode: string | null = null;
 
@@ -14,6 +15,7 @@ vi.mock("#lib/server/discord.ts", () => ({
 vi.mock("#lib/server/invites.ts", () => ({
 	clearInviteCodeCookie: vi.fn(),
 	getInviteCodeCookie: () => cookieCode,
+	getInviteInviter: (...args: unknown[]) => getInviteInviter(...(args as [])),
 	inviteRedeemErrorMessage: vi.fn(),
 	redeemInviteCode: vi.fn(),
 	setInviteCodeCookie: (...args: unknown[]) => setInviteCodeCookie(...(args as [])),
@@ -33,12 +35,19 @@ async function open(search: string, ip: string) {
 		getClientAddress: () => ip,
 		locals: { safeGetSession: async () => ({ user: null, session: null }) },
 	};
-	return (await load(event as never)) as { inviteCode: string; inviteCodeValid: boolean };
+	return (await load(event as never)) as {
+		mode: string;
+		inviteCode: string;
+		inviteCodeValid: boolean;
+		inviter: { username: string } | null;
+	};
 }
 
 describe("/auth の表示での招待コードの確認", () => {
 	beforeEach(() => {
 		validateInviteCode.mockReset();
+		getInviteInviter.mockReset();
+		getInviteInviter.mockResolvedValue(null);
 		setInviteCodeCookie.mockClear();
 		cookieCode = null;
 	});
@@ -83,6 +92,25 @@ describe("/auth の表示での招待コードの確認", () => {
 		const limited = await open("", ip);
 		expect(limited.inviteCodeValid).toBe(false);
 		expect(validateInviteCode).toHaveBeenCalledTimes(30);
+	});
+
+	it("招待リンクで来た人は「アカウント作成」から始める。タブを選んでいれば、それに従う", async () => {
+		validateInviteCode.mockResolvedValue(true);
+		expect((await open("?invite=ABCDEF1234", "198.51.100.6")).mode).toBe("register");
+		expect((await open("?mode=login&invite=ABCDEF1234", "198.51.100.6")).mode).toBe("login");
+		expect((await open("", "198.51.100.6")).mode).toBe("login");
+	});
+
+	it("確かめ終えたコードにだけ、誰からの招待かを引く", async () => {
+		validateInviteCode.mockResolvedValue(false);
+		expect((await open("?invite=WRONG00001", "198.51.100.7")).inviter).toBeNull();
+		expect(getInviteInviter).not.toHaveBeenCalled();
+
+		validateInviteCode.mockResolvedValue(true);
+		getInviteInviter.mockResolvedValue({ username: "alice", display_name: "ありす", avatar_url: null });
+		const data = await open("?invite=ABCDEF1234", "198.51.100.7");
+		expect(getInviteInviter.mock.calls).toEqual([["ABCDEF1234"]]);
+		expect(data.inviter?.username).toBe("alice");
 	});
 
 	it("招待コードが無い表示は数えない", async () => {

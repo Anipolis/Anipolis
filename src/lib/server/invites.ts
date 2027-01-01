@@ -1,9 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Cookies } from "@sveltejs/kit";
+import { type Cookies, fail } from "@sveltejs/kit";
 import { getCookieSigningSecret, signCookiePayload, verifyCookieSignature } from "#lib/server/cookie-signing.ts";
 import { getAssuranceLevel, needsMfaChallenge } from "#lib/server/mfa.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
+import { attachFollowStates } from "#lib/server/user-rows.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
+import type { FollowState } from "#lib/types.ts";
 import { dev } from "$app/env";
 
 const inviteRedeemErrorMessages = {
@@ -83,6 +85,160 @@ export async function redeemInviteCode(
 		return { success: false, detail: getInviteRedeemErrorDetail(error) };
 	}
 	return { success: true };
+}
+
+// ----------------------------------------------------------------
+// 個人の招待リンク（migration 238）。1人に1本、期限なし。回数や期限は利用者に決めさせない。
+// ----------------------------------------------------------------
+
+// 238 の関数は、型を作り直すまで database.types.ts に無い。作り直したらこの型は消す
+type RpcError = { message: string; details?: unknown };
+type PersonalInviteRpc = (
+	name: "ensure_personal_invite",
+	args: { p_reset: boolean },
+) => PromiseLike<{ data: { code: string; use_count: number; max_uses: number }[] | null; error: RpcError | null }>;
+type InviteesRpc = (
+	name: "get_my_invitees",
+) => PromiseLike<{ data: { user_id: string; redeemed_at: string; total: number }[] | null; error: RpcError | null }>;
+type InviterRpc = (
+	name: "get_invite_inviter",
+	args: { p_code: string },
+) => PromiseLike<{ data: InviteInviter[] | null; error: RpcError | null }>;
+
+export type PersonalInviteFailure = "restricted" | "forbidden" | "reset_limit" | "failed";
+
+export type PersonalInviteResult =
+	| {
+			ok: true;
+			code: string;
+			/** 1本のリンクで入れる人数の上限に届いた（作り直せば続けられる） */
+			full: boolean;
+	  }
+	| { ok: false; reason: PersonalInviteFailure };
+
+const personalInviteFailureMessages: Record<PersonalInviteFailure, string> = {
+	restricted: "このアカウントは制限中のため、招待できません",
+	forbidden: "このアカウントでは招待できません",
+	reset_limit: "リンクを作り直せる回数の上限に達しました。時間をおいてお試しください",
+	failed: "招待リンクを読み込めませんでした。時間をおいて開き直してください",
+};
+
+export function personalInviteFailureMessage(reason: PersonalInviteFailure): string {
+	return personalInviteFailureMessages[reason];
+}
+
+function personalInviteFailure(error: RpcError | null): PersonalInviteFailure {
+	if (error?.details === "INVITE_ACCOUNT_RESTRICTED") return "restricted";
+	if (error?.details === "INVITE_FORBIDDEN") return "forbidden";
+	if (error?.details === "INVITE_RESET_LIMIT") return "reset_limit";
+	return "failed";
+}
+
+/**
+ * 自分の招待リンクを返す。まだ無ければ作る。reset なら今のリンクを失効させて作り直す（前のリンクは使えなくなる）。
+ * 誰のリンクかは DB が auth.uid() で決めるので、利用者のログインのクライアントで呼ぶ。
+ */
+export async function ensurePersonalInvite(
+	supabase: SupabaseClient<Database>,
+	options: { reset?: boolean } = {},
+): Promise<PersonalInviteResult> {
+	const { data, error } = await (supabase.rpc as unknown as PersonalInviteRpc)("ensure_personal_invite", {
+		p_reset: options.reset === true,
+	});
+	const row = data?.[0];
+	if (error || !row) {
+		const reason = personalInviteFailure(error);
+		if (reason === "failed") console.error("ensure_personal_invite error:", error);
+		return { ok: false, reason };
+	}
+	return { ok: true, code: row.code, full: row.use_count >= row.max_uses };
+}
+
+export async function resetPersonalInviteAction(supabase: SupabaseClient<Database>) {
+	const result = await ensurePersonalInvite(supabase, { reset: true });
+	if (!result.ok) {
+		const status = result.reason === "failed" ? 500 : result.reason === "reset_limit" ? 429 : 403;
+		return fail(status, { inviteMessage: personalInviteFailureMessage(result.reason) });
+	}
+	return { inviteReset: true };
+}
+
+export type Invitee = {
+	id: string;
+	username: string;
+	display_name: string | null;
+	avatar_url: string | null;
+	bio: string | null;
+	follow_state: FollowState | null;
+};
+
+export type InviteeList = {
+	users: Invitee[];
+	/** 招待で参加した人数。一覧は新しい順に 200 人までなので、users より多いことがある */
+	total: number;
+	failed: boolean;
+};
+
+const INVITEE_PROFILE_CHUNK = 100;
+
+/**
+ * 自分の招待で参加した人を、新しい順に返す（人の一覧の行に使う形）。
+ * 読めなかったときは failed を立てる（「まだいません」と見せない）。
+ */
+export async function getMyInvitees(supabase: SupabaseClient<Database>, viewerId: string): Promise<InviteeList> {
+	const { data, error } = await (supabase.rpc as unknown as InviteesRpc)("get_my_invitees");
+	if (error) {
+		console.error("get_my_invitees error:", error);
+		return { users: [], total: 0, failed: true };
+	}
+	const rows = data ?? [];
+	if (rows.length === 0) return { users: [], total: 0, failed: false };
+
+	const ids = rows.map((row) => row.user_id);
+	const profiles = new Map<string, Omit<Invitee, "follow_state">>();
+	for (let i = 0; i < ids.length; i += INVITEE_PROFILE_CHUNK) {
+		const { data: part, error: profilesError } = await supabase
+			.from("profiles")
+			.select("id, username, display_name, avatar_url, bio")
+			.in("id", ids.slice(i, i + INVITEE_PROFILE_CHUNK));
+		if (profilesError) {
+			console.error("getMyInvitees profiles error:", profilesError);
+			return { users: [], total: 0, failed: true };
+		}
+		for (const profile of part ?? []) profiles.set(profile.id, profile);
+	}
+
+	// 参加した順（新しい順）のまま並べる。プロフィールを読めなかった人は並べない
+	const ordered = ids.flatMap((id) => {
+		const profile = profiles.get(id);
+		return profile ? [profile] : [];
+	});
+	const users = await attachFollowStates(supabase, viewerId, ordered, (user) => user.id);
+	return { users, total: Number(rows[0]?.total ?? rows.length), failed: false };
+}
+
+export type InviteInviter = { username: string; display_name: string | null; avatar_url: string | null };
+
+/**
+ * 使える個人の招待リンクの持ち主（登録画面の「〇〇さんから招待されました」用）。
+ * 管理者が作ったコードや、使えないコードでは null。
+ *
+ * validateInviteCode と同じく service role でだけ呼ぶ（docs/invites.md）。有効だと確かめたコードにだけ使い、
+ * 呼び出し側の回数制限（validateInviteCode の前に数えている分）の外で当たり判定に使われないようにする。
+ */
+export async function getInviteInviter(code: string): Promise<InviteInviter | null> {
+	const normalized = code.trim();
+	if (!isInviteCodeShape(normalized)) return null;
+
+	const { data, error } = await (createServiceRoleClient().rpc as unknown as InviterRpc)("get_invite_inviter", {
+		p_code: normalized,
+	});
+	if (error) {
+		console.error("get_invite_inviter error:", error);
+		return null;
+	}
+	const row = data?.[0];
+	return row ? { username: row.username, display_name: row.display_name, avatar_url: row.avatar_url } : null;
 }
 
 // ----------------------------------------------------------------
