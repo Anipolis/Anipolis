@@ -127,7 +127,6 @@ function loggedInClient(
 			eq: () => query,
 			in: () => query,
 			is: () => query,
-			filter: () => query,
 			maybeSingle: () => Promise.resolve(result),
 			// biome-ignore lint/suspicious/noThenProperty: Supabase のクエリと同じく await できる形にする
 			then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
