@@ -30,7 +30,7 @@ export async function admitWithInviteCode(
 		};
 	}
 
-	const { error } = await grantBetaAccess(userId);
+	const { error } = await grantBetaAccess(supabase, userId);
 	if (error) {
 		console.error("grantBetaAccess failed after invite redemption:", { userId });
 		return { granted: false, errorCode: "grant_failed" };

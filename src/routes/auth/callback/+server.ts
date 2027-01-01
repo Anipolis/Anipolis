@@ -95,7 +95,7 @@ export const GET: RequestHandler = async ({ url, cookies, locals: { supabase } }
 		}
 
 		if (granted) {
-			const { error: grantError } = await grantBetaAccess(user.id);
+			const { error: grantError } = await grantBetaAccess(supabase, user.id);
 			if (grantError) {
 				console.error("grantBetaAccess failed after Discord verification:", { userId: user.id });
 				await supabase.auth.signOut();

@@ -33,6 +33,7 @@
 | 制限されたアカウントが、発行済みの招待で人を呼び続ける | 確認（`check_invite_code`）と償還（`redeem_invite_for_user`）が、発行者が利用制限中でないことを確かめる（migration 238） |
 | 招待した人の名前を手がかりにコードを当てる | `get_invite_inviter` は service role だけが呼べ、サーバーは有効だと確かめ終えたコードにだけ使う（確認と同じ回数制限の内側） |
 | リンクが意図しない場所に広まる | 1本で入れるのは 100 人まで。「リンクを作り直す」で前のリンクを失効できる。誰のリンクで参加したかは `invite_redemptions` に残る |
+| 登録した直後の人が、参加の印が JWT に載るまで書き込めない | 印を付けたらすぐログインを取り直す（`grantBetaAccess`）。DB の書き込みの判定 `has_beta_write_access()` も、JWT に無ければ `auth.users` を読む（migration 242） |
 | 招待を通らずに登録した人が、API を直接呼んでプロフィールを作る | `profiles` の INSERT のポリシーが `can_create_own_profile()` を確かめる。参加の印（`beta_member`）は JWT ではなく `auth.users` から読むので、招待を使った直後の登録は止まらない。`app_config.closed_beta` が false なら誰でも作れる（migration 241） |
 
 ## 残っている弱さ

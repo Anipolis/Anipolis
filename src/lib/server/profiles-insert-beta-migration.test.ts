@@ -45,3 +45,35 @@ describe("241: プロフィールを作れるのはクローズドβに参加し
 		);
 	});
 });
+
+const writeAccess = readFileSync(
+	new URL("../../../supabase/migrations/242_beta_write_access_reads_auth_users.sql", import.meta.url),
+	"utf8",
+)
+	.split("\n")
+	.filter((line) => !line.trimStart().startsWith("--"))
+	.join("\n");
+
+describe("242: 書き込みの資格の判定は、参加の印を auth.users からも読む", () => {
+	it("JWT に印が無くても、サーバーが付けた印があれば通す（登録した直後の書き込みを止めない）", () => {
+		expect(writeAccess).toMatch(
+			/OR EXISTS \(\s+SELECT 1\s+FROM auth\.users u\s+WHERE u\.id = auth\.uid\(\)\s+AND u\.raw_app_meta_data -> 'beta_member' = 'true'::jsonb\s+\)/,
+		);
+	});
+
+	it("JWT の確認を先に置く（参加済みの人の書き込みで auth.users を読まない）", () => {
+		const jwt = writeAccess.indexOf("auth.jwt() -> 'app_metadata' ->> 'beta_member'");
+		const users = writeAccess.indexOf("FROM auth.users u");
+		expect(jwt).toBeGreaterThan(-1);
+		expect(jwt).toBeLessThan(users);
+	});
+
+	it("一般公開と管理者の条件、実行の権限は 118 のまま", () => {
+		expect(writeAccess).toMatch(/WHERE key = 'closed_beta'\),\s+false\s+\)/);
+		expect(writeAccess).toContain("OR public.is_current_user_admin();");
+		expect(writeAccess).toMatch(/STABLE\s+SECURITY DEFINER\s+SET search_path = public/);
+		expect(writeAccess).toContain(
+			"GRANT EXECUTE ON FUNCTION public.has_beta_write_access() TO anon, authenticated, service_role;",
+		);
+	});
+});

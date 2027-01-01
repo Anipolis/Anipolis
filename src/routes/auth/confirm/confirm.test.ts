@@ -109,7 +109,7 @@ describe("/auth/confirm", () => {
 		});
 		// 償還する利用者は、確認できたログインのもの（クライアントから受け取った値ではない）
 		expect(redeemInviteCode).toHaveBeenCalledWith(expect.anything(), "u1", "CODE-1");
-		expect(grantBetaAccess).toHaveBeenCalledWith("u1");
+		expect(grantBetaAccess).toHaveBeenCalledWith(expect.anything(), "u1");
 		expect(r.location).toBe("/");
 	});
 
