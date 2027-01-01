@@ -863,4 +863,6 @@ export interface FollowSuggestion {
 	sharedCount: number;
 	/** 共通の作品名（自分が最近更新した作品から 2 件まで） */
 	sharedTitles: string[];
+	/** 自分を招待してくれた人（243）。おすすめの先頭に出し、理由は「招待してくれた人」にする */
+	isInviter: boolean;
 }

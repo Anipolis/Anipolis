@@ -1,5 +1,6 @@
-import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
+import type { Database } from "#lib/supabase/database.types.ts";
 import { DISCORD_BOT_TOKEN, DISCORD_GUILD_ID } from "$app/env/private";
 import { PUBLIC_CLOSED_BETA } from "$app/env/public";
 
@@ -58,8 +59,16 @@ export function isBetaMember(user: Pick<User, "app_metadata"> | null | undefined
  * ベータアクセス資格を app_metadata に刻む（サーバー権威・ユーザーからは改変不可）。
  * Discord 所属検証・招待コード償還のどちらの経路から来ても、許可の付与自体は
  * このヘルパー1箇所（service role 経由）に統一する。
+ *
+ * supabase は、その利用者のログインのクライアント。いまのログインの JWT は印を付ける前に発行されたもので、
+ * beta_member が載っていない。DB の書き込みの判定や招待リンクの発行は JWT を見るので、付けたらすぐ取り直す
+ * （取り直さないと、登録した直後の1時間ほど、投稿もフォローもできない）。
+ * 取り直しに失敗しても参加は成立している（DB は auth.users も見る。migration 242）ので、記録だけして続ける。
  */
-export async function grantBetaAccess(userId: string): Promise<{ error: string | null }> {
+export async function grantBetaAccess(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+): Promise<{ error: string | null }> {
 	const admin = createServiceRoleClient();
 	const { error } = await admin.auth.admin.updateUserById(userId, {
 		app_metadata: { beta_member: true },
@@ -67,6 +76,13 @@ export async function grantBetaAccess(userId: string): Promise<{ error: string |
 	if (error) {
 		console.error("Failed to grant beta access:", error);
 		return { error: error.message };
+	}
+	const { error: refreshError } = await supabase.auth.refreshSession();
+	if (refreshError) {
+		console.error("Failed to refresh session after granting beta access:", {
+			userId,
+			message: refreshError.message,
+		});
 	}
 	return { error: null };
 }

@@ -13,6 +13,7 @@ const alice: FollowSuggestion = {
 	avatarUrl: null,
 	sharedCount: 1,
 	sharedTitles: ["A"],
+	isInviter: false,
 };
 
 type Props = {

@@ -425,6 +425,8 @@ async function handlePasskeyLogin(): Promise<void> {
 							さんから招待されました</span
 						>
 					</div>
+					<!-- リンクを踏んだ人は、Anipolis が何かをまだ知らない。未ログインのホームと同じ言い方で1行だけ添える -->
+					<p class="auth-invite-about">Anipolis は、同じアニメを観ている人と、感想を気軽に話せる場所です。</p>
 				{:else if inviteVerified}
 					<div class="auth-invite-verified">
 						<span class="i-lucide-circle-check" aria-hidden="true"></span>
@@ -832,6 +834,13 @@ async function handlePasskeyLogin(): Promise<void> {
 	background: color-mix(in srgb, var(--status-watching) 10%, transparent);
 	color: var(--fg);
 	font-size: 0.85rem;
+}
+
+.auth-invite-about {
+	margin: -6px 0 16px;
+	color: var(--fg-muted);
+	font-size: 0.8rem;
+	line-height: 1.6;
 }
 
 .auth-invite-verified .i-lucide-circle-check {

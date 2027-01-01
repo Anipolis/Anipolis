@@ -5681,10 +5681,12 @@ interface FollowSuggestionRow {
 	avatar_url: string | null;
 	shared_count: number;
 	shared_titles: string[] | null;
+	/** 243 で足した列。適用前の DB では返らない */
+	is_inviter?: boolean | null;
 }
 
 /**
- * フォローのおすすめ（203）。マイリストの共通の作品が多い人、足りなければ最近よく投稿している人。
+ * フォローのおすすめ（203）。招待してくれた人がいれば先頭（243）。マイリストの共通の作品が多い人、足りなければ最近よく投稿している人。
  * 案内の補助なので、読めなければ空にする（失敗はログに残す）
  */
 export async function getFollowSuggestions(supabase: SupabaseClient<Database>, limit = 5): Promise<FollowSuggestion[]> {
@@ -5705,6 +5707,7 @@ export async function getFollowSuggestions(supabase: SupabaseClient<Database>, l
 		avatarUrl: row.avatar_url,
 		sharedCount: row.shared_count,
 		sharedTitles: row.shared_titles ?? [],
+		isInviter: row.is_inviter === true,
 	}));
 }
 

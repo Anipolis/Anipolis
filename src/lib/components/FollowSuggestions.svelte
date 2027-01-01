@@ -5,6 +5,7 @@ import type { FollowSuggestion } from "#lib/types.ts";
 
 /**
  * フォローのおすすめ（203）。理由は「共通の作品: 〇〇」、共通の作品が無い人は「最近よく投稿しています」。
+ * 招待してくれた人は先頭に来て、理由は「招待してくれた人」（243）。
  * その場でフォローできる。フォローしても一覧から消さない（押し間違えたらもう一度押して外せる。申請も同じ）。
  * 置くページの ?/follow（followAction）を使う。切り替えではなく「こうしたい」（follow=1 / 0）を送る
  */
@@ -20,6 +21,7 @@ let processing = $state<Record<string, boolean>>({});
 let errorMessage = $state<string | null>(null);
 
 function reasonOf(suggestion: FollowSuggestion): string {
+	if (suggestion.isInviter) return "招待してくれた人";
 	if (suggestion.sharedCount === 0) return "最近よく投稿しています";
 	const rest = suggestion.sharedCount - suggestion.sharedTitles.length;
 	return `共通の作品: ${suggestion.sharedTitles.join("、")}${rest > 0 ? ` ほか${rest}作品` : ""}`;

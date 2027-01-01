@@ -205,7 +205,7 @@ export const actions: Actions = {
 				});
 			}
 
-			const { error: grantError } = await grantBetaAccess(data.user.id);
+			const { error: grantError } = await grantBetaAccess(supabase, data.user.id);
 			if (grantError) {
 				await supabase.auth.signOut();
 				return fail(500, { mode: "login", email, message: "アクセス許可の付与に失敗しました" });
@@ -305,7 +305,7 @@ export const actions: Actions = {
 					});
 				}
 
-				const { error: grantError } = await grantBetaAccess(data.user.id);
+				const { error: grantError } = await grantBetaAccess(supabase, data.user.id);
 				if (grantError) {
 					await supabase.auth.signOut();
 					return fail(500, { mode: "register", ...values, message: "アクセス許可の付与に失敗しました" });

@@ -47,6 +47,7 @@ function extras(
 	return {
 		trending: [],
 		animeTrending: [],
+		guestPopularAnime: [],
 		liveRooms: [],
 		initialAnime,
 		initialExchangeId: null,
@@ -270,6 +271,35 @@ describe("home page quote flow (#294)", () => {
 		await settle();
 		expect(desktopComposer(target).querySelector("[role=status]")).toBeNull();
 		expect(desktopComposer(target).textContent).not.toContain("ぼっちざろっく");
+
+		await unmount(component);
+		target.remove();
+	});
+
+	it("未ログインのホームには人気の作品を並べ、ログイン中は出さない（#706）", async () => {
+		const popular = [
+			{ ...QUOTED_ANIME, id: "11", title: "作品A" },
+			{ ...QUOTED_ANIME, id: "12", title: "作品B" },
+		];
+		const guestData = {
+			...pageData(null),
+			profile: null,
+			session: null,
+			user: null,
+			pageExtras: Promise.resolve({ ...extras(null), guestPopularAnime: popular }),
+		};
+		const props = $state({ data: guestData });
+		const target = document.createElement("div");
+		document.body.appendChild(target);
+		const component = mount(HomePage, { target, props: props as never });
+		await settle();
+		const links = [...target.querySelectorAll(".home-guest-popular-grid a")].map((a) => a.getAttribute("href"));
+		expect(links).toEqual(["/anime/11", "/anime/12"]);
+
+		// ログイン中は案内ごと出ない
+		props.data = { ...pageData(null), pageExtras: guestData.pageExtras } as never;
+		await settle();
+		expect(target.querySelector(".home-guest-popular")).toBeNull();
 
 		await unmount(component);
 		target.remove();
