@@ -1,6 +1,6 @@
 import { fail } from "@sveltejs/kit";
-import { createInviteAction, revokeInviteAction } from "#lib/server/actions.ts";
-import { getInvites } from "#lib/server/queries.ts";
+import { ensurePersonalInvite, personalInviteFailureMessage, resetPersonalInviteAction } from "#lib/server/invites.ts";
+import { getMyInviteCount } from "#lib/server/queries.ts";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -8,22 +8,22 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const { user } = await safeGetSession();
 	if (!user) redirectToLogin(url);
 
-	const invites = await getInvites(supabase, user.id);
-	return { invites };
+	// 招待リンクは1人1本。開いたときにまだ無ければ作る（「発行」の操作は置かない）
+	const [result, joinedCount] = await Promise.all([
+		ensurePersonalInvite(supabase),
+		getMyInviteCount(supabase, user.id),
+	]);
+	const invite = result.ok
+		? { ok: true as const, code: result.code, full: result.full }
+		: { ok: false as const, message: personalInviteFailureMessage(result.reason) };
+	return { invite, joinedCount };
 };
 
 export const actions: Actions = {
-	create: async ({ request, locals: { supabase, safeGetSession } }) => {
+	reset: async ({ locals: { supabase, safeGetSession } }) => {
 		const { user } = await safeGetSession();
 		if (!user) return fail(401, { inviteMessage: "ログインが必要です" });
 
-		return createInviteAction(request, supabase, user.id);
-	},
-
-	revoke: async ({ request, locals: { supabase, safeGetSession } }) => {
-		const { user } = await safeGetSession();
-		if (!user) return fail(401, { inviteMessage: "ログインが必要です" });
-
-		return revokeInviteAction(request, supabase, user.id);
+		return resetPersonalInviteAction(supabase, user.id);
 	},
 };

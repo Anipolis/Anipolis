@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Cookies } from "@sveltejs/kit";
+import { type Cookies, fail } from "@sveltejs/kit";
 import { getCookieSigningSecret, signCookiePayload, verifyCookieSignature } from "#lib/server/cookie-signing.ts";
 import { getAssuranceLevel, needsMfaChallenge } from "#lib/server/mfa.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
@@ -83,6 +83,146 @@ export async function redeemInviteCode(
 		return { success: false, detail: getInviteRedeemErrorDetail(error) };
 	}
 	return { success: true };
+}
+
+// ----------------------------------------------------------------
+// 個人の招待リンク（migration 238）。1人に1本、期限なし。回数や期限は利用者に決めさせない。
+// ----------------------------------------------------------------
+
+// 238 の関数は、型を作り直すまで database.types.ts に無い。作り直したらこの型は消す
+type RpcError = { message: string; details?: unknown };
+type PersonalInviteRpc = (
+	name: "ensure_personal_invite",
+	args: { p_reset: boolean },
+) => PromiseLike<{ data: { code: string; use_count: number; max_uses: number }[] | null; error: RpcError | null }>;
+type InviterRpc = (
+	name: "get_invite_inviter",
+	args: { p_code: string },
+) => PromiseLike<{ data: InviteInviter[] | null; error: RpcError | null }>;
+
+export type PersonalInviteFailure = "restricted" | "forbidden" | "reset_limit" | "failed";
+
+export type PersonalInviteResult =
+	| {
+			ok: true;
+			code: string;
+			/** 1本のリンクで入れる人数の上限に届いた（作り直せば続けられる） */
+			full: boolean;
+	  }
+	| { ok: false; reason: PersonalInviteFailure };
+
+const personalInviteFailureMessages: Record<PersonalInviteFailure, string> = {
+	restricted: "このアカウントは制限中のため、招待できません",
+	forbidden: "このアカウントでは招待できません",
+	reset_limit: "リンクを作り直せる回数の上限に達しました。時間をおいてお試しください",
+	failed: "招待リンクを読み込めませんでした。時間をおいて開き直してください",
+};
+
+export function personalInviteFailureMessage(reason: PersonalInviteFailure): string {
+	return personalInviteFailureMessages[reason];
+}
+
+function personalInviteFailure(error: RpcError | null): PersonalInviteFailure {
+	if (error?.details === "INVITE_ACCOUNT_RESTRICTED") return "restricted";
+	if (error?.details === "INVITE_FORBIDDEN") return "forbidden";
+	if (error?.details === "INVITE_RESET_LIMIT") return "reset_limit";
+	return "failed";
+}
+
+/**
+ * 自分の招待リンクを返す。まだ無ければ作る。reset なら今のリンクを失効させて作り直す（前のリンクは使えなくなる）。
+ * 誰のリンクかは DB が auth.uid() で決めるので、利用者のログインのクライアントで呼ぶ。
+ */
+export async function ensurePersonalInvite(
+	supabase: SupabaseClient<Database>,
+	options: { reset?: boolean } = {},
+): Promise<PersonalInviteResult> {
+	const { data, error } = await (supabase.rpc as unknown as PersonalInviteRpc)("ensure_personal_invite", {
+		p_reset: options.reset === true,
+	});
+	const row = data?.[0];
+	if (error || !row) {
+		const reason = personalInviteFailure(error);
+		if (reason === "failed") console.error("ensure_personal_invite error:", error);
+		return { ok: false, reason };
+	}
+	return { ok: true, code: row.code, full: row.use_count >= row.max_uses };
+}
+
+/**
+ * 前の作り（回数と期限を決めて発行）で作った招待コードのうち、まだ失効していないものを失効させる。
+ * 設定の画面にはもう並ばないので、「リンクを作り直す」がこれまでに送った招待をまとめて止める手段になる。
+ * 管理者のコード（イベント用など）は管理画面で扱うので触らない。管理者かどうかを読めなかったときも触らない。
+ * 管理者以外が招待コードを発行できなくなり、残りが期限切れになったら消す（Issue #820）。
+ */
+async function revokeLegacyInviteCodes(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
+	const { data: profile, error: profileError } = await supabase
+		.from("profiles")
+		.select("is_admin")
+		.eq("id", userId)
+		.maybeSingle();
+	if (profileError || !profile) {
+		console.error("revokeLegacyInviteCodes profile error:", profileError);
+		return false;
+	}
+	if (profile.is_admin) return true;
+
+	const { data, error } = await supabase
+		.from("invites")
+		.select("id")
+		.eq("created_by", userId)
+		// is_personal は型を作り直すまで database.types.ts に無いので、列名を文字列で渡せる filter で書く
+		.filter("is_personal", "eq", false)
+		.is("revoked_at", null);
+	if (error) {
+		console.error("revokeLegacyInviteCodes invites error:", error);
+		return false;
+	}
+	for (const invite of data ?? []) {
+		const { error: revokeError } = await supabase.rpc("revoke_invite", { p_invite_id: invite.id });
+		if (revokeError) {
+			console.error("revokeLegacyInviteCodes revoke error:", revokeError);
+			return false;
+		}
+	}
+	return true;
+}
+
+export async function resetPersonalInviteAction(supabase: SupabaseClient<Database>, userId: string) {
+	// 先に前の作りのコードを止める。止められなかったら、リンクも変えずに失敗を返す（やり直せる）
+	if (!(await revokeLegacyInviteCodes(supabase, userId))) {
+		return fail(500, { inviteMessage: "リンクを作り直せませんでした。時間をおいてお試しください" });
+	}
+	const result = await ensurePersonalInvite(supabase, { reset: true });
+	if (!result.ok) {
+		const status = result.reason === "failed" ? 500 : result.reason === "reset_limit" ? 429 : 403;
+		return fail(status, { inviteMessage: personalInviteFailureMessage(result.reason) });
+	}
+	return { inviteReset: true };
+}
+
+export type InviteInviter = { username: string; display_name: string | null; avatar_url: string | null };
+
+/**
+ * 使える個人の招待リンクの持ち主（登録画面の「〇〇さんから招待されました」用）。
+ * 管理者が作ったコードや、使えないコードでは null。
+ *
+ * validateInviteCode と同じく service role でだけ呼ぶ（docs/invites.md）。有効だと確かめたコードにだけ使い、
+ * 呼び出し側の回数制限（validateInviteCode の前に数えている分）の外で当たり判定に使われないようにする。
+ */
+export async function getInviteInviter(code: string): Promise<InviteInviter | null> {
+	const normalized = code.trim();
+	if (!isInviteCodeShape(normalized)) return null;
+
+	const { data, error } = await (createServiceRoleClient().rpc as unknown as InviterRpc)("get_invite_inviter", {
+		p_code: normalized,
+	});
+	if (error) {
+		console.error("get_invite_inviter error:", error);
+		return null;
+	}
+	const row = data?.[0];
+	return row ? { username: row.username, display_name: row.display_name, avatar_url: row.avatar_url } : null;
 }
 
 // ----------------------------------------------------------------

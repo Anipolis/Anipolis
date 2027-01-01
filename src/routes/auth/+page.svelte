@@ -3,6 +3,7 @@ import { onDestroy, tick, untrack } from "svelte";
 import LegalOverlay from "#lib/components/LegalOverlay.svelte";
 import PasswordInput from "#lib/components/PasswordInput.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
+import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { enhance } from "#lib/enhance.ts";
 import { signInWithPasskey } from "#lib/passkey.ts";
 import { MIN_PASSWORD_LENGTH } from "#lib/utils/password-reset.ts";
@@ -410,7 +411,21 @@ async function handlePasskeyLogin(): Promise<void> {
 				<!-- 招待コードを確かめるだけの段階では同意を求めず、アカウントができる Discord の登録にだけ添える -->
 				{@render consent()}
 			{:else}
-				{#if inviteVerified}
+				{#if inviteVerified && data.inviter}
+					<!-- 個人の招待リンク。コードではなく、誰からの招待かを出す -->
+					<div class="auth-invite-verified">
+						<UserAvatar
+							src={data.inviter.avatar_url}
+							username={data.inviter.username}
+							displayName={data.inviter.display_name}
+							size="sm"
+						/>
+						<span class="auth-invite-verified-text"
+							><strong>{data.inviter.display_name || data.inviter.username}</strong>
+							さんから招待されました</span
+						>
+					</div>
+				{:else if inviteVerified}
 					<div class="auth-invite-verified">
 						<span class="i-lucide-circle-check" aria-hidden="true"></span>
 						<span class="auth-invite-verified-text"
