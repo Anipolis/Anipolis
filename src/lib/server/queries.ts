@@ -5674,28 +5674,12 @@ export async function getAnimeOgSource(
 	return data;
 }
 
-interface FollowSuggestionRow {
-	user_id: string;
-	username: string;
-	display_name: string | null;
-	avatar_url: string | null;
-	shared_count: number;
-	shared_titles: string[] | null;
-	/** 243 で足した列。適用前の DB では返らない */
-	is_inviter?: boolean | null;
-}
-
 /**
  * フォローのおすすめ（203）。招待してくれた人がいれば先頭（243）。マイリストの共通の作品が多い人、足りなければ最近よく投稿している人。
  * 案内の補助なので、読めなければ空にする（失敗はログに残す）
  */
 export async function getFollowSuggestions(supabase: SupabaseClient<Database>, limit = 5): Promise<FollowSuggestion[]> {
-	// 203 の RPC。生成された型（database.types.ts）に入るまでは、引数と戻り値をここで決める
-	const rpc = supabase.rpc as unknown as (
-		name: "get_follow_suggestions",
-		args: { p_limit: number },
-	) => PromiseLike<{ data: FollowSuggestionRow[] | null; error: unknown }>;
-	const { data, error } = await rpc.call(supabase, "get_follow_suggestions", { p_limit: limit });
+	const { data, error } = await supabase.rpc("get_follow_suggestions", { p_limit: limit });
 	if (error) {
 		logQueryFailure("getFollowSuggestions", error);
 		return [];

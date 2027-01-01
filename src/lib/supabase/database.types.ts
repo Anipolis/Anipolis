@@ -3884,6 +3884,10 @@ export type Database = {
 					isSetofReturn: true;
 				};
 			};
+			can_create_own_profile: {
+				Args: Record<PropertyKey, never>;
+				Returns: boolean;
+			};
 			can_select_anime_exchange_entry: {
 				Args: { entry_id: string };
 				Returns: boolean;
@@ -4066,6 +4070,7 @@ export type Database = {
 				Returns: {
 					avatar_url: string;
 					display_name: string;
+					is_inviter: boolean;
 					shared_count: number;
 					shared_titles: string[];
 					user_id: string;
@@ -4108,6 +4113,7 @@ export type Database = {
 					username: string;
 				}[];
 			};
+			get_my_inviter_id: { Args: Record<PropertyKey, never>; Returns: string };
 			get_post_counts: {
 				Args: { p_post_ids: string[]; p_user_id?: string };
 				Returns: {
