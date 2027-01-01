@@ -2467,7 +2467,7 @@ $effect(() => {
 	order: 1;
 	align-self: flex-end;
 	color: var(--color-text-muted);
-	font-size: 0.75rem;
+	font-size: var(--text-xs);
 	line-height: 1.4;
 }
 .stat-label {
@@ -3250,7 +3250,7 @@ $effect(() => {
 	background: transparent;
 	color: var(--color-text-muted);
 	cursor: pointer;
-	font-size: 14px;
+	font-size: var(--text-base);
 }
 
 /* 見た目は小さいまま、押せる範囲だけ広げる */
