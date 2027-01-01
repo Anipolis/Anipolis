@@ -15,6 +15,7 @@ import { getLiveRoomCards } from "#lib/server/live-rooms.ts";
 import {
 	getAnime,
 	getAnimeExchangeShareForUser,
+	getAnimeRankingPopularity,
 	getAnimeRankingTrending,
 	getFollowSuggestions,
 	getUserAnimeList,
@@ -93,6 +94,9 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 			user ? getUserAnimeList(supabase, user.id, "watching").catch(() => []) : Promise.resolve([]),
 			user ? getLiveRoomCards(supabase, user.id) : Promise.resolve([]),
 			user ? getWelcome(user.id, user.created_at) : Promise.resolve(NO_WELCOME),
+			// 未ログインのホームは投稿を出さないので、空いた場所に人気の作品を並べる（#706）。
+			// 直近の動きで決まるトレンドは人が少ないと空になるので、登録数の順で出す
+			user ? Promise.resolve([]) : getAnimeRankingPopularity(supabase, 6),
 		] as const);
 
 	// コレクションのシェア（193）。シェアできるのは自分の公開コレクションだけ（投稿時は DB のトリガーも確かめる）
@@ -142,8 +146,10 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 			watchingAnime,
 			liveRooms,
 			welcome,
+			guestPopularAnime,
 		]) => ({
 			welcome,
+			guestPopularAnime,
 			trending: trendingResult.data ?? [],
 			animeTrending,
 			liveRooms,

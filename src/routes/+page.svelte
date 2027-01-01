@@ -3,6 +3,7 @@ import type { MylistActivity } from "#lib/activity.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import ActivityFeed from "#lib/components/ActivityFeed.svelte";
 import AnimeIcon from "#lib/components/AnimeIcon.svelte";
+import AnimePosterTile from "#lib/components/AnimePosterTile.svelte";
 import CloseButton from "#lib/components/CloseButton.svelte";
 import FollowSuggestions from "#lib/components/FollowSuggestions.svelte";
 import LiveRoomsPanel from "#lib/components/LiveRoomsPanel.svelte";
@@ -314,6 +315,23 @@ $effect(() => {
 					>
 				</div>
 			</div>
+			<!-- 案内の下が空いたままにならないよう、人気の作品を並べる。どれも作品ページへ行ける（#706） -->
+			{#if (pageExtras.value?.guestPopularAnime.length ?? 0) > 0}
+				<section class="home-guest-popular" aria-labelledby="home-guest-popular-title">
+					<h2 id="home-guest-popular-title">人気のアニメ</h2>
+					<ol class="home-guest-popular-grid">
+						{#each pageExtras.value?.guestPopularAnime ?? [] as anime (anime.id)}
+							<li>
+								<AnimePosterTile
+									href="/anime/{anime.id}"
+									title={anime.title}
+									coverUrl={anime.cover_url}
+								/>
+							</li>
+						{/each}
+					</ol>
+				</section>
+			{/if}
 		{:else if data.tab === "activity"}
 			<!-- 自分とフォロー中の人のマイリストの動き（181・195） -->
 			{#if activity.error}
@@ -596,6 +614,28 @@ $effect(() => {
 .home-guest-links .i-lucide-calendar {
 	width: 16px;
 	height: 16px;
+}
+.home-guest-popular {
+	padding: 0 12px 24px;
+}
+.home-guest-popular h2 {
+	margin: 0 0 8px;
+	font-size: var(--text-base);
+	font-weight: 700;
+}
+/* スマホは3列、広い画面は6作品を1段に並べる */
+.home-guest-popular-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+@media (min-width: 641px) {
+	.home-guest-popular-grid {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
 }
 
 /* Compose modal（上から出るシート。背景・最前面への表示は Modal の <dialog> が受け持つ） */

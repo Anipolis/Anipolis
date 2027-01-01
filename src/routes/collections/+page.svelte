@@ -61,6 +61,8 @@ function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExt
 				<p>コレクションを読み込めませんでした。ページを再読み込みしてください</p>
 			</div>
 		{:else if data.collections.length === 0}
+			<!-- 初めて開いた人は、コレクションが何かをまだ知らない。作る前に、何ができるかを1行で伝える -->
+			<p class="collections-empty-lead">好きな作品をまとめて、リスト・ランキング・ティア表にできます。</p>
 			<button type="button" class="collections-empty-add" onclick={() => (creating = true)}>
 				<span class="i-lucide-plus" aria-hidden="true"></span>
 				コレクションを作る
@@ -183,6 +185,11 @@ function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExt
 	font-weight: 700;
 }
 .collections-new {
+	font-size: 13px;
+}
+.collections-empty-lead {
+	margin: 0 0 12px;
+	color: var(--color-text-muted);
 	font-size: 13px;
 }
 .collections-empty-add {

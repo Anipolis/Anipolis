@@ -52,6 +52,7 @@ function pageData(first: ReturnType<typeof activityPage>) {
 		pageExtras: Promise.resolve({
 			trending: [],
 			animeTrending: [],
+			guestPopularAnime: [],
 			liveRooms: [],
 			initialAnime: null,
 			initialExchangeId: null,

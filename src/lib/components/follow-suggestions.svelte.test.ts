@@ -15,6 +15,7 @@ function suggestion(extra: Partial<FollowSuggestion>): FollowSuggestion {
 		avatarUrl: null,
 		sharedCount: 0,
 		sharedTitles: [],
+		isInviter: false,
 		...extra,
 	};
 }
@@ -53,6 +54,17 @@ describe("FollowSuggestions", () => {
 		expect(rows[1]?.querySelector(".follow-suggestion-name")?.textContent).toBe("bob");
 		expect(rows[1]?.textContent).toContain("共通の作品: C");
 		expect(rows[1]?.textContent).not.toContain("ほか");
+		await cleanup();
+	});
+
+	it("招待してくれた人は、共通の作品があっても「招待してくれた人」と出す", async () => {
+		const { target, cleanup } = render([
+			suggestion({ id: "u1", username: "alice", isInviter: true, sharedCount: 2, sharedTitles: ["A", "B"] }),
+			suggestion({ id: "u2", username: "bob" }),
+		]);
+		const rows = [...target.querySelectorAll(".follow-suggestion")];
+		expect(rows[0]?.querySelector(".follow-suggestion-reason")?.textContent).toBe("招待してくれた人");
+		expect(rows[1]?.querySelector(".follow-suggestion-reason")?.textContent).toBe("最近よく投稿しています");
 		await cleanup();
 	});
 
