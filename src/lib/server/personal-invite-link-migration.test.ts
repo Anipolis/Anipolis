@@ -70,12 +70,16 @@ describe("238: 1人1本の招待リンク", () => {
 		expect(body.slice(0, count)).not.toMatch(/IF (FOUND|has_current_invite) THEN/);
 	});
 
-	it("招待した人の一覧は、自分の招待の分だけ。ブロックの関係にある相手は出さない", () => {
-		const body = functionBody("get_my_invitees()");
-		expect(body).toMatch(/SECURITY DEFINER/);
-		expect(body).toMatch(/WHERE i\.created_by = auth\.uid\(\)/);
-		expect(body).toMatch(/AND NOT public\.is_blocked_between\(auth\.uid\(\), r\.user_id\)/);
-		expect(migration).toMatch(/REVOKE ALL ON FUNCTION public\.get_my_invitees\(\) FROM PUBLIC, anon;/);
+	it("招待した人の一覧を返す関数は消す（誰が参加したかを、招待した側に見せない。240）", () => {
+		const drop = readFileSync(
+			new URL("../../../supabase/migrations/240_drop_my_invitees.sql", import.meta.url),
+			"utf8",
+		);
+		expect(drop).toMatch(/^DROP FUNCTION IF EXISTS public\.get_my_invitees\(\);$/m);
+		// 誰のリンクで参加したかの記録は、クライアントから読めないまま（読める決まりを足していない）
+		for (const sql of [migration, limitMigration, drop]) {
+			expect(sql).not.toMatch(/CREATE POLICY[^;]*ON public\.invite_redemptions/);
+		}
 	});
 
 	it("招待した人の名前を引けるのは service role だけ。使える個人のリンクの分だけ返す", () => {

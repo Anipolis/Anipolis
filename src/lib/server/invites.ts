@@ -3,9 +3,7 @@ import { type Cookies, fail } from "@sveltejs/kit";
 import { getCookieSigningSecret, signCookiePayload, verifyCookieSignature } from "#lib/server/cookie-signing.ts";
 import { getAssuranceLevel, needsMfaChallenge } from "#lib/server/mfa.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
-import { attachFollowStates } from "#lib/server/user-rows.ts";
 import type { Database } from "#lib/supabase/database.types.ts";
-import type { FollowState } from "#lib/types.ts";
 import { dev } from "$app/env";
 
 const inviteRedeemErrorMessages = {
@@ -97,9 +95,6 @@ type PersonalInviteRpc = (
 	name: "ensure_personal_invite",
 	args: { p_reset: boolean },
 ) => PromiseLike<{ data: { code: string; use_count: number; max_uses: number }[] | null; error: RpcError | null }>;
-type InviteesRpc = (
-	name: "get_my_invitees",
-) => PromiseLike<{ data: { user_id: string; redeemed_at: string; total: number }[] | null; error: RpcError | null }>;
 type InviterRpc = (
 	name: "get_invite_inviter",
 	args: { p_code: string },
@@ -206,58 +201,18 @@ export async function resetPersonalInviteAction(supabase: SupabaseClient<Databas
 	return { inviteReset: true };
 }
 
-export type Invitee = {
-	id: string;
-	username: string;
-	display_name: string | null;
-	avatar_url: string | null;
-	bio: string | null;
-	follow_state: FollowState | null;
-};
-
-export type InviteeList = {
-	users: Invitee[];
-	/** 招待で参加した人数。一覧は新しい順に 200 人までなので、users より多いことがある */
-	total: number;
-	failed: boolean;
-};
-
-const INVITEE_PROFILE_CHUNK = 100;
-
 /**
- * 自分の招待で参加した人を、新しい順に返す（人の一覧の行に使う形）。
- * 読めなかったときは failed を立てる（「まだいません」と見せない）。
+ * 自分の招待（今のリンク・作り直す前のリンク・前の作りのコード）で参加した人数。読めなかったときは null。
+ * 誰が参加したかは、招待した側に見せない。リンクは公開の場にも貼れるので、そこから登録した人のアカウントが
+ * 貼った人に黙って伝わらないようにする（migration 240）。
  */
-export async function getMyInvitees(supabase: SupabaseClient<Database>, viewerId: string): Promise<InviteeList> {
-	const { data, error } = await (supabase.rpc as unknown as InviteesRpc)("get_my_invitees");
+export async function getMyInviteCount(supabase: SupabaseClient<Database>, userId: string): Promise<number | null> {
+	const { data, error } = await supabase.from("invites").select("use_count").eq("created_by", userId);
 	if (error) {
-		console.error("get_my_invitees error:", error);
-		return { users: [], total: 0, failed: true };
+		console.error("getMyInviteCount error:", error);
+		return null;
 	}
-	const rows = data ?? [];
-	if (rows.length === 0) return { users: [], total: 0, failed: false };
-
-	const ids = rows.map((row) => row.user_id);
-	const profiles = new Map<string, Omit<Invitee, "follow_state">>();
-	for (let i = 0; i < ids.length; i += INVITEE_PROFILE_CHUNK) {
-		const { data: part, error: profilesError } = await supabase
-			.from("profiles")
-			.select("id, username, display_name, avatar_url, bio")
-			.in("id", ids.slice(i, i + INVITEE_PROFILE_CHUNK));
-		if (profilesError) {
-			console.error("getMyInvitees profiles error:", profilesError);
-			return { users: [], total: 0, failed: true };
-		}
-		for (const profile of part ?? []) profiles.set(profile.id, profile);
-	}
-
-	// 参加した順（新しい順）のまま並べる。プロフィールを読めなかった人は並べない
-	const ordered = ids.flatMap((id) => {
-		const profile = profiles.get(id);
-		return profile ? [profile] : [];
-	});
-	const users = await attachFollowStates(supabase, viewerId, ordered, (user) => user.id);
-	return { users, total: Number(rows[0]?.total ?? rows.length), failed: false };
+	return (data ?? []).reduce((sum, invite) => sum + invite.use_count, 0);
 }
 
 export type InviteInviter = { username: string; display_name: string | null; avatar_url: string | null };

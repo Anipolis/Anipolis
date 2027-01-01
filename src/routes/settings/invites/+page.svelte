@@ -2,7 +2,6 @@
 import InfoTip from "#lib/components/InfoTip.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import SettingsBackLink from "#lib/components/SettingsBackLink.svelte";
-import UserRow from "#lib/components/UserRow.svelte";
 import { enhance } from "#lib/enhance.ts";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
@@ -12,7 +11,6 @@ let { data, form }: PageProps = $props();
 // 招待リンクは1人1本で、期限は無い。回数や期限は利用者に決めさせない（docs/invites.md）
 const invite = $derived(data.invite);
 const inviteUrl = $derived(invite.ok ? `${page.url.origin}/auth?invite=${invite.code}` : "");
-const invitees = $derived(data.invitees);
 
 let linkInput = $state<HTMLInputElement | null>(null);
 
@@ -123,34 +121,14 @@ let resetting = $state(false);
 					</button>
 				</div>
 				<p class="sr-only" role="status">{statusMessage}</p>
+
+				<!-- 出すのは人数だけ。誰が参加したかは見せない（リンクは公開の場にも貼れるので、
+					 そこから登録した人のアカウントが、貼った人に黙って伝わらないようにする） -->
+				{#if data.joinedCount}
+					<p class="invite-note">あなたの招待で{data.joinedCount}人が参加しました。</p>
+				{/if}
 			{:else}
 				<div class="flash-error" role="alert">{invite.message}</div>
-			{/if}
-
-			<h2 class="invite-list-title">
-				招待した人
-				{#if invitees.total > 0}
-					<span class="invite-list-count">{invitees.total}人</span>
-				{/if}
-			</h2>
-
-			{#if invitees.failed}
-				<div class="empty-state compact" role="alert">
-					<p>一覧を読み込めませんでした。時間をおいて開き直してください</p>
-				</div>
-			{:else if invitees.users.length === 0}
-				<div class="empty-state compact">
-					<p>招待した人は、まだいません</p>
-				</div>
-			{:else}
-				<div class="invite-user-list">
-					{#each invitees.users as user (user.id)}
-						<UserRow {user} followState={user.follow_state} />
-					{/each}
-				</div>
-				{#if invitees.total > invitees.users.length}
-					<p class="invite-note">新しい順に{invitees.users.length}人を表示しています。</p>
-				{/if}
 			{/if}
 		</div>
 	</div>
@@ -223,26 +201,6 @@ let resetting = $state(false);
 	color: var(--color-text-muted);
 	font-size: 0.85rem;
 	line-height: 1.6;
-}
-
-.invite-list-title {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	margin: 32px 0 4px;
-	font-size: 1rem;
-	font-weight: 700;
-}
-
-.invite-list-count {
-	color: var(--color-text-muted);
-	font-size: 0.85rem;
-	font-weight: 400;
-}
-
-.invite-user-list {
-	display: flex;
-	flex-direction: column;
 }
 
 .invite-reset-confirm {
