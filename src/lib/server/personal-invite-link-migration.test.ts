@@ -6,12 +6,20 @@ const migration = readFileSync(
 	"utf8",
 );
 
-function functionBody(signature: string): string {
-	const start = migration.indexOf(`CREATE OR REPLACE FUNCTION public.${signature}`);
+// ensure_personal_invite は 239 で定義し直している（新しく作る前に必ず本数の上限を確かめる）
+const limitMigration = readFileSync(
+	new URL("../../../supabase/migrations/239_personal_invite_limit_on_create.sql", import.meta.url),
+	"utf8",
+);
+
+function functionBody(signature: string, source = migration): string {
+	const start = source.indexOf(`CREATE OR REPLACE FUNCTION public.${signature}`);
 	expect(start).toBeGreaterThanOrEqual(0);
-	const end = migration.indexOf("\n-- ------", start);
-	return migration.slice(start, end === -1 ? undefined : end);
+	const end = source.indexOf("\n-- ------", start);
+	return source.slice(start, end === -1 ? undefined : end);
 }
+
+const ENSURE = "ensure_personal_invite(p_reset boolean DEFAULT false)";
 
 describe("238: 1人1本の招待リンク", () => {
 	it("有効な個人のリンクは1人1本", () => {
@@ -22,7 +30,7 @@ describe("238: 1人1本の招待リンク", () => {
 	});
 
 	it("リンクを作れるのは、制限されていない参加者か管理者だけ（create_invite と同じ条件）", () => {
-		const body = functionBody("ensure_personal_invite(p_reset boolean DEFAULT false)");
+		const body = functionBody(ENSURE, limitMigration);
 		expect(body).toMatch(/current_user_id uuid := auth\.uid\(\);/);
 		expect(body).toMatch(
 			/IF NOT public\.is_profile_active_for_writes\(current_user_id\) THEN\s+RAISE EXCEPTION 'account restricted' USING DETAIL = 'INVITE_ACCOUNT_RESTRICTED';/,
@@ -30,13 +38,13 @@ describe("238: 1人1本の招待リンク", () => {
 		expect(body).toMatch(
 			/IF NOT public\.is_current_user_admin\(\) AND NOT caller_is_beta_member THEN[\s\S]*?USING DETAIL = 'INVITE_FORBIDDEN';/,
 		);
-		expect(migration).toMatch(
+		expect(limitMigration).toMatch(
 			/REVOKE ALL ON FUNCTION public\.ensure_personal_invite\(boolean\) FROM PUBLIC, anon;/,
 		);
 	});
 
 	it("リンクは期限なし・100人まで。作り直しは前のリンクを失効させ、回数に上限がある", () => {
-		const body = functionBody("ensure_personal_invite(p_reset boolean DEFAULT false)");
+		const body = functionBody(ENSURE, limitMigration);
 		expect(body).toMatch(
 			/pg_advisory_xact_lock\(hashtextextended\('personal_invite:' \|\| current_user_id::text, 0\)\)/,
 		);
@@ -46,6 +54,20 @@ describe("238: 1人1本の招待リンク", () => {
 		);
 		// 上限を確かめてから失効させる（上限で止まったときに、今のリンクを失わせない）
 		expect(body.indexOf("INVITE_RESET_LIMIT")).toBeLessThan(body.indexOf("SET revoked_at = now()"));
+	});
+
+	it("本数の上限は、今のリンクがあるかどうかに関わらず、新しく作る前に確かめる（239）", () => {
+		const body = functionBody(ENSURE, limitMigration);
+		// 失効させてから取り直す（今のリンクが無い）ときにも数える: 数える処理を「今のリンクがあるとき」の中に入れない
+		const count = body.indexOf("INTO recent_link_count");
+		const limit = body.indexOf("INVITE_RESET_LIMIT");
+		const revokeBlock = body.indexOf("IF has_current_invite THEN");
+		const insert = body.indexOf("INSERT INTO public.invites");
+		expect(count).toBeGreaterThan(0);
+		expect(count).toBeLessThan(limit);
+		expect(limit).toBeLessThan(revokeBlock);
+		expect(revokeBlock).toBeLessThan(insert);
+		expect(body.slice(0, count)).not.toMatch(/IF (FOUND|has_current_invite) THEN/);
 	});
 
 	it("招待した人の一覧は、自分の招待の分だけ。ブロックの関係にある相手は出さない", () => {
