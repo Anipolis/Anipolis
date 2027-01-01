@@ -89,17 +89,6 @@ export async function redeemInviteCode(
 // 個人の招待リンク（migration 238）。1人に1本、期限なし。回数や期限は利用者に決めさせない。
 // ----------------------------------------------------------------
 
-// 238 の関数は、型を作り直すまで database.types.ts に無い。作り直したらこの型は消す
-type RpcError = { message: string; details?: unknown };
-type PersonalInviteRpc = (
-	name: "ensure_personal_invite",
-	args: { p_reset: boolean },
-) => PromiseLike<{ data: { code: string; use_count: number; max_uses: number }[] | null; error: RpcError | null }>;
-type InviterRpc = (
-	name: "get_invite_inviter",
-	args: { p_code: string },
-) => PromiseLike<{ data: InviteInviter[] | null; error: RpcError | null }>;
-
 export type PersonalInviteFailure = "restricted" | "forbidden" | "reset_limit" | "failed";
 
 export type PersonalInviteResult =
@@ -122,7 +111,7 @@ export function personalInviteFailureMessage(reason: PersonalInviteFailure): str
 	return personalInviteFailureMessages[reason];
 }
 
-function personalInviteFailure(error: RpcError | null): PersonalInviteFailure {
+function personalInviteFailure(error: { details?: unknown } | null): PersonalInviteFailure {
 	if (error?.details === "INVITE_ACCOUNT_RESTRICTED") return "restricted";
 	if (error?.details === "INVITE_FORBIDDEN") return "forbidden";
 	if (error?.details === "INVITE_RESET_LIMIT") return "reset_limit";
@@ -137,7 +126,7 @@ export async function ensurePersonalInvite(
 	supabase: SupabaseClient<Database>,
 	options: { reset?: boolean } = {},
 ): Promise<PersonalInviteResult> {
-	const { data, error } = await (supabase.rpc as unknown as PersonalInviteRpc)("ensure_personal_invite", {
+	const { data, error } = await supabase.rpc("ensure_personal_invite", {
 		p_reset: options.reset === true,
 	});
 	const row = data?.[0];
@@ -171,8 +160,7 @@ async function revokeLegacyInviteCodes(supabase: SupabaseClient<Database>, userI
 		.from("invites")
 		.select("id")
 		.eq("created_by", userId)
-		// is_personal は型を作り直すまで database.types.ts に無いので、列名を文字列で渡せる filter で書く
-		.filter("is_personal", "eq", false)
+		.eq("is_personal", false)
 		.is("revoked_at", null);
 	if (error) {
 		console.error("revokeLegacyInviteCodes invites error:", error);
@@ -214,7 +202,7 @@ export async function getInviteInviter(code: string): Promise<InviteInviter | nu
 	const normalized = code.trim();
 	if (!isInviteCodeShape(normalized)) return null;
 
-	const { data, error } = await (createServiceRoleClient().rpc as unknown as InviterRpc)("get_invite_inviter", {
+	const { data, error } = await createServiceRoleClient().rpc("get_invite_inviter", {
 		p_code: normalized,
 	});
 	if (error) {

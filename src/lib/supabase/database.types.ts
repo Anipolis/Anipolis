@@ -1912,6 +1912,7 @@ export type Database = {
 					created_by: string | null;
 					expires_at: string | null;
 					id: string;
+					is_personal: boolean;
 					max_uses: number;
 					revoked_at: string | null;
 					use_count: number;
@@ -1923,6 +1924,7 @@ export type Database = {
 					created_by?: string | null;
 					expires_at?: string | null;
 					id?: string;
+					is_personal?: boolean;
 					max_uses?: number;
 					revoked_at?: string | null;
 					use_count?: number;
@@ -1933,6 +1935,7 @@ export type Database = {
 					created_by?: string | null;
 					expires_at?: string | null;
 					id?: string;
+					is_personal?: boolean;
 					max_uses?: number;
 					revoked_at?: string | null;
 					use_count?: number;
@@ -4022,6 +4025,14 @@ export type Database = {
 					isSetofReturn: true;
 				};
 			};
+			ensure_personal_invite: {
+				Args: { p_reset?: boolean };
+				Returns: {
+					code: string;
+					max_uses: number;
+					use_count: number;
+				}[];
+			};
 			episode_room_bounds: {
 				Args: { p_anime_id: number };
 				Returns: {
@@ -4087,6 +4098,14 @@ export type Database = {
 				Returns: {
 					created_at: string;
 					id: string;
+				}[];
+			};
+			get_invite_inviter: {
+				Args: { p_code: string };
+				Returns: {
+					avatar_url: string;
+					display_name: string;
+					username: string;
 				}[];
 			};
 			get_post_counts: {
