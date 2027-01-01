@@ -2,11 +2,11 @@
 import { untrack } from "svelte";
 import { activityStatusPhrase } from "#lib/activity.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
+import ActivityAnimeLine from "#lib/components/ActivityAnimeLine.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
-import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { notificationPostPreview } from "#lib/notification-post-preview.ts";
 import { requestNotificationCountsRefresh } from "#lib/stores/notifications.ts";
 import type { Notification } from "#lib/types.ts";
@@ -128,23 +128,20 @@ function notificationLabel(type: string): string {
 									があなたのアクティビティにいいねしました
 								</p>
 								{#if notif.activity_anime_id}
+									<!-- いいねされたアクティビティの行と同じ形で出す。自分の記録なのでスコアは青 -->
 									<a
 										href="/anime/{notif.activity_anime_id}"
-										class="notification-anime-preview notification-main-link"
+										class="notification-anime notification-main-link"
 									>
-										{#if notif.activity_anime_cover_url}
-											<img
-												src={coverThumbSrc(notif.activity_anime_cover_url)}
-												{@attach coverThumbFallback(notif.activity_anime_cover_url)}
-												alt={notif.activity_anime_title ?? "作品"}
-											>
-										{/if}
-										<span>
-											<strong>{notif.activity_anime_title ?? "作品"}</strong>
-											{#if notif.activity_status}
-												<small>を{activityStatusPhrase(notif.activity_status)}</small>
-											{/if}
-										</span>
+										<ActivityAnimeLine
+											title={notif.activity_anime_title ?? "作品"}
+											coverUrl={notif.activity_anime_cover_url}
+											note={notif.activity_status
+												? `を${activityStatusPhrase(notif.activity_status)}`
+												: ""}
+											score={notif.activity_score}
+											scoreMine
+										/>
 									</a>
 								{/if}
 								<span class="notification-time">{formatRelativeTime(notif.created_at)}</span>
@@ -192,17 +189,14 @@ function notificationLabel(type: string): string {
 								{#if notif.type === "anime_recommendation" && notif.recommendation_anime_id}
 									<a
 										href="/anime/{notif.recommendation_anime_id}"
-										class="notification-anime-preview"
+										class="notification-anime"
 										class:notification-main-link={postPreview?.kind !== "link"}
 									>
-										{#if notif.recommendation_anime_cover_url}
-											<img
-												src={coverThumbSrc(notif.recommendation_anime_cover_url)}
-												{@attach coverThumbFallback(notif.recommendation_anime_cover_url)}
-												alt={notif.recommendation_anime_title ?? "推薦作品"}
-											>
-										{/if}
-										<span> <strong>{notif.recommendation_anime_title ?? "推薦作品"}</strong> </span>
+										<ActivityAnimeLine
+											title={notif.recommendation_anime_title ?? "推薦作品"}
+											coverUrl={notif.recommendation_anime_cover_url}
+											note={notif.recommendation_anime_meta}
+										/>
 									</a>
 								{/if}
 								{#if notif.type === "follow_request"}
@@ -397,53 +391,14 @@ function notificationLabel(type: string): string {
 	cursor: default;
 }
 
-.notification-anime-preview {
+/* 通知に出す作品は、アクティビティの行と同じ形（ActivityAnimeLine。枠は付けない）。
+   重ねたときの色は行の地が変わるので、ここでは何もしない */
+.notification-anime {
 	display: flex;
-	gap: 10px;
-	align-items: center;
-	width: fit-content;
 	max-width: 100%;
 	margin-top: 4px;
-	padding: 8px 10px;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-sm);
 	color: inherit;
 	text-decoration: none;
-	background: var(--color-surface);
-}
-
-.notification-anime-preview:hover {
-	border-color: var(--color-accent);
-}
-
-.notification-anime-preview img {
-	width: 34px;
-	display: block;
-	image-rendering: auto;
-	border-radius: var(--radius-xs);
-	flex-shrink: 0;
-}
-
-.notification-anime-preview span {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-
-.notification-anime-preview strong {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.notification-anime-preview strong {
-	font-size: 13px;
-}
-
-.notification-anime-preview small {
-	font-size: 12px;
-	color: var(--color-text-muted);
 }
 
 .notification-action-link {

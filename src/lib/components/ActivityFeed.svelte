@@ -3,6 +3,7 @@ import { SvelteSet } from "svelte/reactivity";
 import { type ActivityGroup, activityStatusPhrase, groupActivities, type MylistActivity } from "#lib/activity.ts";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
 import { formatRelativeTime } from "#lib/utils/format.ts";
+import ActivityAnimeLine from "./ActivityAnimeLine.svelte";
 import UserAvatar from "./UserAvatar.svelte";
 
 /**
@@ -84,8 +85,8 @@ function userName(group: ActivityGroup): string {
 }
 </script>
 
-{#snippet cover(item: MylistActivity, size: "sm" | "md")}
-	<span class="activity-cover activity-cover--{size}">
+{#snippet cover(item: MylistActivity)}
+	<span class="activity-cover">
 		{#if item.anime.cover_url}
 			<img
 				src={coverThumbSrc(item.anime.cover_url)}
@@ -149,19 +150,12 @@ function userName(group: ActivityGroup): string {
 {#snippet animeRow(item: MylistActivity)}
 	<div class="activity-anime">
 		<a href="/anime/{item.anime.id}" class="activity-anime-link">
-			{@render cover(item, "md")}
-			<span class="activity-anime-text">
-				<span class="activity-anime-title">{item.anime.title}</span>
-				{#if item.score != null}
-					<span
-						class="activity-score"
-						class:activity-score--mine={isOwn(item)}
-						role="img"
-						aria-label="スコア {item.score}"
-						>★ {item.score}</span
-					>
-				{/if}
-			</span>
+			<ActivityAnimeLine
+				title={item.anime.title}
+				coverUrl={item.anime.cover_url}
+				score={item.score}
+				scoreMine={isOwn(item)}
+			/>
 		</a>
 		{@render likeButton(item)}
 	</div>
@@ -239,7 +233,7 @@ function userName(group: ActivityGroup): string {
 						>
 							<span class="activity-cover-strip" aria-hidden="true">
 								{#each group.items.slice(0, PREVIEW_COVERS) as item (item.id)}
-									{@render cover(item, "sm")}
+									{@render cover(item)}
 								{/each}
 								{#if group.items.length > PREVIEW_COVERS}
 									<span class="activity-cover-more">+{group.items.length - PREVIEW_COVERS}</span>
@@ -312,8 +306,6 @@ function userName(group: ActivityGroup): string {
 .activity-anime-link {
 	display: flex;
 	flex: 1;
-	align-items: center;
-	gap: 10px;
 	min-width: 0;
 	padding: 4px;
 	margin: -4px;
@@ -324,44 +316,16 @@ function userName(group: ActivityGroup): string {
 .activity-anime-link:hover {
 	background: var(--color-surface-hover);
 }
-.activity-anime-text {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	min-width: 0;
-}
-.activity-anime-title {
-	overflow: hidden;
-	font-size: 13px;
-	font-weight: 600;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.activity-score {
-	color: var(--status-score);
-	font-size: 12px;
-	font-weight: 700;
-}
-/* 自分のスコアは青（一覧カードと同じ「自分のもの」の色）。他の人のスコアは黄色 */
-.activity-score--mine {
-	color: var(--color-accent);
-}
+/* たたんだ並びの表紙。作品ごとの行（60px）は ActivityAnimeLine。
+   入るかぎり 44px。幅が足りないとき（スマホで5作品以上）だけ、そろって縮む */
 .activity-cover {
 	display: block;
-	flex-shrink: 0;
+	flex: 0 1 44px;
+	min-width: 0;
 	aspect-ratio: 400 / 566;
 	overflow: hidden;
 	border-radius: var(--radius-xs);
 	background: var(--color-bg-card);
-}
-/* コレクションを共有したカードのカバーと同じ大きさ（60px）。たたんだ並びは1行に収めるので少し小さく */
-.activity-cover--md {
-	width: 60px;
-}
-/* たたんだ並びは、入るかぎり 44px。幅が足りないとき（スマホで5作品以上）だけ、そろって縮む */
-.activity-cover--sm {
-	flex: 0 1 44px;
-	min-width: 0;
 }
 .activity-cover img {
 	display: block;
