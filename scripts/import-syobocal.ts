@@ -42,11 +42,7 @@ import {
 type SeasonName = "winter" | "spring" | "summer" | "fall";
 type SourceName = AnimeCatalogSeasonSource | "manual" | "wikidata" | "syobocal";
 type MatchMethod =
-	| "manual"
-	| "wikidata_property"
-	| "wikipedia_wikidata"
-	| "normalized_title_exact"
-	| "reading_title_exact";
+	"manual" | "wikidata_property" | "wikipedia_wikidata" | "normalized_title_exact" | "reading_title_exact";
 
 type Options = {
 	year: number;
