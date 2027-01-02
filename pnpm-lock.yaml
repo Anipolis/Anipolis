@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@fontsource/zen-maru-gothic':
-        specifier: ^5.3.0
-        version: 5.3.0
+        specifier: ^6.0.0
+        version: 6.0.0
       '@simplewebauthn/browser':
         specifier: ^14.2.0
         version: 14.2.0
@@ -593,8 +593,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/zen-maru-gothic@5.3.0':
-    resolution: {integrity: sha512-BuigfmzszMR3AOyAMSocQZ9bEq9o5sGCMOC/laI4TMpba1/KB1jxsdNFXWMUz02wVPd4vAVuMhsV00AQizFj3w==}
+  '@fontsource/zen-maru-gothic@6.0.0':
+    resolution: {integrity: sha512-oV2PbLQklG6LS2iD/GpECOHDw/1WWnFC/+g8EijzqwlmvTgjjbtr1X5Vx7gv6Ts21sS2i68O5T/MpRL9HkRZig==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -2399,7 +2399,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource/zen-maru-gothic@5.3.0': {}
+  '@fontsource/zen-maru-gothic@6.0.0': {}
 
   '@hexagon/base64@1.1.28': {}
 
