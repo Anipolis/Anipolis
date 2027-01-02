@@ -1,0 +1,36 @@
+name: debug-cf-token
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: トークンの形式だけを診断（値は出さない）
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          echo "token length: ${#TOKEN}"
+          if printf '%s' "$TOKEN" | grep -qE '^[A-Za-z0-9_-]+$'; then
+            echo "token charset: ok (A-Za-z0-9_- only)"
+          else
+            echo "token charset: NG (contains space/quote/newline or non-ASCII)"
+          fi
+          case "$TOKEN" in
+            *[[:space:]]*) echo "token has whitespace: yes" ;;
+            *) echo "token has whitespace: no" ;;
+          esac
+          echo "account length: ${#ACCOUNT}"
+          case "$ACCOUNT" in
+            *[!0-9a-f]*) echo "account charset: NG" ;;
+            *) echo "account charset: ok (hex)" ;;
+          esac
+          echo "--- /user/tokens/verify ---"
+          curl -s -o /tmp/verify.json -w 'http=%{http_code}\n' \
+            -H "Authorization: Bearer ${TOKEN}" \
+            https://api.cloudflare.com/client/v4/user/tokens/verify
+          head -c 400 /tmp/verify.json; echo
