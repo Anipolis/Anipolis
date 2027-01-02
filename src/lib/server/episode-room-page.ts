@@ -1,5 +1,6 @@
 import { fail, isActionFailure } from "@sveltejs/kit";
 import { airingOnAirAt, OPENABLE_WITHOUT_ROOM } from "#lib/episode-room.ts";
+import { isPostShortId, isPostUuid } from "#lib/post-id.ts";
 import { insertPostWithHashtags } from "#lib/server/actions.ts";
 import {
 	advanceMylistProgressFromRoom,
@@ -25,7 +26,6 @@ export const NEVER_CLOSES = "9999-12-31T23:59:59.000Z";
 
 /** ?post= で開くとき、指定の投稿の前に読んでおく件数 */
 const INITIAL_POST_CONTEXT = 20;
-const POST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Supabase = App.Locals["supabase"];
 type User = Awaited<ReturnType<App.Locals["safeGetSession"]>>["user"];
@@ -51,15 +51,18 @@ export async function buildEpisodeRoomPageData(input: {
 	const firstAiring = airings.find((airing) => airing.airing_kind === "first") ?? airings[0] ?? null;
 
 	const initialAiring = airings.find((airing) => airing.id === initialAiringId) ?? null;
-	// ?post= はタイムラインのルームへのリンクから来たとき。このルームの一覧に出る投稿（返信ではない）だけ受け付ける
+	// ?post= はタイムラインのルームへのリンクから来たとき。このルームの一覧に出る投稿（返信ではない）だけ受け付ける。
+	// NanoID（short_id）と旧 UUID の両方を受け付ける（#6）
 	const requestedPostId = url.searchParams.get("post");
+	const requestedIsUuid = requestedPostId != null && isPostUuid(requestedPostId);
+	const requestedIsShortId = requestedPostId != null && isPostShortId(requestedPostId);
 	const initialPost =
-		room && requestedPostId && POST_ID_PATTERN.test(requestedPostId)
+		room && requestedPostId && (requestedIsUuid || requestedIsShortId)
 			? ((
 					await supabase
 						.from("posts")
 						.select("id, created_at")
-						.eq("id", requestedPostId)
+						.eq(requestedIsUuid ? "id" : "short_id", requestedPostId)
 						.eq("episode_room_id", room.id)
 						.is("parent_id", null)
 						.maybeSingle()

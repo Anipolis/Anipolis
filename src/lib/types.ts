@@ -75,6 +75,7 @@ type AnimeExchangeShareAnimeRaw = {
 
 export interface QuotedPost {
 	id: string;
+	short_id?: string | null | undefined;
 	content: string;
 	user_id: string;
 	created_at: string;
@@ -106,8 +107,10 @@ export interface RepostContext {
 
 export interface Post {
 	id: string;
+	short_id?: string | null | undefined;
 	user_id: string;
 	parent_id: string | null;
+	parent_short_id?: string | null | undefined;
 	quoted_post_id: string | null;
 	quoted_post: QuotedPost | null;
 	content: string;
@@ -182,6 +185,7 @@ export interface Notification {
 		| "broadcast"
 		| "activity_like";
 	post_id: string | null;
+	post_short_id?: string | null | undefined;
 	anime_recommendation_id: string | null;
 	broadcast_anime_id: string | null;
 	broadcast_scheduled_at: string | null;
@@ -419,8 +423,10 @@ export interface RawEpisodeRoom {
 // Supabase のネストクエリ結果の共通 raw 形 (POSTS_SELECT に対応)
 export interface RawPost {
 	id: string;
+	short_id?: string | null | undefined;
 	user_id: string;
 	parent_id?: string | null;
+	parent_short_id?: string | null | undefined;
 	quoted_post_id?: string | null;
 	content: string;
 	created_at: string;
@@ -464,6 +470,7 @@ export interface RawPost {
 	quoted_post?:
 		| {
 				id: string;
+				short_id?: string | null | undefined;
 				content: string;
 				user_id: string;
 				created_at: string;
@@ -499,14 +506,17 @@ export function toPost(
 ): Post {
 	return {
 		id: raw.id,
+		...(raw.short_id != null ? { short_id: raw.short_id } : {}),
 		user_id: raw.user_id,
 		parent_id: raw.parent_id ?? null,
+		...(raw.parent_short_id != null ? { parent_short_id: raw.parent_short_id } : {}),
 		quoted_post_id: raw.quoted_post_id ?? null,
 		quoted_post: (() => {
 			const qp = Array.isArray(raw.quoted_post) ? raw.quoted_post[0] : raw.quoted_post;
 			if (!qp) return null;
 			return {
 				id: qp.id,
+				...(qp.short_id != null ? { short_id: qp.short_id } : {}),
 				content: qp.content,
 				user_id: qp.user_id,
 				created_at: qp.created_at,

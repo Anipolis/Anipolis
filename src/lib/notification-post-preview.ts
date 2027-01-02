@@ -1,4 +1,5 @@
 import { contentWarningLabel } from "./content-warning";
+import { postPath } from "./post-id";
 import type { Notification } from "./types";
 
 /** 通知に添える投稿プレビューの表示内容 */
@@ -17,6 +18,7 @@ export const DELETED_POST_LABEL = "削除された投稿";
 type NotificationPostFields = Pick<
 	Notification,
 	| "post_id"
+	| "post_short_id"
 	| "post_available"
 	| "post_content"
 	| "post_image_count"
@@ -29,7 +31,7 @@ type NotificationPostFields = Pick<
 
 type NotificationPostAttachments = Omit<
 	NotificationPostFields,
-	"post_id" | "post_available" | "post_content" | "post_cw_anime_id" | "post_cw_anime_title"
+	"post_id" | "post_short_id" | "post_available" | "post_content" | "post_cw_anime_id" | "post_cw_anime_title"
 >;
 
 /** 本文を通知プレビュー用に切り詰める */
@@ -68,7 +70,7 @@ export function notificationPostPreview(notif: NotificationPostFields): Notifica
 	if (!notif.post_id) return null;
 	if (!notif.post_available) return { kind: "deleted", text: DELETED_POST_LABEL };
 
-	const href = `/posts/${notif.post_id}`;
+	const href = postPath({ id: notif.post_id, short_id: notif.post_short_id });
 	if (notif.post_cw_anime_id != null) {
 		const cwAnime = notif.post_cw_anime_title ? { title: notif.post_cw_anime_title } : null;
 		return {

@@ -2438,6 +2438,7 @@ export type Database = {
 					image_urls: string[];
 					parent_id: string | null;
 					quoted_post_id: string | null;
+					short_id: string;
 					user_id: string;
 				};
 				ComputedFields: never;
@@ -2456,6 +2457,7 @@ export type Database = {
 					image_urls?: string[];
 					parent_id?: string | null;
 					quoted_post_id?: string | null;
+					short_id?: string;
 					user_id: string;
 				};
 				Update: {
@@ -2473,6 +2475,7 @@ export type Database = {
 					image_urls?: string[];
 					parent_id?: string | null;
 					quoted_post_id?: string | null;
+					short_id?: string;
 					user_id?: string;
 				};
 				Relationships: [
@@ -3947,6 +3950,14 @@ export type Database = {
 					season_first: number;
 					season_last: number;
 				}[];
+			};
+			generate_post_short_id: {
+				Args: Record<PropertyKey, never>;
+				Returns: string;
+			};
+			generate_unique_post_short_id: {
+				Args: Record<PropertyKey, never>;
+				Returns: string;
 			};
 			get_activity_like_counts: {
 				Args: { p_activity_ids: string[] };

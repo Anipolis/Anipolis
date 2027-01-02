@@ -1,4 +1,5 @@
 import { tick } from "svelte";
+import { isPostDetailPath } from "#lib/post-id.ts";
 import { confirmReaction } from "#lib/reaction-confirm.ts";
 import { createReactionFeedback } from "#lib/reaction-feedback.svelte.ts";
 import { isReactionFailure } from "#lib/reaction-feedback.ts";
@@ -196,7 +197,7 @@ export class PostController {
 				// 足した分を画面側で持つ一覧（「さらに読み込む」）は、読み直しでは消えないので知らせる
 				announcePostDeleted(this.post.id);
 				// 詳細ページで消したら親（ホーム）へ。履歴を置き換えて、戻るで消した投稿に戻らないようにする
-				if (location.pathname === `/posts/${this.post.id}`) {
+				if (isPostDetailPath(location.pathname, this.post)) {
 					await goto("/", { replaceState: true });
 					return;
 				}

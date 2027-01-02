@@ -94,6 +94,16 @@ describe("notificationPostPreview", () => {
 		const preview = notificationPostPreview(fields({ post_content: " \n ", post_has_anime_quote: true }));
 		expect(preview).toMatchObject({ kind: "link", text: "作品引用の投稿", placeholder: true });
 	});
+
+	it("post_short_id があるときは短縮 URL へリンクする（#6）", () => {
+		const preview = notificationPostPreview(fields({ post_short_id: "aB3dE5fG7h", post_content: "こんにちは" }));
+		expect(preview).toEqual({
+			kind: "link",
+			href: "/posts/aB3dE5fG7h",
+			text: "こんにちは",
+			placeholder: false,
+		});
+	});
 });
 
 describe("notificationPostPreview の CW（#319）", () => {
