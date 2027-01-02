@@ -81,7 +81,7 @@ SvelteKit の `$env/static/*` は**ビルド時に埋め込まれる**ので、�
 | 種類 | 変数 | 必要な場所 |
 |---|---|---|
 | ビルド時に埋め込む | `DISCORD_BOT_TOKEN` / `DISCORD_GUILD_ID`（`src/env.ts` で `static: true`、`$app/env/private`） | `pnpm build` を実行する環境（手元の `.env`、または GitHub Actions のシークレット） |
-| 実行時に読む公開値 | `PUBLIC_SUPABASE_URL`、`PUBLIC_SUPABASE_PUBLISHABLE_KEY`、`PUBLIC_CLOSED_BETA`、`PUBLIC_PASSKEY_ENABLED`（`$app/env/public`） | `wrangler.jsonc` の `vars` |
+| 実行時に読む公開値 | `PUBLIC_SUPABASE_URL`、`PUBLIC_SUPABASE_PUBLISHABLE_KEY`、`PUBLIC_CLOSED_BETA`、`PUBLIC_PASSKEY_ENABLED`、`PUBLIC_POSTHOG_KEY`、`PUBLIC_POSTHOG_REGION`（`$app/env/public`） | `wrangler.jsonc` の `vars` |
 | 実行時に読む秘密の値 | `SUPABASE_SECRET_KEY`、`MULTI_ACCOUNT_COOKIE_SECRET`、`MAL_*`、`ANNICT_ACCESS_TOKEN` など `$app/env/private` で実行時に読んでいるもの | Worker のシークレット（`wrangler secret put`） |
 
 `wrangler deploy` は、設定ファイルに無い平文の変数をダッシュボードから消す。2026-11-12 にこれで `PUBLIC_SUPABASE_URL` などが消え、全ページが 500 になった。

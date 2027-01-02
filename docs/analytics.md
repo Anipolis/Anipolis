@@ -26,7 +26,7 @@
    - Autocapture: オフ（コード側でもオフにしている）
    - Session replay: オフ
    - Discard client IP data: オン（IP アドレスそのものは残さない）
-3. 本番（Cloudflare Workers）の環境変数に次を入れる
+3. 本番の値として `wrangler.jsonc` の `vars` に次を書く（ブラウザにも配る公開の値。`phx_` で始まる個人用の鍵は書かない）
    - `PUBLIC_POSTHOG_KEY`: プロジェクトの鍵（`phc_` で始まる）
    - `PUBLIC_POSTHOG_REGION`: `us` か `eu`
 4. デプロイしたら、PostHog の Activity に `$pageview` が届くことを確かめる
