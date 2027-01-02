@@ -1481,40 +1481,6 @@ export type Database = {
 					},
 				];
 			};
-			collection_likes: {
-				Row: {
-					collection_id: string;
-					created_at: string;
-					user_id: string;
-				};
-				ComputedFields: never;
-				Insert: {
-					collection_id: string;
-					created_at?: string;
-					user_id: string;
-				};
-				Update: {
-					collection_id?: string;
-					created_at?: string;
-					user_id?: string;
-				};
-				Relationships: [
-					{
-						foreignKeyName: "collection_likes_collection_id_fkey";
-						columns: ["collection_id"];
-						isOneToOne: false;
-						referencedRelation: "user_collections";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "collection_likes_user_id_fkey";
-						columns: ["user_id"];
-						isOneToOne: false;
-						referencedRelation: "profiles";
-						referencedColumns: ["id"];
-					},
-				];
-			};
 			episode_rooms: {
 				Row: {
 					anime_id: number;
@@ -2173,7 +2139,6 @@ export type Database = {
 					broadcast_offset_minutes: number | null;
 					broadcast_room_date: string | null;
 					broadcast_scheduled_at: string | null;
-					collection_id: string | null;
 					created_at: string;
 					event_id: string | null;
 					id: string;
@@ -2193,7 +2158,6 @@ export type Database = {
 					broadcast_offset_minutes?: number | null;
 					broadcast_room_date?: string | null;
 					broadcast_scheduled_at?: string | null;
-					collection_id?: string | null;
 					created_at?: string;
 					event_id?: string | null;
 					id?: string;
@@ -2212,7 +2176,6 @@ export type Database = {
 					broadcast_offset_minutes?: number | null;
 					broadcast_room_date?: string | null;
 					broadcast_scheduled_at?: string | null;
-					collection_id?: string | null;
 					created_at?: string;
 					event_id?: string | null;
 					id?: string;
@@ -2292,13 +2255,6 @@ export type Database = {
 						columns: ["broadcast_anime_id"];
 						isOneToOne: false;
 						referencedRelation: "anime_with_computed_broadcast_status";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "notifications_collection_id_fkey";
-						columns: ["collection_id"];
-						isOneToOne: false;
-						referencedRelation: "user_collections";
 						referencedColumns: ["id"];
 					},
 					{
@@ -4004,10 +3960,6 @@ export type Database = {
 				Returns: {
 					user_id: string;
 				}[];
-			};
-			get_collection_like_count: {
-				Args: { p_collection_id: string };
-				Returns: number;
 			};
 			get_follow_counts: {
 				Args: { p_profile_id: string };

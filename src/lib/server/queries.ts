@@ -111,8 +111,6 @@ type NotificationRow = {
 	event: NotificationEvent | NotificationEvent[] | null;
 	activity_id: string | null;
 	activity: NotificationActivity | NotificationActivity[] | null;
-	collection_id: string | null;
-	collection: { title: string } | { title: string }[] | null;
 };
 
 type EventRow = Omit<Database["public"]["Tables"]["events"]["Row"], "anime_id" | "updated_at"> & {
@@ -862,7 +860,6 @@ export async function getNotificationPage(
             broadcast_room_date,
             event_id,
             activity_id,
-            collection_id,
             read,
             created_at,
             actor:profiles!notifications_actor_id_fkey (
@@ -905,8 +902,7 @@ export async function getNotificationPage(
                     title,
                     cover_url
                 )
-            ),
-            collection:user_collections!notifications_collection_id_fkey ( title )
+            )
         `)
 		.eq("recipient_id", userId)
 		.order("created_at", { ascending: false })
@@ -1021,7 +1017,6 @@ function toNotification(row: NotificationRow): Notification {
 	const broadcastAnime = Array.isArray(row.broadcast_anime) ? row.broadcast_anime[0] : row.broadcast_anime;
 	const event = Array.isArray(row.event) ? row.event[0] : row.event;
 	const activity = Array.isArray(row.activity) ? row.activity[0] : row.activity;
-	const collection = Array.isArray(row.collection) ? row.collection[0] : row.collection;
 	return {
 		id: row["id"],
 		type: row.type as Notification["type"],
@@ -1058,8 +1053,6 @@ function toNotification(row: NotificationRow): Notification {
 		activity_anime_id: activity?.anime ? String(activity.anime.id) : null,
 		activity_anime_title: activity?.anime?.title ?? null,
 		activity_anime_cover_url: activity?.anime?.cover_url ?? null,
-		collection_id: row.collection_id,
-		collection_title: collection?.title ?? null,
 	};
 }
 
@@ -4365,23 +4358,34 @@ export async function getAnimeCoverUrl(supabase: SupabaseClient<Database>, anime
 	return data?.cover_url ?? null;
 }
 
-const COLLECTION_SUMMARY_COLUMNS =
-	"id, title, description, is_public, kind, tiers, updated_at, item_count:user_collection_items(count), preview:user_collection_items(position, anime:anime_id(cover_url))";
+/** その人のコレクションを新しく更新した順に読む。非公開のものは本人にだけ返る（RLS） */
+export async function getUserCollections(
+	supabase: SupabaseClient<Database>,
+	userId: string,
+): Promise<CollectionSummary[]> {
+	const { data, error } = await supabase
+		.from("user_collections")
+		.select(
+			"id, title, description, is_public, kind, tiers, updated_at, item_count:user_collection_items(count), preview:user_collection_items(position, anime:anime_id(cover_url))",
+		)
+		.eq("user_id", userId)
+		.order("updated_at", { ascending: false })
+		.order("position", { referencedTable: "preview" })
+		.limit(8, { referencedTable: "preview" });
+	if (error) failQuery("getUserCollections", error);
 
-type CollectionSummaryRow = {
-	id: string;
-	title: string;
-	description: string | null;
-	is_public: boolean;
-	kind: string;
-	tiers: string[];
-	updated_at: string;
-	item_count: { count: number }[];
-	preview: { anime: { cover_url: string | null } | null }[];
-};
-
-function toCollectionSummary(row: CollectionSummaryRow): CollectionSummary {
-	return {
+	type Row = {
+		id: string;
+		title: string;
+		description: string | null;
+		is_public: boolean;
+		kind: string;
+		tiers: string[];
+		updated_at: string;
+		item_count: { count: number }[];
+		preview: { anime: { cover_url: string | null } | null }[];
+	};
+	return ((data ?? []) as unknown as Row[]).map((row) => ({
 		id: row.id,
 		title: row.title,
 		description: row.description,
@@ -4391,23 +4395,7 @@ function toCollectionSummary(row: CollectionSummaryRow): CollectionSummary {
 		updated_at: row.updated_at,
 		item_count: row.item_count[0]?.count ?? 0,
 		covers: row.preview.flatMap((item) => (item.anime?.cover_url ? [item.anime.cover_url] : [])).slice(0, 4),
-	};
-}
-
-/** その人のコレクションを新しく更新した順に読む。非公開のものは本人にだけ返る（RLS） */
-export async function getUserCollections(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-): Promise<CollectionSummary[]> {
-	const { data, error } = await supabase
-		.from("user_collections")
-		.select(COLLECTION_SUMMARY_COLUMNS)
-		.eq("user_id", userId)
-		.order("updated_at", { ascending: false })
-		.order("position", { referencedTable: "preview" })
-		.limit(8, { referencedTable: "preview" });
-	if (error) failQuery("getUserCollections", error);
-	return ((data ?? []) as unknown as CollectionSummaryRow[]).map(toCollectionSummary);
+	}));
 }
 
 export interface CollectionDetail {
@@ -4454,59 +4442,6 @@ export async function getCollection(supabase: SupabaseClient<Database>, id: stri
 		item_tiers: readable.map((item) => (item.tier !== null && item.tier < row.tiers.length ? item.tier : null)),
 		item_notes: readable.map((item) => item.note),
 	};
-}
-
-/** コレクションのいいねの数と、見ている人が付けているか（255）。読めなかったものは「0件」「付けていない」と見せず null にする */
-export async function getCollectionLikeState(
-	supabase: SupabaseClient<Database>,
-	collectionId: string,
-	viewerId: string | null,
-): Promise<{ count: number | null; liked: boolean | null }> {
-	const [count, mine] = await Promise.all([
-		supabase.rpc("get_collection_like_count", { p_collection_id: collectionId }),
-		viewerId
-			? supabase
-					.from("collection_likes")
-					.select("collection_id")
-					.eq("collection_id", collectionId)
-					.eq("user_id", viewerId)
-					.maybeSingle()
-			: { data: null, error: null },
-	]);
-	if (count.error) logQueryFailure("getCollectionLikeCount", count.error);
-	if (mine.error) logQueryFailure("getCollectionLiked", mine.error);
-	return { count: count.error ? null : Number(count.data ?? 0), liked: mine.error ? null : mine.data !== null };
-}
-
-/** 一覧に並べる、ほかの人のコレクション */
-export type LikedCollectionSummary = CollectionSummary & { owner: { username: string; display_name: string | null } };
-
-/** 「いいねしたコレクション」に出す数（新しくいいねした順） */
-const LIKED_COLLECTIONS_LIMIT = 100;
-
-/** いいねしたコレクションを、いいねした新しい順に読む。非公開に戻ったものなど、今は見えないものは出さない（RLS） */
-export async function getLikedCollections(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-): Promise<LikedCollectionSummary[]> {
-	const { data, error } = await supabase
-		.from("collection_likes")
-		.select(
-			`created_at, collection:user_collections!inner(${COLLECTION_SUMMARY_COLUMNS}, owner:profiles!user_collections_user_id_fkey(username, display_name))`,
-		)
-		.eq("user_id", userId)
-		.order("created_at", { ascending: false })
-		.order("collection_id", { ascending: false })
-		.order("position", { referencedTable: "collection.preview" })
-		.limit(8, { referencedTable: "collection.preview" })
-		.limit(LIKED_COLLECTIONS_LIMIT);
-	if (error) failQuery("getLikedCollections", error);
-
-	type Row = { collection: CollectionSummaryRow & { owner: LikedCollectionSummary["owner"] } };
-	return ((data ?? []) as unknown as Row[]).map(({ collection }) => ({
-		...toCollectionSummary(collection),
-		owner: collection.owner,
-	}));
 }
 
 /** 見ている人のマイリストでの状態（作品 ID → ステータス）。コレクションの作品に添えて出す */

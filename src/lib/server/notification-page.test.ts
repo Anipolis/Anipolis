@@ -34,7 +34,6 @@ function row(n: number, createdAt = new Date(Date.UTC(2026, 10, 20) - n * 60_000
 		broadcast_room_date: null,
 		event_id: null,
 		activity_id: null,
-		collection_id: null,
 		read: false,
 		created_at: createdAt,
 		actor: { username: `u${n}`, display_name: null, avatar_url: null },

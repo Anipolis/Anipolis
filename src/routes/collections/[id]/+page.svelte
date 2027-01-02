@@ -5,7 +5,6 @@ import { collectionKindPrefix, collectionTierColor, MAX_COLLECTION_ITEMS, orderB
 import BackLink from "#lib/components/BackLink.svelte";
 import CollectionBoard from "#lib/components/CollectionBoard.svelte";
 import CollectionFormModal from "#lib/components/CollectionFormModal.svelte";
-import CollectionLikeButton from "#lib/components/CollectionLikeButton.svelte";
 import CollectionNotes from "#lib/components/CollectionNotes.svelte";
 import CollectionPublishConfirm from "#lib/components/CollectionPublishConfirm.svelte";
 import CollectionSearch from "#lib/components/CollectionSearch.svelte";
@@ -49,9 +48,6 @@ const updatedLabel = $derived(
 	}),
 );
 
-// ---- いいね（255） ----
-let likeError = $state("");
-
 // ---- 取り込む（他の人のコレクションを自分のものとして写す。194） ----
 let importing = $state(false);
 let importError = $state("");
@@ -62,7 +58,6 @@ beforeNavigate(() => {
 	importRun += 1;
 	importing = false;
 	importError = "";
-	likeError = "";
 });
 onDestroy(() => {
 	importRun += 1;
@@ -450,17 +445,6 @@ $effect(() => {
 					</div>
 				{:else if data.user || collection.is_public}
 					<div class="collection-tools">
-						<!-- 付けているか読めなかったとき（null）は出さない。付いていないと見せると、取り消せない -->
-						{#if data.user && collection.is_public && data.like.liked !== null}
-							{#key collection.id}
-								<CollectionLikeButton
-									collectionId={collection.id}
-									liked={data.like.liked}
-									count={data.like.count}
-									onerror={(message) => (likeError = message)}
-								/>
-							{/key}
-						{/if}
 						<!-- 共有（#271）。メニューは右端そろえで開くので、右上の道具の並びに置く -->
 						{#if collection.is_public}
 							<ShareMenu title={shareTitle} />
@@ -486,17 +470,11 @@ $effect(() => {
 			{#if importError}
 				<p class="field-error-msg" role="alert">{importError}</p>
 			{/if}
-			{#if likeError}
-				<p class="field-error-msg" role="alert">{likeError}</p>
-			{/if}
 			{#if collection.description}
 				<p class="collection-description">{collection.description}</p>
 			{/if}
 			<p class="collection-meta">
-				{collectionKindPrefix(collection.kind)}{collection.items
-					.length}作品・{updatedLabel}更新{#if (data.isOwn || !data.user) && data.like.count}
-					・いいね {data.like.count}件
-				{/if}
+				{collectionKindPrefix(collection.kind)}{collection.items.length}作品・{updatedLabel}更新
 			</p>
 		</header>
 
@@ -644,10 +622,6 @@ $effect(() => {
 	}
 	.collection-title-row {
 		flex-wrap: wrap;
-	}
-	/* ほかの人のコレクションは、いいね・共有・取り込むの3つが並ぶので、題名の下の段に置く（題名を細く押しつぶさない） */
-	.collection-header:not(.collection-header--own) .collection-title {
-		flex-basis: 100%;
 	}
 	.collection-header-search {
 		flex: 1 1 100%;

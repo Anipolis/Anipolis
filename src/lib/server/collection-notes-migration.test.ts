@@ -17,20 +17,3 @@ describe("コレクションのひとこと（254）", () => {
 		expect(sql).toContain("WHEN p_notes IS NULL THEN previous_notes[array_position(previous_ids, picked.id)]");
 	});
 });
-
-describe("コレクションのいいね（255）", () => {
-	const sql = read("255_collection_likes.sql");
-
-	it("付けられるのは、見えている、ほかの人の公開のコレクションだけ", () => {
-		const insert = sql.slice(sql.indexOf("FOR INSERT"), sql.indexOf("FOR DELETE"));
-		expect(insert).toContain("auth.uid() = user_id");
-		expect(insert).toContain("public.has_beta_write_access()");
-		expect(insert).toContain("public.is_profile_active_for_writes(user_id)");
-		expect(insert).toContain("c.is_public");
-		expect(insert).toContain("c.user_id <> auth.uid()");
-	});
-
-	it("数を返す関数は、見えるコレクションだけを数える", () => {
-		expect(sql).toContain("auth.uid() = c.user_id OR (c.is_public AND public.can_view_profile_content(c.user_id))");
-	});
-});

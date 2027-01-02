@@ -1,7 +1,7 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { isCollectionId, nullableArrayArg, parseCollectionInput } from "#lib/collections.ts";
 import { ensureAccountCanWrite } from "#lib/server/actions.ts";
-import { getCollection, getCollectionLikeState } from "#lib/server/queries.ts";
+import { getCollection } from "#lib/server/queries.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ params, locals: { supabase, safeGetSession } }) => {
@@ -10,8 +10,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 	const [{ user }, collection] = await Promise.all([safeGetSession(), getCollection(supabase, params.id)]);
 	if (!collection) error(404, "コレクションが見つかりません");
 
-	const like = await getCollectionLikeState(supabase, collection.id, user?.id ?? null);
-	return { collection, like, isOwn: user?.id === collection.owner.id, user };
+	return { collection, isOwn: user?.id === collection.owner.id, user };
 };
 
 export const actions: Actions = {
