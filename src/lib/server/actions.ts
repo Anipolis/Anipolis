@@ -1660,7 +1660,6 @@ export async function removeAnimeMuteAction(request: Request, supabase: Supabase
 /**
  * 作品のルームをミュートする（投稿・作品詳細の「…」）。期間は選ばせず、解除するまで常にミュート。
  * ネタバレ防止は「まだ見ていない話数の実況を隠す」（222）が受け持つ。
- * 日数を選ぶミュートは 223 でやめた。mute_type などの列は本番の画面が新しくなってから落とす（それまでは値を入れておく）
  */
 export async function muteAnimeRoom(supabase: SupabaseClient<Database>, userId: string, animeId: string) {
 	if (!animeId || Number.isNaN(Number(animeId))) return fail(400, { message: "アニメが見つかりません" });
@@ -1668,10 +1667,6 @@ export async function muteAnimeRoom(supabase: SupabaseClient<Database>, userId: 
 	const record = {
 		user_id: userId,
 		anime_id: Number(animeId),
-		mute_type: "always",
-		period_days: null,
-		is_repeat: false,
-		muted_until: null,
 		updated_at: new Date().toISOString(),
 	};
 	const { error } = await supabase.from("anime_mutes").upsert(record, { onConflict: "user_id,anime_id" });
@@ -1786,10 +1781,9 @@ export async function linkAccounts(
 	return { error: error ? error.message : null };
 }
 
-export function createInviteErrorStatus(error: { details?: unknown }): 403 | 429 | 500 {
+export function createInviteErrorStatus(error: { details?: unknown }): 403 | 500 {
 	if (error.details === "INVITE_FORBIDDEN") return 403;
 	if (error.details === "INVITE_ACCOUNT_RESTRICTED") return 403;
-	if (error.details === "INVITE_CREATE_LIMIT") return 429;
 	return 500;
 }
 
@@ -1822,11 +1816,6 @@ export async function createInviteAction(request: Request, supabase: SupabaseCli
 	if (error) {
 		console.error("create_invite error:", { userId, error });
 		const status = createInviteErrorStatus(error);
-		if (status === 429) {
-			return fail(429, {
-				inviteMessage: "招待の同時発行数が上限に達しています。既存の招待が使われるか失効するまでお待ちください",
-			});
-		}
 		if (status === 403) {
 			return fail(403, {
 				inviteMessage:

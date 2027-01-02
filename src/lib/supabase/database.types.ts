@@ -695,10 +695,6 @@ export type Database = {
 					anime_id: number;
 					created_at: string;
 					id: string;
-					is_repeat: boolean;
-					mute_type: string;
-					muted_until: string | null;
-					period_days: number | null;
 					updated_at: string;
 					user_id: string;
 				};
@@ -707,10 +703,6 @@ export type Database = {
 					anime_id: number;
 					created_at?: string;
 					id?: string;
-					is_repeat?: boolean;
-					mute_type?: string;
-					muted_until?: string | null;
-					period_days?: number | null;
 					updated_at?: string;
 					user_id: string;
 				};
@@ -718,10 +710,6 @@ export type Database = {
 					anime_id?: number;
 					created_at?: string;
 					id?: string;
-					is_repeat?: boolean;
-					mute_type?: string;
-					muted_until?: string | null;
-					period_days?: number | null;
 					updated_at?: string;
 					user_id?: string;
 				};
@@ -1014,6 +1002,75 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			anime_streaming_links: {
+				Row: {
+					anime_id: number;
+					checked_at: string;
+					links: NonNullable<Json>;
+				};
+				ComputedFields: never;
+				Insert: {
+					anime_id: number;
+					checked_at?: string;
+					links?: NonNullable<Json>;
+				};
+				Update: {
+					anime_id?: number;
+					checked_at?: string;
+					links?: NonNullable<Json>;
+				};
+				Relationships: [
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime_list_genre_ranked";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime_list_sortable";
+						referencedColumns: ["id"];
+					},
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime_popularity";
+						referencedColumns: ["anime_id"];
+					},
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime_top_rated";
+						referencedColumns: ["anime_id"];
+					},
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime_trending";
+						referencedColumns: ["anime_id"];
+					},
+					{
+						foreignKeyName: "anime_streaming_links_anime_id_fkey";
+						columns: ["anime_id"];
+						isOneToOne: true;
+						referencedRelation: "anime_with_computed_broadcast_status";
+						referencedColumns: ["id"];
+					},
+				];
+			};
 			app_config: {
 				Row: {
 					key: string;
@@ -1166,110 +1223,6 @@ export type Database = {
 					},
 					{
 						foreignKeyName: "broadcast_notification_subscriptions_user_id_fkey";
-						columns: ["user_id"];
-						isOneToOne: false;
-						referencedRelation: "profiles";
-						referencedColumns: ["id"];
-					},
-				];
-			};
-			broadcast_room_mutes: {
-				Row: {
-					anime_id: number;
-					created_at: string;
-					duration_days: number | null;
-					mute_until_event_end: boolean;
-					muted_until: string;
-					repeat_weekly: boolean;
-					room_date: string;
-					room_session_id: string;
-					updated_at: string;
-					user_id: string;
-				};
-				ComputedFields: never;
-				Insert: {
-					anime_id: number;
-					created_at?: string;
-					duration_days?: number | null;
-					mute_until_event_end?: boolean;
-					muted_until: string;
-					repeat_weekly?: boolean;
-					room_date: string;
-					room_session_id: string;
-					updated_at?: string;
-					user_id: string;
-				};
-				Update: {
-					anime_id?: number;
-					created_at?: string;
-					duration_days?: number | null;
-					mute_until_event_end?: boolean;
-					muted_until?: string;
-					repeat_weekly?: boolean;
-					room_date?: string;
-					room_session_id?: string;
-					updated_at?: string;
-					user_id?: string;
-				};
-				Relationships: [
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_list_genre_ranked";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_list_sortable";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_popularity";
-						referencedColumns: ["anime_id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_top_rated";
-						referencedColumns: ["anime_id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_trending";
-						referencedColumns: ["anime_id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_anime_id_fkey";
-						columns: ["anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_with_computed_broadcast_status";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_room_session_id_fkey";
-						columns: ["room_session_id"];
-						isOneToOne: false;
-						referencedRelation: "broadcast_room_sessions";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "broadcast_room_mutes_user_id_fkey";
 						columns: ["user_id"];
 						isOneToOne: false;
 						referencedRelation: "profiles";
@@ -2188,7 +2141,6 @@ export type Database = {
 					broadcast_scheduled_at: string | null;
 					created_at: string;
 					event_id: string | null;
-					exchange_anime_id: number | null;
 					id: string;
 					mylist_anime_id: number | null;
 					mylist_status: string | null;
@@ -2208,7 +2160,6 @@ export type Database = {
 					broadcast_scheduled_at?: string | null;
 					created_at?: string;
 					event_id?: string | null;
-					exchange_anime_id?: number | null;
 					id?: string;
 					mylist_anime_id?: number | null;
 					mylist_status?: string | null;
@@ -2227,7 +2178,6 @@ export type Database = {
 					broadcast_scheduled_at?: string | null;
 					created_at?: string;
 					event_id?: string | null;
-					exchange_anime_id?: number | null;
 					id?: string;
 					mylist_anime_id?: number | null;
 					mylist_status?: string | null;
@@ -2312,55 +2262,6 @@ export type Database = {
 						columns: ["event_id"];
 						isOneToOne: false;
 						referencedRelation: "events";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_list_genre_ranked";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_list_sortable";
-						referencedColumns: ["id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_popularity";
-						referencedColumns: ["anime_id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_top_rated";
-						referencedColumns: ["anime_id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_trending";
-						referencedColumns: ["anime_id"];
-					},
-					{
-						foreignKeyName: "notifications_exchange_anime_id_fkey";
-						columns: ["exchange_anime_id"];
-						isOneToOne: false;
-						referencedRelation: "anime_with_computed_broadcast_status";
 						referencedColumns: ["id"];
 					},
 					{
@@ -3886,10 +3787,6 @@ export type Database = {
 			};
 			can_create_own_profile: {
 				Args: Record<PropertyKey, never>;
-				Returns: boolean;
-			};
-			can_select_anime_exchange_entry: {
-				Args: { entry_id: string };
 				Returns: boolean;
 			};
 			can_view_follow_lists: {

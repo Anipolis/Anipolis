@@ -47,7 +47,7 @@ describe("通知のミュート・ブロック除外（#558）", () => {
 		await getUnreadNotificationCount(client, "me");
 		expect(calls).toContainEqual({
 			method: "not",
-			args: ["type", "in", "(broadcast,mylist_status,exchange_matched)"],
+			args: ["type", "in", "(broadcast,mylist_status)"],
 		});
 	});
 
