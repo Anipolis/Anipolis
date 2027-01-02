@@ -66,9 +66,9 @@ function unoCssWithoutHtmlHook() {
 	});
 }
 
-// @sveltejs/adapter-cloudflare はトップレベルで wrangler を読み込み、dev 起動時にも getPlatformProxy()
-// （Miniflare / workerd）を立ち上げる。dev では cloudflare:workers や platform を使わないため、
-// ビルドとプレビューのときだけ動的に読み込む。
+// @sveltejs/adapter-cloudflare 10 は @cloudflare/vite-plugin を読み込み、ビルド時に cloudflare.config.ts を解決して
+// workerd 向けの出力を作る。dev では cloudflare:workers や platform を使わないため、ビルドとプレビューのときだけ
+// 動的に読み込む（dev でも読み込むと、設定の解決と workerd の起動が付いてくる）。
 export default defineConfig(async ({ command, isPreview }) => {
 	const adapter =
 		command === "build" || isPreview ? (await import("@sveltejs/adapter-cloudflare")).default() : undefined;

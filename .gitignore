@@ -7,7 +7,8 @@ node_modules/
 # SvelteKit artifacts
 .svelte-kit/
 
-# Wrangler caches
+# Cloudflare（cf / adapter-cloudflare）のビルド成果物とキャッシュ
+.cloudflare/
 .wrangler/
 
 # Vitest reports

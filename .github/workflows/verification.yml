@@ -49,5 +49,5 @@ jobs:
           path: coverage/
           if-no-files-found: ignore
           retention-days: 14
-      # wrangler.jsonc の設定と、Worker のバンドル・サイズ上限をデプロイ前に確かめる
+      # cloudflare.config.ts の設定と、Worker のバンドル・サイズ上限をデプロイ前に確かめる
       - run: pnpm deploy:dry-run
