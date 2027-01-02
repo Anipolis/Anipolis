@@ -20,7 +20,10 @@
 		"PUBLIC_SUPABASE_URL": "https://jxrfsbhluooyrkrooger.supabase.co",
 		"PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_ZEfawievEHmoSkrn-IMHwg_kq9rq8Qd",
 		"PUBLIC_CLOSED_BETA": "true",
-		"PUBLIC_PASSKEY_ENABLED": "true"
+		"PUBLIC_PASSKEY_ENABLED": "true",
+		// 利用状況の計測（PostHog）。phc_ で始まるプロジェクトの鍵は公開してよい値（docs/analytics.md）
+		"PUBLIC_POSTHOG_KEY": "phc_mqbrXaXCuErm25XTKN3j5kATymLF8ASnQ3RcJ64GHGew",
+		"PUBLIC_POSTHOG_REGION": "us"
 	},
 	// ダッシュボードで足した変数（ADMIN_MFA_REQUIRED などの一時的なスイッチ）も deploy で消さない
 	"keep_vars": true
