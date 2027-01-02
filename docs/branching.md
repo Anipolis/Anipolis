@@ -17,8 +17,13 @@ git fetch origin
 git checkout -b feat/xxx origin/master
 # 作業・コミット
 git fetch origin
-git merge origin/master
+git rebase origin/master
 git push -u origin feat/xxx
+
+# プッシュ・レビュー開始後に最新の origin/master を取り込む場合
+git fetch origin
+git merge origin/master
+git push
 ```
 
 ## Pull Request 規則
@@ -27,6 +32,7 @@ git push -u origin feat/xxx
 - `master`への直接pushは禁止とする。変更は必ずPull Request経由で取り込む。
 - Pull Requestを作成する前に、手元で`pnpm check`および`pnpm test`を実行してパスさせる。
 - 作成されたPull RequestはCodeRabbitによって自動レビューされる（設定は`.coderabbit.yaml`）。
+- デフォルトのコードオーナーは`.github/CODEOWNERS`で管理し、PR作成時に自動割り当て・承認必須とする。
 
 ## マージ規則
 
