@@ -22,6 +22,10 @@ if (files.length === 0) {
 	process.exit(0);
 }
 
-const result = spawnSync("squawk", ["--config", ".squawk.toml", ...files], { stdio: "inherit" });
+// Windows では squawk が .cmd なので、シェルを通さないと起動できない（ファイル名は上の NUMBERED_SQL を通ったものだけ）
+const result = spawnSync("squawk", ["--config", ".squawk.toml", ...files], {
+	stdio: "inherit",
+	shell: process.platform === "win32",
+});
 if (result.error) throw result.error;
 process.exit(result.status ?? 1);

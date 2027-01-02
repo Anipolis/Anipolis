@@ -8,7 +8,7 @@ GitHub の Additional Product Terms は Actions を「リポジトリのビル�
 |---|---|
 | `common.ps1` | JST でのシーズン判定、ログ、pnpm 解決の共通部 |
 | `daily-sync.ps1` | 毎日 05:15 JST: `sync:syobocal-programs`（番組表・放送ルーム）→ `generate:cover-thumbnails`（カバーのサムネイル）→ `generate:anime-og-cards`（共有用カード）→ `audit:syobocal-mappings`（しょぼいの対応の点検。本放送の枠が入らない作品が新しく見つかったら Discord へ知らせる、#593） |
-| `weekly-sync.ps1` | 毎週月曜 04:15 JST: 当季+次季の Jikan/MAL/Wikidata/しょぼい取り込み → resolve → 前期・今期・次期の © 収集（`collect:copyright` → `import:annict` → `resolve:copyright-seasons`）→ export |
+| `weekly-sync.ps1` | 毎週月曜 04:15 JST: 当季+次季の Jikan/MAL/Wikidata/しょぼい取り込み → resolve → 前期・今期・次期の © 収集（`collect:copyright` → `import:annict` → `resolve:copyright-seasons`）→ export → 配信サービスへのリンク（`import:streaming-links`、当季+次季は毎週・ほかは約4週で一巡、#692） |
 | `register-tasks.ps1` | タスクスケジューラへの登録・解除 |
 
 ## セットアップ

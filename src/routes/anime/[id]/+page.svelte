@@ -9,6 +9,7 @@ import AnimeIcon from "#lib/components/AnimeIcon.svelte";
 import AnimePosterTile from "#lib/components/AnimePosterTile.svelte";
 import AnimeRegisterForm from "#lib/components/AnimeRegisterForm.svelte";
 import BackLink from "#lib/components/BackLink.svelte";
+import InfoTip from "#lib/components/InfoTip.svelte";
 import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import MyListModal from "#lib/components/MyListModal.svelte";
@@ -16,6 +17,7 @@ import MyListStatusPopover from "#lib/components/MyListStatusPopover.svelte";
 import { requestRoomMute, requestRoomUnmute } from "#lib/components/post/room-mute.ts";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
 import ShareMenu, { type ShareMenuExtraItem } from "#lib/components/ShareMenu.svelte";
+import StreamingLinks from "#lib/components/StreamingLinks.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
 import { enhance } from "#lib/enhance.ts";
 import {
@@ -697,7 +699,7 @@ $effect(() => {
 
 				<!-- 作品情報。左の列は作品の中身（スタジオ・制作・原作・ジャンル）、右の列は外への入口
 				     （ハッシュタグ・公式リンク・関連リンク）。PC は縦に続け、スマホは左右に並べる -->
-				{#if hasWorkInfo || hasEntryInfo}
+				{#if hasWorkInfo || hasEntryInfo || data.streamingLinks.length > 0}
 					<!-- スマホではカードをやめ、話数ルーム・関連作品と同じ段の見出しで区切る（PC は左の列のカード） -->
 					<h2 class="info-heading">作品情報</h2>
 					<div class="prod-info">
@@ -763,6 +765,20 @@ $effect(() => {
 										</dd>
 									</div>
 								{/if}
+							</dl>
+						{/if}
+						{#if data.streamingLinks.length > 0}
+							<dl class="prod-col prod-col--streaming">
+								<div class="prod-row">
+									<dt>
+										配信
+										<InfoTip
+											label="配信"
+											text="配信が終わっていることや、ほかのサービスで見られることもあります。"
+										/>
+									</dt>
+									<dd><StreamingLinks links={data.streamingLinks} /></dd>
+								</div>
 							</dl>
 						{/if}
 						{#if hasEntryInfo}
@@ -2251,6 +2267,11 @@ $effect(() => {
 	color: var(--text);
 	line-height: 1.4;
 }
+.prod-col--streaming dt {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
 .genre-list {
 	display: flex;
 	flex-wrap: wrap;
@@ -3662,11 +3683,16 @@ $effect(() => {
 	.left-panel-info .prod-info {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-auto-flow: dense;
 		align-items: start;
 		gap: 16px;
 		padding: 0;
 		border: 0;
 		background: transparent;
+	}
+	/* 配信のロゴは半分の幅だと折り返すので、左右の列の下に全幅で置く（右の列は空いた右上へ詰める） */
+	.prod-col--streaming {
+		grid-column: 1 / -1;
 	}
 	.info-heading {
 		display: block;
