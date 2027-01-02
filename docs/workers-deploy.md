@@ -53,7 +53,7 @@ gh secret set DISCORD_GUILD_ID       # 本番の .env と同じ値
 新しい列・関数を参照するコードが先に動くと、その画面だけ 500 になる。
 Pull Request に「本番適用手順」を書く運用（`.github/pull_request_template.md`）はこのため。
 
-手順は `pnpm staging:db-push -- --apply` → `pnpm exec supabase db push` → `pnpm supabase:types`。
+手順は `pnpm staging:db-push -- --apply` → `pnpm exec supabase db push --remote` → `pnpm supabase:types`。
 詳細は `AGENTS.md` の「Supabase & Migrations」。
 
 ### 戻す（ロールバック）

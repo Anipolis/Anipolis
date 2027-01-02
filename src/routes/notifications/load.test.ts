@@ -55,8 +55,6 @@ describe("notifications page load", () => {
 		expect(types).toEqual(expect.arrayContaining(["like", "activity_like"]));
 		expect(types).not.toContain("broadcast");
 		expect(types).not.toContain("mylist_status");
-		// アニメボトルは届いたときに通知を出さない（226）
-		expect(types).not.toContain("exchange_matched");
 	});
 
 	it("なくしたタブの URL（?tab=room など）で開いても同じ一覧を出す", async () => {

@@ -1,4 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
 import { type StreamingLink, toStreamingLinks } from "#lib/streaming-services.ts";
 
@@ -9,15 +8,14 @@ import { type StreamingLink, toStreamingLinks } from "#lib/streaming-services.ts
  */
 export async function getStreamingLinks(animeId: number): Promise<StreamingLink[]> {
 	try {
-		// 型は本番への適用後に作り直す（database.types.ts は生成結果の全体を入れる）
-		const admin = createServiceRoleClient() as unknown as SupabaseClient;
+		const admin = createServiceRoleClient();
 		const { data, error } = await admin
 			.from("anime_streaming_links")
 			.select("links")
 			.eq("anime_id", animeId)
 			.maybeSingle();
 		if (error) throw new Error(error.message);
-		return toStreamingLinks(data?.["links"]);
+		return toStreamingLinks(data?.links);
 	} catch (cause) {
 		console.error("streaming links could not be read:", cause);
 		return [];

@@ -138,49 +138,7 @@ export async function ensurePersonalInvite(
 	return { ok: true, code: row.code, full: row.use_count >= row.max_uses };
 }
 
-/**
- * 前の作り（回数と期限を決めて発行）で作った招待コードのうち、まだ失効していないものを失効させる。
- * 設定の画面にはもう並ばないので、「リンクを作り直す」がこれまでに送った招待をまとめて止める手段になる。
- * 管理者のコード（イベント用など）は管理画面で扱うので触らない。管理者かどうかを読めなかったときも触らない。
- * 管理者以外が招待コードを発行できなくなり、残りが期限切れになったら消す（Issue #820）。
- */
-async function revokeLegacyInviteCodes(supabase: SupabaseClient<Database>, userId: string): Promise<boolean> {
-	const { data: profile, error: profileError } = await supabase
-		.from("profiles")
-		.select("is_admin")
-		.eq("id", userId)
-		.maybeSingle();
-	if (profileError || !profile) {
-		console.error("revokeLegacyInviteCodes profile error:", profileError);
-		return false;
-	}
-	if (profile.is_admin) return true;
-
-	const { data, error } = await supabase
-		.from("invites")
-		.select("id")
-		.eq("created_by", userId)
-		.eq("is_personal", false)
-		.is("revoked_at", null);
-	if (error) {
-		console.error("revokeLegacyInviteCodes invites error:", error);
-		return false;
-	}
-	for (const invite of data ?? []) {
-		const { error: revokeError } = await supabase.rpc("revoke_invite", { p_invite_id: invite.id });
-		if (revokeError) {
-			console.error("revokeLegacyInviteCodes revoke error:", revokeError);
-			return false;
-		}
-	}
-	return true;
-}
-
-export async function resetPersonalInviteAction(supabase: SupabaseClient<Database>, userId: string) {
-	// 先に前の作りのコードを止める。止められなかったら、リンクも変えずに失敗を返す（やり直せる）
-	if (!(await revokeLegacyInviteCodes(supabase, userId))) {
-		return fail(500, { inviteMessage: "リンクを作り直せませんでした。時間をおいてお試しください" });
-	}
+export async function resetPersonalInviteAction(supabase: SupabaseClient<Database>) {
 	const result = await ensurePersonalInvite(supabase, { reset: true });
 	if (!result.ok) {
 		const status = result.reason === "failed" ? 500 : result.reason === "reset_limit" ? 429 : 403;

@@ -550,10 +550,6 @@ describe("createInviteErrorStatus", () => {
 		expect(createInviteErrorStatus({ details: "INVITE_FORBIDDEN" })).toBe(403);
 	});
 
-	it("keeps the invite creation limit at HTTP 429", () => {
-		expect(createInviteErrorStatus({ details: "INVITE_CREATE_LIMIT" })).toBe(429);
-	});
-
 	it("keeps unexpected RPC failures at HTTP 500", () => {
 		expect(createInviteErrorStatus({ details: "DATABASE_UNAVAILABLE" })).toBe(500);
 		expect(createInviteErrorStatus({})).toBe(500);

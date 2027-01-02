@@ -39,7 +39,7 @@
 
 1. `pnpm staging:db-push` で、流れる migration を確認する
 2. `pnpm staging:db-push -- --apply` でステージングに流し、画面で確かめる
-3. `pnpm exec supabase db push`（リンク先 = 本番）で本番に流す
+3. `pnpm exec supabase db push --remote`（リンク先 = 本番）で本番に流す。CLI 3 からは `--remote` が無いと手元の DB が相手になる
 
 ステージングへは CLI のリンク先を切り替えず、`--db-url` で接続先を明示する（取り違えて本番に流さないため）。
 `scripts/staging/` のスクリプトは `.env.staging` の `PUBLIC_ANIPOLIS_ENV=staging` が無いと動かず、接続先が本番と同じなら止まる。
@@ -64,9 +64,9 @@ migration を 001 から順に流しても本番と同じにはならない（�
 そのため、本番の今の定義を書き出して写す。Docker Desktop が必要（`supabase db dump` が中で使う）。
 
 1. 本番から書き出す（読み取りだけ）
-   - 定義: `pnpm exec supabase db dump --linked -f prod_schema.sql`
+   - 定義: `pnpm exec supabase db dump --remote -f prod_schema.sql`
    - Storage のポリシーは上の書き出しに入らないので、`-s storage` でも書き出し、`CREATE POLICY ... ON "storage"."objects"` の行だけを取り出す（`auth.users` のトリガー `on_auth_user_created` は 176 で消したので、本番に残っていないことだけ確かめる）
-   - 作品データ: `pnpm exec supabase db dump --linked --data-only --use-copy -s public -x public.<利用者のテーブル> ... -f catalog.sql`
+   - 作品データ: `pnpm exec supabase db dump --remote --data-only --use-copy -s public -x public.<利用者のテーブル> ... -f catalog.sql`
      （写すのは anime・anime_*（exchange_entries / mutes / recommendations を除く）・studio_*・syobocal_*・broadcast_room_sessions・broadcast_room_overrides・episode_rooms・app_config。利用者のテーブルはすべて `-x` で外す）
 2. ステージングの public スキーマの中身・Storage のポリシー・`supabase_migrations.schema_migrations` を消す
 3. 書き出した定義 → ポリシー → 作品データの順に `psql "$STAGING_DB_URL" -f ...` で流す（psql は `public.ecr.aws/supabase/postgres` のイメージに入っている）

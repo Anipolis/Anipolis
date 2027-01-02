@@ -115,25 +115,9 @@ describe("redeemInviteCode", () => {
 	});
 });
 
-/** 利用者のログインのクライアント。rpc と、表ごとに決めた読み取りの結果を返す */
-function loggedInClient(
-	userRpc: ReturnType<typeof vi.fn>,
-	tables: Record<string, { data: unknown; error: { message: string } | null }> = {},
-) {
-	const from = vi.fn((table: string) => {
-		const result = tables[table] ?? { data: [], error: null };
-		const query = {
-			select: () => query,
-			eq: () => query,
-			in: () => query,
-			is: () => query,
-			maybeSingle: () => Promise.resolve(result),
-			// biome-ignore lint/suspicious/noThenProperty: Supabase のクエリと同じく await できる形にする
-			then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
-		};
-		return query;
-	});
-	return { client: { rpc: userRpc, from } as never, from };
+/** 利用者のログインのクライアント */
+function loggedInClient(userRpc: ReturnType<typeof vi.fn>) {
+	return { rpc: userRpc } as never;
 }
 
 describe("ensurePersonalInvite", () => {
@@ -141,7 +125,7 @@ describe("ensurePersonalInvite", () => {
 		const userRpc = vi
 			.fn()
 			.mockResolvedValueOnce({ data: [{ code: "ABC", use_count: 3, max_uses: 100 }], error: null });
-		const { client } = loggedInClient(userRpc);
+		const client = loggedInClient(userRpc);
 		expect(await ensurePersonalInvite(client)).toEqual({ ok: true, code: "ABC", full: false });
 		expect(userRpc).toHaveBeenCalledWith("ensure_personal_invite", { p_reset: false });
 
@@ -152,7 +136,7 @@ describe("ensurePersonalInvite", () => {
 	it("作れない理由を見分ける。知らない失敗は failed にする", async () => {
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 		const userRpc = vi.fn();
-		const { client } = loggedInClient(userRpc);
+		const client = loggedInClient(userRpc);
 		const cases = [
 			["INVITE_ACCOUNT_RESTRICTED", "restricted"],
 			["INVITE_FORBIDDEN", "forbidden"],
@@ -171,68 +155,21 @@ describe("ensurePersonalInvite", () => {
 });
 
 describe("resetPersonalInviteAction", () => {
-	const member = { profiles: { data: { is_admin: false }, error: null } };
 	const created = { data: [{ code: "NEW", use_count: 0, max_uses: 100 }], error: null };
 
 	it("作り直しを頼み、できなかったら理由を返す", async () => {
 		const userRpc = vi.fn().mockResolvedValueOnce(created);
-		const { client } = loggedInClient(userRpc, member);
-		expect(await resetPersonalInviteAction(client, "me")).toEqual({ inviteReset: true });
+		const client = loggedInClient(userRpc);
+		expect(await resetPersonalInviteAction(client)).toEqual({ inviteReset: true });
 		expect(userRpc.mock.calls).toEqual([["ensure_personal_invite", { p_reset: true }]]);
 
 		userRpc.mockResolvedValueOnce({ data: null, error: { message: "x", details: "INVITE_RESET_LIMIT" } });
-		expect(await resetPersonalInviteAction(client, "me")).toMatchObject({
+		expect(await resetPersonalInviteAction(client)).toMatchObject({
 			status: 429,
 			data: { inviteMessage: expect.stringContaining("上限") },
 		});
 		userRpc.mockResolvedValueOnce({ data: null, error: { message: "x", details: "INVITE_ACCOUNT_RESTRICTED" } });
-		expect(await resetPersonalInviteAction(client, "me")).toMatchObject({ status: 403 });
-	});
-
-	it("前の作りで発行した招待コードが残っていたら、先にまとめて失効させる", async () => {
-		const userRpc = vi.fn(async (name: string) =>
-			name === "revoke_invite" ? { data: null, error: null } : created,
-		);
-		const { client } = loggedInClient(userRpc, {
-			...member,
-			invites: { data: [{ id: "old-1" }, { id: "old-2" }], error: null },
-		});
-		expect(await resetPersonalInviteAction(client, "me")).toEqual({ inviteReset: true });
-		expect(userRpc.mock.calls).toEqual([
-			["revoke_invite", { p_invite_id: "old-1" }],
-			["revoke_invite", { p_invite_id: "old-2" }],
-			["ensure_personal_invite", { p_reset: true }],
-		]);
-	});
-
-	it("管理者のコードは触らない（管理画面で扱う）。管理者かどうかを読めなかったときは、何も変えずに失敗を返す", async () => {
-		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-		const userRpc = vi.fn(async (name: string) =>
-			name === "revoke_invite" ? { data: null, error: null } : created,
-		);
-		const admin = loggedInClient(userRpc, {
-			profiles: { data: { is_admin: true }, error: null },
-			invites: { data: [{ id: "event-code" }], error: null },
-		});
-		expect(await resetPersonalInviteAction(admin.client, "me")).toEqual({ inviteReset: true });
-		expect(userRpc.mock.calls).toEqual([["ensure_personal_invite", { p_reset: true }]]);
-
-		userRpc.mockClear();
-		const unreadable = loggedInClient(userRpc, { profiles: { data: null, error: { message: "boom" } } });
-		expect(await resetPersonalInviteAction(unreadable.client, "me")).toMatchObject({ status: 500 });
-		expect(userRpc).not.toHaveBeenCalled();
-		expect(consoleError).toHaveBeenCalled();
-	});
-
-	it("前のコードを失効できなかったら、リンクも変えずに失敗を返す", async () => {
-		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-		const userRpc = vi.fn(async (name: string) =>
-			name === "revoke_invite" ? { data: null, error: { message: "boom" } } : created,
-		);
-		const { client } = loggedInClient(userRpc, { ...member, invites: { data: [{ id: "old-1" }], error: null } });
-		expect(await resetPersonalInviteAction(client, "me")).toMatchObject({ status: 500 });
-		expect(userRpc.mock.calls).toEqual([["revoke_invite", { p_invite_id: "old-1" }]]);
-		expect(consoleError).toHaveBeenCalled();
+		expect(await resetPersonalInviteAction(client)).toMatchObject({ status: 403 });
 	});
 });
 
