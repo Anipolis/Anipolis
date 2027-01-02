@@ -16,8 +16,8 @@ interface Props {
 let { suggestions }: Props = $props();
 
 type FollowState = "none" | "followed" | "pending";
-let states = $state<Record<string, FollowState>>({});
-let processing = $state<Record<string, boolean>>({});
+const states = $state<Record<string, FollowState>>({});
+const processing = $state<Record<string, boolean>>({});
 let errorMessage = $state<string | null>(null);
 
 function reasonOf(suggestion: FollowSuggestion): string {

@@ -92,7 +92,7 @@ const activeMode = $derived((form?.mode ?? data.mode) as "login" | "register" | 
 // ボタンの文言。「〜で続ける」ではどちらのタブか分かりにくいので、タブで言い分ける
 const actionWord = $derived(activeMode === "register" ? "で登録" : "でログイン");
 const next = $derived((form && "next" in form && typeof form.next === "string" ? form.next : data.next) ?? "/");
-let inviteCodeState = $state<InviteCodeState>({ value: "", dirty: false, source: null, linkSource: "" });
+const inviteCodeState = $state<InviteCodeState>({ value: "", dirty: false, source: null, linkSource: "" });
 
 // Keep a link-provided code in sync when the same page instance receives new
 // data through client-side navigation, without overwriting a code the user

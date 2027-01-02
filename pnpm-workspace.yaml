@@ -1,7 +1,10 @@
 allowBuilds:
-  # posthog-js が使う。インストール時のスクリプトは寄付の案内を出すだけなので動かさない
+  # Disable posthog-js build which only shows a donation notice on install.
   core-js: false
+
   esbuild: true
   sharp: true
   simple-git-hooks: true
   workerd: true
+
+minimumReleaseAge: 10080

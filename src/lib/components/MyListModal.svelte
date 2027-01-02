@@ -326,7 +326,7 @@ $effect(() => {
 									>
 								</label>
 							</div>
-							<div class="rewatch-field" role="group" aria-labelledby="rewatch-label">
+							<fieldset class="rewatch-field" aria-labelledby="rewatch-label">
 								<span class="note-label">
 									<span id="rewatch-label">見返した回数</span>
 									<small>初回は数えません</small>
@@ -359,7 +359,7 @@ $effect(() => {
 									</button>
 									<span class="episode-total">回</span>
 								</div>
-							</div>
+							</fieldset>
 							<label class="note-field">
 								<span class="note-label">
 									メモ
@@ -786,6 +786,13 @@ form {
 .rewatch-field,
 .note-field {
 	margin-top: 12px;
+}
+/* fieldset の標準スタイル（枠・余白・最小幅）を消して、他の入力欄と同じ見た目にする */
+.rewatch-field {
+	border: 0;
+	padding: 0;
+	margin-inline: 0;
+	min-width: 0;
 }
 .note-label {
 	display: flex;

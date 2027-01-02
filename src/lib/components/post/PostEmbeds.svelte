@@ -22,7 +22,7 @@ const post = $derived(controller.post);
 
 // 縦横比はデータに無いので、読み込んでから測る。測るまでは仮の比率で場所を取る
 const PLACEHOLDER_RATIO = 4 / 3;
-let imageRatios = $state<Record<string, number>>({});
+const imageRatios = $state<Record<string, number>>({});
 
 // 画像の URL は期限付きで、ページを読み直すとクエリ（token）だけが変わることがある。
 // 測った比率はクエリを除いた URL で覚え、読み直しても仮の比率に戻らないようにする
