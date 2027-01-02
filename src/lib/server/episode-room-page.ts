@@ -62,7 +62,7 @@ export async function buildEpisodeRoomPageData(input: {
 					await supabase
 						.from("posts")
 						.select("id, created_at")
-						.eq(requestedIsUuid ? "id" : ("short_id" as "id"), requestedPostId)
+						.eq(requestedIsUuid ? "id" : "short_id", requestedPostId)
 						.eq("episode_room_id", room.id)
 						.is("parent_id", null)
 						.maybeSingle()

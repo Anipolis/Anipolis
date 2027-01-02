@@ -13,10 +13,14 @@ const validateMigration = readFileSync(
 	new URL("../../../supabase/migrations/263_validate_posts_short_id.sql", import.meta.url),
 	"utf8",
 );
+const defaultMigration = readFileSync(
+	new URL("../../../supabase/migrations/264_posts_short_id_default.sql", import.meta.url),
+	"utf8",
+);
 
-describe("posts short_id migrations (261–263, #6)", () => {
+describe("posts short_id migrations (261–264, #6)", () => {
 	it("全ファイルで lock_timeout を設定する", () => {
-		for (const sql of [addColumnMigration, constraintsMigration, validateMigration]) {
+		for (const sql of [addColumnMigration, constraintsMigration, validateMigration, defaultMigration]) {
 			expect(sql).toContain("SET lock_timeout = '5s';");
 		}
 	});
@@ -64,5 +68,13 @@ describe("posts short_id migrations (261–263, #6)", () => {
 		expect(validateFormat).toBeGreaterThan(-1);
 		expect(validateNotNull).toBeGreaterThan(-1);
 		expect(setNotNull).toBeGreaterThan(validateNotNull);
+	});
+
+	it("264: 定数 DEFAULT '' で Insert 省略可能にしつつ、トリガーで空文字を自動採番する", () => {
+		expect(defaultMigration).toContain("ALTER COLUMN short_id SET DEFAULT '';");
+		expect(defaultMigration).toContain("OR NEW.short_id = ''");
+		expect(defaultMigration).toContain(
+			"REVOKE ALL ON FUNCTION public.assign_post_short_id() FROM PUBLIC, anon, authenticated;",
+		);
 	});
 });

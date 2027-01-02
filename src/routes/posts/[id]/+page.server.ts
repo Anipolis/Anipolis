@@ -43,7 +43,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	const { data: rawPost } = await supabase
 		.from("posts")
 		.select(POSTS_SELECT)
-		.eq(isUuid ? "id" : ("short_id" as "id"), params.id)
+		.eq(isUuid ? "id" : "short_id", params.id)
 		.maybeSingle();
 
 	if (!rawPost) error(404, "投稿が見つかりません");

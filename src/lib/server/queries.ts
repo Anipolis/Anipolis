@@ -582,12 +582,9 @@ export async function enrichPostsWithCounts(
 		),
 	] as string[];
 	if (parentIds.length > 0) {
-		const { data: parentRows } = await supabase
-			.from("posts")
-			.select("id, short_id" as string)
-			.in("id", parentIds);
+		const { data: parentRows } = await supabase.from("posts").select("id, short_id").in("id", parentIds);
 		const parentShortIdMap = new Map<string, string>();
-		for (const row of (parentRows ?? []) as unknown as { id: string; short_id?: string | null }[]) {
+		for (const row of parentRows ?? []) {
 			if (row.short_id) parentShortIdMap.set(row.id, row.short_id);
 		}
 		for (const raw of rawPosts) {
@@ -876,8 +873,7 @@ export async function getNotificationPage(
 	const { types, cursor, limit = NOTIFICATION_PAGE_SIZE } = options;
 	let query = supabase
 		.from("notifications")
-		.select(
-			`
+		.select(`
             id,
             type,
             post_id,
@@ -931,8 +927,7 @@ export async function getNotificationPage(
                     cover_url
                 )
             )
-        ` as string,
-		)
+        `)
 		.eq("recipient_id", userId)
 		.order("created_at", { ascending: false })
 		.order("id", { ascending: false })
