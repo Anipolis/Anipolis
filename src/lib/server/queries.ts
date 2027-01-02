@@ -4456,12 +4456,12 @@ export async function getCollection(supabase: SupabaseClient<Database>, id: stri
 	};
 }
 
-/** コレクションのいいねの数と、見ている人が付けているか（255）。数を読めなかったときは 0 と見せず null にする */
+/** コレクションのいいねの数と、見ている人が付けているか（255）。読めなかったものは「0件」「付けていない」と見せず null にする */
 export async function getCollectionLikeState(
 	supabase: SupabaseClient<Database>,
 	collectionId: string,
 	viewerId: string | null,
-): Promise<{ count: number | null; liked: boolean }> {
+): Promise<{ count: number | null; liked: boolean | null }> {
 	const [count, mine] = await Promise.all([
 		supabase.rpc("get_collection_like_count", { p_collection_id: collectionId }),
 		viewerId
@@ -4475,7 +4475,7 @@ export async function getCollectionLikeState(
 	]);
 	if (count.error) logQueryFailure("getCollectionLikeCount", count.error);
 	if (mine.error) logQueryFailure("getCollectionLiked", mine.error);
-	return { count: count.error ? null : Number(count.data ?? 0), liked: mine.data !== null };
+	return { count: count.error ? null : Number(count.data ?? 0), liked: mine.error ? null : mine.data !== null };
 }
 
 /** 一覧に並べる、ほかの人のコレクション */

@@ -450,13 +450,16 @@ $effect(() => {
 					</div>
 				{:else if data.user || collection.is_public}
 					<div class="collection-tools">
-						{#if data.user && collection.is_public}
-							<CollectionLikeButton
-								collectionId={collection.id}
-								liked={data.like.liked}
-								count={data.like.count}
-								onerror={(message) => (likeError = message)}
-							/>
+						<!-- 付けているか読めなかったとき（null）は出さない。付いていないと見せると、取り消せない -->
+						{#if data.user && collection.is_public && data.like.liked !== null}
+							{#key collection.id}
+								<CollectionLikeButton
+									collectionId={collection.id}
+									liked={data.like.liked}
+									count={data.like.count}
+									onerror={(message) => (likeError = message)}
+								/>
+							{/key}
 						{/if}
 						<!-- 共有（#271）。メニューは右端そろえで開くので、右上の道具の並びに置く -->
 						{#if collection.is_public}

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { onDestroy } from "svelte";
+
 /**
  * コレクションのいいね（255）。ほかの人の公開のコレクションに、ログインした人だけが付けられる。
  * 見た目は隣の「共有」「取り込む」と同じ枠で、数は1件から出す。押した瞬間に変え、失敗したら戻す
@@ -18,6 +20,12 @@ let shown = $derived({ liked, count });
 let saving = $state(false);
 let popping = $state(false);
 
+// 別のコレクションへ移ったあとに届いた応答は捨てる（呼び出し側がコレクションごとに作り直す）
+let destroyed = false;
+onDestroy(() => {
+	destroyed = true;
+});
+
 async function toggle() {
 	if (saving) return;
 	const before = shown;
@@ -34,6 +42,7 @@ async function toggle() {
 			likeCount?: number | null;
 			message?: string;
 		} | null;
+		if (destroyed) return;
 		if (!response.ok) {
 			shown = before;
 			onerror(body?.message ?? fallback);
@@ -41,6 +50,7 @@ async function toggle() {
 		}
 		shown = { liked: body?.liked ?? next, count: body?.likeCount ?? shown.count };
 	} catch {
+		if (destroyed) return;
 		shown = before;
 		onerror(`${fallback}。通信状態を確かめてください`);
 	} finally {

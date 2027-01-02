@@ -7,7 +7,8 @@
 --
 -- ロック: notifications に ACCESS EXCLUSIVE を短く取る（列の追加と、NOT VALID の制約。今ある行は読まない。検査は 257）。
 -- 外部キーの相手の user_collections にも短く SHARE ROW EXCLUSIVE を取る。
--- 索引は条件つきで、当たる行はまだ無い（作る間は notifications への書き込みが待つ）。
+-- 強いロックを持ったまま今ある行を読まないように、索引は 258 に分ける。通知を重ねないための ON CONFLICT は
+-- 258 の一意索引を使うので、256〜258 は続けて流す。
 -- ================================================================
 
 SET lock_timeout = '5s';
@@ -33,15 +34,6 @@ ALTER TABLE public.notifications
         'activity_like',
         'collection_like'
     )) NOT VALID;
-
-CREATE UNIQUE INDEX notifications_unread_collection_like_dedupe_idx
-    ON public.notifications (recipient_id, actor_id, collection_id)
-    WHERE type = 'collection_like' AND NOT read;
-
--- いいねを外したとき・コレクションを消したときに、通知を探す
-CREATE INDEX notifications_collection_id_idx
-    ON public.notifications (collection_id)
-    WHERE collection_id IS NOT NULL;
 
 CREATE FUNCTION public.notify_on_collection_like()
 RETURNS trigger
