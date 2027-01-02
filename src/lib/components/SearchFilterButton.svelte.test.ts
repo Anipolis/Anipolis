@@ -6,6 +6,7 @@ import SearchFilterButton from "./SearchFilterButton.svelte";
 let cleanup: (() => Promise<void>) | null = null;
 afterEach(async () => {
 	await cleanup?.();
+	vi.unstubAllGlobals();
 	cleanup = null;
 });
 
@@ -39,6 +40,22 @@ it("押すと開き、選ぶたびに知らせて開いたままにし、Escape 
 	await tick();
 	expect(panel()).toBeNull();
 	expect(document.activeElement).toBe(trigger);
+});
+
+it("スマホの幅では、下から出るシートで開く", async () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	const { target, trigger, panel, onchange } = render({ period: "all", spoilers: false });
+	trigger?.click();
+	await tick();
+	expect(panel()).toBeNull();
+	const sheet = target.querySelector("dialog .bottom-sheet");
+	expect(sheet).not.toBeNull();
+	sheet?.querySelector<HTMLInputElement>('[role="switch"]')?.click();
+	expect(onchange).toHaveBeenCalledWith({ spoilers: true });
+
+	sheet?.querySelector<HTMLButtonElement>('[aria-label="閉じる"]')?.click();
+	await tick();
+	expect(target.querySelector("dialog")).toBeNull();
 });
 
 it("掛かっている条件を名前と印で伝える", () => {

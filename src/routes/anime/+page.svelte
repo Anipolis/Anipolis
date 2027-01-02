@@ -8,8 +8,8 @@ import {
 } from "#lib/anime-vocabulary.ts";
 import AnimeCard from "#lib/components/AnimeCard.svelte";
 import AnimeRegisterForm from "#lib/components/AnimeRegisterForm.svelte";
+import BottomSheet from "#lib/components/BottomSheet.svelte";
 import InfoTip from "#lib/components/InfoTip.svelte";
-import Modal from "#lib/components/Modal.svelte";
 import ModalHeader from "#lib/components/ModalHeader.svelte";
 import MyListQuickEdit from "#lib/components/MyListQuickEdit.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
@@ -844,116 +844,106 @@ $effect(() => {
 	{/if}
 
 	{#if filterSheetOpen}
-		<Modal onclose={closeFilterSheet} labelledby="filter-sheet-title">
-			<div class="filter-sheet">
-				<ModalHeader id="filter-sheet-title" title="フィルター" onclose={closeFilterSheet} />
+		<BottomSheet onclose={closeFilterSheet} labelledby="filter-sheet-title">
+			<ModalHeader id="filter-sheet-title" title="フィルター" onclose={closeFilterSheet} />
 
-				<div class="filter-sheet-body">
-					{#each ANIME_GENRE_GROUPS as group, index (group.key)}
-						<section class="filter-sheet-section">
-							<h3 class="filter-sheet-section-label with-info-tip">
-								<span id="genre-filter-mobile-{group.key}">{group.label}</span>
-								{#if index === 0}
-									<InfoTip label="タグの絞り込み" text={ANIME_GENRE_FILTER_HELP} />
-								{/if}
-							</h3>
-							<fieldset
-								class="genre-chips fieldset-reset"
-								aria-labelledby="genre-filter-mobile-{group.key}"
-							>
-								{#each group.tags as tag (tag.ja)}
-									<button
-										type="button"
-										class="genre-chip"
-										class:genre-chip--active={pendingGenreMap[tag.ja]}
-										aria-pressed={pendingGenreMap[tag.ja]}
-										onclick={() => togglePendingGenre(tag.ja)}
-									>
-										{tag.ja}
-									</button>
-								{/each}
-							</fieldset>
-						</section>
-					{/each}
-
+			<div class="filter-sheet-body">
+				{#each ANIME_GENRE_GROUPS as group, index (group.key)}
 					<section class="filter-sheet-section">
-						<h3 class="filter-sheet-section-label">放送年</h3>
-						<div class="filter-year-wrap">
-							<input
-								type="number"
-								min="1900"
-								max="2100"
-								class="filter-sheet-input"
-								placeholder="例: 2025"
-								bind:value={pendingYear}
-							>
-							<button
-								type="button"
-								class="filter-year-today-btn"
-								onclick={() => {
-									pendingYear = String(new Date().getFullYear());
-								}}
-							>
-								今年
-							</button>
-						</div>
-					</section>
-
-					<section class="filter-sheet-section">
-						<h3 class="filter-sheet-section-label">放送シーズン</h3>
-						<div class="season-chips">
-							{#each SEASON_CHIPS as s}
+						<h3 class="filter-sheet-section-label with-info-tip">
+							<span id="genre-filter-mobile-{group.key}">{group.label}</span>
+							{#if index === 0}
+								<InfoTip label="タグの絞り込み" text={ANIME_GENRE_FILTER_HELP} />
+							{/if}
+						</h3>
+						<fieldset class="genre-chips fieldset-reset" aria-labelledby="genre-filter-mobile-{group.key}">
+							{#each group.tags as tag (tag.ja)}
 								<button
 									type="button"
-									class="season-chip"
-									class:season-chip--active={pendingSeasons.includes(s)}
-									aria-pressed={pendingSeasons.includes(s)}
-									onclick={() => togglePendingSeason(s)}
+									class="genre-chip"
+									class:genre-chip--active={pendingGenreMap[tag.ja]}
+									aria-pressed={pendingGenreMap[tag.ja]}
+									onclick={() => togglePendingGenre(tag.ja)}
 								>
-									{s}
+									{tag.ja}
 								</button>
 							{/each}
-						</div>
+						</fieldset>
 					</section>
+				{/each}
 
-					<section class="filter-sheet-section">
-						<h3 class="filter-sheet-section-label">スタジオ</h3>
+				<section class="filter-sheet-section">
+					<h3 class="filter-sheet-section-label">放送年</h3>
+					<div class="filter-year-wrap">
 						<input
-							type="text"
+							type="number"
+							min="1900"
+							max="2100"
 							class="filter-sheet-input"
-							placeholder="スタジオ名"
-							bind:value={pendingStudio}
+							placeholder="例: 2025"
+							bind:value={pendingYear}
 						>
-					</section>
+						<button
+							type="button"
+							class="filter-year-today-btn"
+							onclick={() => {
+								pendingYear = String(new Date().getFullYear());
+							}}
+						>
+							今年
+						</button>
+					</div>
+				</section>
 
-					<section class="filter-sheet-section">
-						<h3 class="filter-sheet-section-label">原作</h3>
-						<select class="filter-sheet-input" bind:value={pendingSource}>
-							<option value="">すべて</option>
-							{#each SOURCE_OPTIONS as source}
-								<option value={source}>{source}</option>
-							{/each}
-						</select>
-					</section>
+				<section class="filter-sheet-section">
+					<h3 class="filter-sheet-section-label">放送シーズン</h3>
+					<div class="season-chips">
+						{#each SEASON_CHIPS as s}
+							<button
+								type="button"
+								class="season-chip"
+								class:season-chip--active={pendingSeasons.includes(s)}
+								aria-pressed={pendingSeasons.includes(s)}
+								onclick={() => togglePendingSeason(s)}
+							>
+								{s}
+							</button>
+						{/each}
+					</div>
+				</section>
 
-					<button type="button" class="filter-sheet-clear" onclick={clearPendingFilters}>
-						フィルターをクリア
-					</button>
-				</div>
+				<section class="filter-sheet-section">
+					<h3 class="filter-sheet-section-label">スタジオ</h3>
+					<input type="text" class="filter-sheet-input" placeholder="スタジオ名" bind:value={pendingStudio}>
+				</section>
 
-				<div class="filter-sheet-footer">
-					<button type="button" class="filter-sheet-apply" onclick={applyFilters}>
-						{#if sheetCountLoading}
-							検索中...
-						{:else if sheetResultCount !== null}
-							この条件で検索（{sheetResultCount}件ヒット）
-						{:else}
-							この条件で検索
-						{/if}
-					</button>
-				</div>
+				<section class="filter-sheet-section">
+					<h3 class="filter-sheet-section-label">原作</h3>
+					<select class="filter-sheet-input" bind:value={pendingSource}>
+						<option value="">すべて</option>
+						{#each SOURCE_OPTIONS as source}
+							<option value={source}>{source}</option>
+						{/each}
+					</select>
+				</section>
+
+				<button type="button" class="filter-sheet-clear" onclick={clearPendingFilters}>
+					フィルターをクリア
+				</button>
 			</div>
-		</Modal>
+
+			<div class="filter-sheet-footer">
+				<button type="button" class="filter-sheet-apply" onclick={applyFilters}>
+					{#if sheetCountLoading}
+						検索中...
+					{:else if sheetResultCount !== null}
+						この条件で検索（{sheetResultCount}件ヒット）
+					{:else}
+						この条件で検索
+					{/if}
+				</button>
+			</div>
+		</BottomSheet>
 	{/if}
 </div>
 
@@ -1534,31 +1524,7 @@ $effect(() => {
 	background: var(--accent);
 }
 
-/* ─── フィルターボトムシート（背景・最前面への表示は Modal の <dialog> が受け持つ。シートは画面の下端に付ける） ─── */
-.filter-sheet {
-	position: fixed;
-	right: 0;
-	bottom: 0;
-	left: 0;
-	background: var(--card-bg);
-	border-top: 1px solid var(--border);
-	border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-	width: 100%;
-	max-height: 85dvh;
-	display: flex;
-	flex-direction: column;
-	box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.25);
-	animation: sheet-slidein 0.25s cubic-bezier(0.32, 0.72, 0, 1);
-	padding-bottom: env(safe-area-inset-bottom);
-}
-@keyframes sheet-slidein {
-	from {
-		transform: translateY(100%);
-	}
-	to {
-		transform: translateY(0);
-	}
-}
+/* ─── フィルターボトムシートの中身（シートの形と動きは BottomSheet） ─── */
 .filter-sheet-body {
 	overflow-y: auto;
 	flex: 1;
