@@ -4426,6 +4426,8 @@ export interface CollectionDetail {
 	items: Anime[];
 	/** items と同じ並びで、各作品の段（tiers の何番目か。未分類・段が無くなったものは null） */
 	item_tiers: (number | null)[];
+	/** items と同じ並びで、各作品のひとこと（254。無ければ null） */
+	item_notes: (string | null)[];
 }
 
 /** コレクションを作品の並び順つきで読む。見えない（非公開・鍵・ブロック）・無いときは null */
@@ -4433,7 +4435,7 @@ export async function getCollection(supabase: SupabaseClient<Database>, id: stri
 	const { data, error } = await supabase
 		.from("user_collections")
 		.select(
-			`id, title, description, is_public, kind, tiers, created_at, updated_at, owner:profiles!user_collections_user_id_fkey(id, username, display_name, avatar_url), items:user_collection_items(position, tier, anime:anime_id(${ANIME_LIST_BASE_COLUMNS}))`,
+			`id, title, description, is_public, kind, tiers, created_at, updated_at, owner:profiles!user_collections_user_id_fkey(id, username, display_name, avatar_url), items:user_collection_items(position, tier, note, anime:anime_id(${ANIME_LIST_BASE_COLUMNS}))`,
 		)
 		.eq("id", id)
 		.order("position", { referencedTable: "items" })
@@ -4441,9 +4443,9 @@ export async function getCollection(supabase: SupabaseClient<Database>, id: stri
 	if (error) failQuery("getCollection", error);
 	if (!data) return null;
 
-	const row = data as unknown as Omit<CollectionDetail, "items" | "item_tiers" | "kind"> & {
+	const row = data as unknown as Omit<CollectionDetail, "items" | "item_tiers" | "item_notes" | "kind"> & {
 		kind: string;
-		items: { tier: number | null; anime: Record<string, unknown> | null }[];
+		items: { tier: number | null; note: string | null; anime: Record<string, unknown> | null }[];
 	};
 	// 後から非公開になった作品などは anime が読めずに null になるので、飛ばす
 	const readable = row.items.filter((item) => item.anime);
@@ -4452,6 +4454,7 @@ export async function getCollection(supabase: SupabaseClient<Database>, id: stri
 		kind: isCollectionKind(row.kind) ? row.kind : "list",
 		items: readable.map((item) => toAnime(item.anime as Record<string, unknown>)),
 		item_tiers: readable.map((item) => (item.tier !== null && item.tier < row.tiers.length ? item.tier : null)),
+		item_notes: readable.map((item) => item.note),
 	};
 }
 

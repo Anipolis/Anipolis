@@ -3202,6 +3202,7 @@ export type Database = {
 					anime_id: number;
 					collection_id: string;
 					created_at: string;
+					note: string | null;
 					position: number;
 					tier: number | null;
 				};
@@ -3210,6 +3211,7 @@ export type Database = {
 					anime_id: number;
 					collection_id: string;
 					created_at?: string;
+					note?: string | null;
 					position: number;
 					tier?: number | null;
 				};
@@ -3217,6 +3219,7 @@ export type Database = {
 					anime_id?: number;
 					collection_id?: string;
 					created_at?: string;
+					note?: string | null;
 					position?: number;
 					tier?: number | null;
 				};
@@ -4127,6 +4130,7 @@ export type Database = {
 				Args: {
 					p_anime_ids: number[];
 					p_collection_id: string;
+					p_notes?: string[];
 					p_tiers?: number[];
 				};
 				Returns: undefined;

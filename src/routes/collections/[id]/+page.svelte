@@ -5,6 +5,7 @@ import { collectionKindPrefix, collectionTierColor, MAX_COLLECTION_ITEMS, orderB
 import BackLink from "#lib/components/BackLink.svelte";
 import CollectionBoard from "#lib/components/CollectionBoard.svelte";
 import CollectionFormModal from "#lib/components/CollectionFormModal.svelte";
+import CollectionNotes from "#lib/components/CollectionNotes.svelte";
 import CollectionPublishConfirm from "#lib/components/CollectionPublishConfirm.svelte";
 import CollectionSearch from "#lib/components/CollectionSearch.svelte";
 import SeoMeta from "#lib/components/SeoMeta.svelte";
@@ -104,12 +105,12 @@ async function putJson(collectionId: string, path: string, body: unknown, fallba
 	if (!response.ok) throw new Error(res.message ?? fallback);
 }
 
-/** 並びを丸ごと保存する（段を送らないときは、DB が今の段を引き継ぐ。192） */
-function putItems(to: SaveTarget, animeIds: number[], tiers: (number | null)[], keepalive = false) {
+/** 並びとひとことを丸ごと保存する（段を送らないときは、DB が今の段を引き継ぐ。192） */
+function putItems(to: SaveTarget, { ids, tiers, notes }: Snapshot, keepalive = false) {
 	return putJson(
 		to.id,
 		"items",
-		to.tiered ? { animeIds, tiers } : { animeIds },
+		to.tiered ? { animeIds: ids, tiers, notes } : { animeIds: ids, notes },
 		"コレクションの保存に失敗しました",
 		keepalive,
 	);
@@ -129,8 +130,11 @@ const reorderItems = $derived(
 		title: anime.title,
 		cover_url: anime.cover_url,
 		tier: collection.item_tiers[index] ?? null,
+		note: collection.item_notes[index] ?? null,
 	})),
 );
+/** ほかの人に見せる「ひとこと」の並び。ティア表は段の順 */
+const noteItems = $derived(isTier ? orderByTier(reorderItems, collection.tiers.length) : reorderItems);
 /** ティア表の表示: 段ごと（上から、最後が未分類）に、段の中は並び順のまま */
 const tierRows = $derived.by(() => {
 	if (!isTier) return [];
@@ -160,7 +164,7 @@ const tierRows = $derived.by(() => {
 let boardVersion = $state(0);
 // 編集面は、開いたときの並び・段から自分で持つ。段をその場で変えても作り直さない（付け替えた段が古い data で戻らないように）
 const boardKey = $derived(`${collection.id}:${collection.kind}:${boardVersion}`);
-type Snapshot = { ids: number[]; tiers: (number | null)[] };
+type Snapshot = { ids: number[]; tiers: (number | null)[]; notes: (string | null)[] };
 // 最後に知らされた並び（保存待ちを含む）と、元に戻す先
 // 見出しの検索の「追加済み」にも使うので、変わったら画面に伝える
 let latest = $state.raw<Snapshot | null>(null);
@@ -186,7 +190,13 @@ async function whileBoardBusy(task: () => Promise<void>) {
 }
 
 function currentSnapshot(): Snapshot {
-	return latest ?? { ids: reorderItems.map((item) => item.id), tiers: reorderItems.map((item) => item.tier) };
+	return (
+		latest ?? {
+			ids: reorderItems.map((item) => item.id),
+			tiers: reorderItems.map((item) => item.tier),
+			notes: reorderItems.map((item) => item.note),
+		}
+	);
 }
 
 const liveIds = $derived(new Set(currentSnapshot().ids));
@@ -231,12 +241,12 @@ function flushItems(keepalive = false) {
 	const next = queued;
 	queued = null;
 	if (!next) return saveChain;
-	return enqueue(() => putItems(next.to, next.ids, next.tiers, keepalive));
+	return enqueue(() => putItems(next.to, next, keepalive));
 }
 
-function onBoardChange(ids: number[], tiers: (number | null)[]) {
+function onBoardChange(ids: number[], tiers: (number | null)[], notes: (string | null)[]) {
 	const previous = currentSnapshot();
-	latest = { ids, tiers };
+	latest = { ids, tiers, notes };
 	queued = { ...latest, to: saveTarget() };
 	saveError = "";
 	// 元に戻す先は、一続きの操作の前の並び（矢印キーで続けて動かしたときなど）
@@ -247,7 +257,13 @@ function onBoardChange(ids: number[], tiers: (number | null)[]) {
 	itemsTimer = setTimeout(() => void flushItems(), 500);
 }
 
-function onTiersChange(tiers: string[], origins: (number | null)[], animeIds: number[], animeTiers: (number | null)[]) {
+function onTiersChange(
+	tiers: string[],
+	origins: (number | null)[],
+	animeIds: number[],
+	animeTiers: (number | null)[],
+	animeNotes: (string | null)[],
+) {
 	saveError = "";
 	// 段の番号が変わるので、元に戻すのはやめる（作品の段は DB の関数が一緒に付け替える）
 	undoTo = null;
@@ -255,7 +271,7 @@ function onTiersChange(tiers: string[], origins: (number | null)[], animeIds: nu
 	void flushItems();
 	void enqueue(() => putJson(to.id, "tiers", { tiers, origins }, "段の保存に失敗しました"));
 	// 付け替えたあとの並びを、次の操作の元に戻す先にする（古い data の段番号へ戻さない）
-	latest = { ids: animeIds, tiers: animeTiers };
+	latest = { ids: animeIds, tiers: animeTiers, notes: animeNotes };
 }
 
 async function undo() {
@@ -269,7 +285,7 @@ async function undo() {
 	if (itemsTimer) clearTimeout(itemsTimer);
 	itemsTimer = null;
 	await whileBoardBusy(async () => {
-		await enqueue(() => putItems(to, target.ids, target.tiers));
+		await enqueue(() => putItems(to, target));
 		await resetBoard();
 	});
 }
@@ -285,7 +301,7 @@ function sendQueuedNow() {
 	itemsTimer = null;
 	const next = queued;
 	queued = null;
-	if (next) void putItems(next.to, next.ids, next.tiers, true).catch(() => {});
+	if (next) void putItems(next.to, next, true).catch(() => {});
 }
 
 // 別のコレクションへ移ったら、編集の状態を持ち越さない（待っていた保存は beforeNavigate で元の保存先へ送り済み）
@@ -521,7 +537,12 @@ $effect(() => {
 									>
 								{/if}
 							</span>
-							<span class="collection-ranking-title">{anime.title}</span>
+							<span class="collection-ranking-text">
+								<span class="collection-ranking-title">{anime.title}</span>
+								{#if collection.item_notes[index]}
+									<span class="collection-ranking-note">{collection.item_notes[index]}</span>
+								{/if}
+							</span>
 						</a>
 					</li>
 				{/each}
@@ -532,6 +553,9 @@ $effect(() => {
 					<li>{@render animeCard(anime, index < 8)}</li>
 				{/each}
 			</ol>
+		{/if}
+		{#if !data.isOwn && collection.kind !== "ranking"}
+			<CollectionNotes items={noteItems} />
 		{/if}
 	</div>
 </div>
@@ -856,10 +880,22 @@ $effect(() => {
 	height: 100%;
 	object-fit: cover;
 }
+.collection-ranking-text {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	padding: 8px 16px;
+}
+.collection-ranking-note {
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
 .collection-ranking-title {
 	display: -webkit-box;
 	overflow: hidden;
-	padding: 0 16px;
 	font-size: 15px;
 	font-weight: 700;
 	line-height: 1.4;
