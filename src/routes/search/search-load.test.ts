@@ -26,7 +26,7 @@ const QUOTES_ONLY = "broadcast_room_session_id.is.null";
 const PRIORITY_FILTER =
 	'content.ilike."%レイアース%",and(anime_id.in.(17644),broadcast_room_session_id.is.null,episode_room_id.is.null,event_id.is.null,cw_anime_id.is.null)';
 const ROOM_FILTER =
-	"and(anime_id.in.(17644),event_id.is.null,cw_anime_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null))";
+	"and(anime_id.in.(17644),event_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null),cw_anime_id.is.null)";
 /** 「最新」は分けずに、本文一致・引用・ルームへの投稿を1つの条件で読む */
 const ALL_FILTER = 'content.ilike."%レイアース%",and(anime_id.in.(17644),event_id.is.null,cw_anime_id.is.null)';
 
@@ -50,7 +50,20 @@ function fakeSupabase(anime: TableResult, overrides: Record<string, TableSource>
 			then: (resolve: (value: TableResult) => unknown) =>
 				resolve(typeof source === "function" ? source(orFilters[0], orFilters[1]) : source),
 		};
-		for (const method of ["select", "or", "not", "filter", "ilike", "eq", "in", "order", "limit", "range"]) {
+		for (const method of [
+			"select",
+			"or",
+			"not",
+			"filter",
+			"ilike",
+			"eq",
+			"in",
+			"order",
+			"limit",
+			"range",
+			"is",
+			"gte",
+		]) {
 			chain[method] = (...args: unknown[]) => {
 				calls.push({ table, method, args });
 				if (method === "or") orFilters.push(args[0] as string);
@@ -333,6 +346,64 @@ describe("search page load: 最新", () => {
 		const { data } = await latest({ posts: failed });
 		expect(data["postsFailed"]).toBe(true);
 		expect(data.posts).toEqual([]);
+	});
+});
+
+describe("search page load: 投稿の絞り込み（期間・ネタバレ、#300）", () => {
+	const conditions = (calls: Call[], method: string) =>
+		calls.filter((c) => c.table === "posts" && c.method === method).map((c) => c.args);
+
+	it("ふだんは、ネタバレ指定の投稿を本文一致からも除き、期間は絞らない", async () => {
+		const { data, calls } = await runLoad("レイアース", ids(17644), {}, viewer, { tab: "latest" });
+		expect(data["filters"]).toEqual({ period: "all", spoilers: false });
+		expect(conditions(calls, "is")).toEqual([["cw_anime_id", null]]);
+		expect(conditions(calls, "gte")).toEqual([]);
+	});
+
+	it("「ネタバレあり」では除かず、ネタバレの対象の作品が一致する投稿も拾う", async () => {
+		const { postsFilters, calls } = await runLoad("レイアース", ids(17644), {}, viewer, {
+			tab: "latest",
+			spoiler: "1",
+		});
+		expect(conditions(calls, "is")).toEqual([]);
+		expect(postsFilters).toEqual([
+			'content.ilike."%レイアース%",and(or(anime_id.in.(17644),cw_anime_id.in.(17644)),event_id.is.null)',
+		]);
+	});
+
+	it("期間は、関連度順のどちらの段にも掛ける", async () => {
+		const { calls } = await runLoad("レイアース", ids(17644), {}, viewer, { period: "week" });
+		const since = conditions(calls, "gte");
+		expect(since).toHaveLength(2);
+		for (const [column, value] of since) {
+			expect(column).toBe("created_at");
+			const days = (Date.now() - new Date(value as string).getTime()) / 86_400_000;
+			expect(days).toBeCloseTo(7, 2);
+		}
+	});
+});
+
+describe("search page load: ひらがなとカタカナ", () => {
+	const animeFilters = (calls: Call[]) =>
+		calls.filter((c) => c.table === "anime" && c.method === "or").map((c) => c.args[0] as string);
+
+	it("ひらがなの検索語は、カタカナにもして題名と比べる", async () => {
+		const { calls } = await runLoad("れいあーす", ids(17644), {}, viewer, { tab: "anime" });
+		expect(animeFilters(calls)[0]).toContain('title.ilike."%レイアース%"');
+	});
+
+	it("書き方ちがいを含めると作品が多すぎるときは、入力どおりの一致だけで投稿を探す", async () => {
+		const many = Array.from({ length: 51 }, (_, i) => ({ id: i + 1 }));
+		const { postsFilters } = await runLoad(
+			"らぶ",
+			ids(),
+			{
+				anime: (filter) => ({ data: filter?.includes("ラブ") ? many : [{ id: 7 }], error: null }),
+			},
+			viewer,
+			{ tab: "latest" },
+		);
+		expect(postsFilters[0]).toContain("anime_id.in.(7)");
 	});
 });
 

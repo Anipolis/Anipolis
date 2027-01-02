@@ -7,9 +7,21 @@ import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
+import SelectControl from "#lib/components/SelectControl.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
-import { DEFAULT_SEARCH_TAB, SEARCH_TAB_LABELS, SEARCH_TABS, searchTabHref } from "#lib/search-tabs.ts";
+import {
+	DEFAULT_SEARCH_TAB,
+	SEARCH_PERIOD_LABELS,
+	SEARCH_PERIODS,
+	SEARCH_TAB_LABELS,
+	SEARCH_TABS,
+	type SearchFilters,
+	type SearchPeriod,
+	searchFilterParams,
+	searchTabHref,
+} from "#lib/search-tabs.ts";
 import type { Post } from "#lib/types.ts";
+import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
@@ -20,27 +32,38 @@ let { data }: PageProps = $props();
 let queryInput = $derived(data.query);
 
 // 「最新」「画像」の「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。
-// 検索語やタブが変わったら、足した分を捨てる。「関連度順」は上限までで止めるので続きは無い
+// 検索語・タブ・絞り込みが変わったら、足した分を捨てる。「関連度順」は上限までで止めるので続きは無い
 // 読み直しに失敗したときは null にして、足した分を持ったまま待つ（空のページを「最後まで届いた」と取り違えない）
 const postsFirstPage = $derived(data.postsFailed ? null : { items: data.posts, nextCursor: data.postsNextCursor });
 const postList = createAppendedList<Post>({
 	first: () => postsFirstPage,
-	key: () => `${data.query}:${data.tab}:${page.url.searchParams.get("before") ?? ""}`,
+	key: () =>
+		`${data.query}:${data.tab}:${data.filters.period}:${data.filters.spoilers}:${page.url.searchParams.get("before") ?? ""}`,
 	position: (post) => ({ createdAt: post.created_at, id: post.id }),
 	fetchPage: (cursor) =>
 		fetchListPage<Post>("/api/search/posts", cursor, {
 			q: data.query,
 			tab: data.tab === "images" ? "images" : "latest",
+			...searchFilterParams(data.filters),
 		}),
 });
 // 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
 $effect(() => listenPostDeleted((id) => postList.remove(id)));
+
+// 絞り込みは投稿のタブだけに出す（投稿の一覧は登録した人だけに見せるので、未ログインにも出さない）
+const showFilters = $derived(data.user !== null && data.tab !== "anime" && data.tab !== "accounts");
+
+/** 絞り込みを変えたら、その URL へ移る（「戻る」で前の絞り込みに戻れる） */
+function changeFilters(change: Partial<SearchFilters>) {
+	return goto(searchTabHref(data.query, data.tab, { ...data.filters, ...change }), { reset: false });
+}
 </script>
 
 <!-- 投稿が出せないとき（未ログイン・0件）に、ほかのタブへ送る1行 -->
 {#snippet otherTabs()}
 	<p class="search-other-tabs">
-		<a href={searchTabHref(data.query, "anime")}>アニメ</a>や<a href={searchTabHref(data.query, "accounts")}
+		<a href={searchTabHref(data.query, "anime", data.filters)}>アニメ</a>や<a
+			href={searchTabHref(data.query, "accounts", data.filters)}
 			>アカウント</a
 		>を探す
 	</p>
@@ -69,10 +92,13 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 					<span class="i-lucide-search" aria-hidden="true"></span>
 				</button>
 			</div>
-			<!-- 検索し直しても、開いているタブに留まる -->
+			<!-- 検索し直しても、開いているタブに留まり、絞り込みも外さない -->
 			{#if data.tab !== DEFAULT_SEARCH_TAB}
 				<input type="hidden" name="tab" value={data.tab}>
 			{/if}
+			{#each Object.entries(searchFilterParams(data.filters)) as [name, value] (name)}
+				<input type="hidden" {name} {value}>
+			{/each}
 		</form>
 
 		<!-- 右の列が出ない幅のトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。広い幅は右の列に出る -->
@@ -97,7 +123,7 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 			>
 				{#each SEARCH_TABS as tab (tab)}
 					<a
-						href={searchTabHref(data.query, tab)}
+						href={searchTabHref(data.query, tab, data.filters)}
 						class="search-tab"
 						class:active={data.tab === tab}
 						aria-current={data.tab === tab ? "page" : undefined}
@@ -106,6 +132,33 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 					</a>
 				{/each}
 			</nav>
+
+			{#if showFilters}
+				<div class="search-filters">
+					<SelectControl
+						aria-label="期間"
+						value={data.filters.period}
+						onchange={(event) => changeFilters({ period: event.currentTarget.value as SearchPeriod })}
+					>
+						{#each SEARCH_PERIODS as period (period)}
+							<option value={period}>{SEARCH_PERIOD_LABELS[period]}</option>
+						{/each}
+					</SelectControl>
+					<!-- 2択なので、開かずに押せるよう並べる -->
+					<fieldset class="search-spoiler" aria-label="ネタバレ指定の投稿">
+						{#each [false, true] as spoilers (spoilers)}
+							<button
+								type="button"
+								class="search-spoiler-option"
+								aria-pressed={data.filters.spoilers === spoilers}
+								onclick={() => changeFilters({ spoilers })}
+							>
+								{spoilers ? "ネタバレあり" : "ネタバレなし"}
+							</button>
+						{/each}
+					</fieldset>
+				</div>
+			{/if}
 
 			{#if data.tab === "anime"}
 				{#if data.animeFailed}
@@ -163,6 +216,14 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 			{:else if postList.items.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>「{data.query}」の{data.tab === "images" ? "画像付きの投稿" : "投稿"}は見つかりませんでした</p>
+					{#if data.filters.period !== "all"}
+						<!-- 期間を絞ったまま忘れて、投稿が無いように見えるのを防ぐ -->
+						<p class="search-other-tabs">
+							<a href={searchTabHref(data.query, data.tab, { ...data.filters, period: "all" })}
+								>全期間で探す</a
+							>
+						</p>
+					{/if}
 					{@render otherTabs()}
 				</div>
 			{:else}
@@ -173,7 +234,9 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{:else if data.postsHasMore}
 					<!-- 関連度順は上限までで止める。続きは、新しい順に最後まで読める「最新」で -->
-					<a href={searchTabHref(data.query, "latest")} class="search-latest-link">新しい順でもっと見る</a>
+					<a href={searchTabHref(data.query, "latest", data.filters)} class="search-latest-link"
+						>新しい順でもっと見る</a
+					>
 				{/if}
 			{/if}
 		{/if}
@@ -240,6 +303,66 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 	.search-tab.active::after {
 		right: 8px;
 		left: 8px;
+	}
+}
+
+/* 期間（プルダウン）と、ネタバレの2択。2択の見た目は実況ルームの並び順・カレンダーの表示と同じ */
+.search-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.search-filters :global(.select-control) {
+	height: 32px;
+}
+
+.search-spoiler {
+	display: inline-flex;
+	/* fieldset がもともと持つ余白と最小幅を消す */
+	min-width: 0;
+	margin: 0;
+	padding: 2px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-xs);
+}
+
+.search-spoiler-option {
+	height: 26px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: calc(var(--radius-xs) - 2px);
+	background: transparent;
+	color: var(--color-text-secondary);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.search-spoiler-option:hover {
+	color: var(--color-text);
+}
+
+.search-spoiler-option[aria-pressed="true"] {
+	background: var(--hover-bg);
+	color: var(--color-text);
+}
+
+/* 指で押すボタンは 40px 以上 */
+@media (pointer: coarse) {
+	.search-filters :global(.select-control),
+	.search-spoiler-option {
+		height: 40px;
+	}
+
+	/* 360px の幅でも1行に収める */
+	.search-spoiler-option {
+		padding: 0 7px;
 	}
 }
 

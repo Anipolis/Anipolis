@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIlikeContainsPattern, escapeIlikePattern, normalizeAccountQuery } from "./search";
+import { buildIlikeContainsPattern, escapeIlikePattern, kanaVariants, normalizeAccountQuery } from "./search";
 
 describe("normalizeAccountQuery", () => {
 	it("strips a leading @ so mention-style input finds the account", () => {
@@ -33,5 +33,17 @@ describe("search pattern escaping", () => {
 	it("leaves punctuation used by the search term intact", () => {
 		expect(buildIlikeContainsPattern('a,b"c')).toBe('%a,b"c%');
 		expect(buildIlikeContainsPattern("鬼滅の刃")).toBe("%鬼滅の刃%");
+	});
+});
+
+describe("kanaVariants", () => {
+	it("ひらがなはカタカナに、カタカナはひらがなにもする", () => {
+		expect(kanaVariants("れいあーす")).toEqual(["れいあーす", "レイアース"]);
+		expect(kanaVariants("レイアース")).toEqual(["レイアース", "れいあーす"]);
+		expect(kanaVariants("ゔぁ魔法ガール")).toEqual(["ゔぁ魔法ガール", "ヴァ魔法ガール", "ゔぁ魔法がーる"]);
+	});
+
+	it("かなを含まない検索語は1つだけ", () => {
+		expect(kanaVariants("BEYBLADE X 第2期")).toEqual(["BEYBLADE X 第2期"]);
 	});
 });

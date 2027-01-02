@@ -1,6 +1,6 @@
 ﻿import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail } from "@sveltejs/kit";
-import { parseSearchTab } from "#lib/search-tabs.ts";
+import { parseSearchFilters, parseSearchTab, type SearchFilters } from "#lib/search-tabs.ts";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import {
 	buildPriorityPostSearchFilter,
@@ -64,6 +64,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	const { user } = await safeGetSession();
 	const query = url.searchParams.get("q")?.trim() ?? "";
 	const tab = parseSearchTab(url.searchParams.get("tab"));
+	const filters = parseSearchFilters(url.searchParams);
 	const viewerId = user?.id ?? null;
 
 	// 開いているタブの一覧だけを読む（プロフィールのタブと同じ）
@@ -74,7 +75,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		// 投稿の一覧は登録した人だけに見せる
 		if (!viewerId) return {};
 		const animeIds = await matchedAnimeIdsForPosts(supabase, query);
-		if (tab === "top") return searchTopPosts(supabase, query, animeIds, viewerId);
+		if (tab === "top") return searchTopPosts(supabase, query, animeIds, viewerId, filters);
 		const page = await getLatestSearchPostsPage(
 			supabase,
 			query,
@@ -83,6 +84,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 			parseTimelineCursor(url.searchParams),
 			{
 				imagesOnly: tab === "images",
+				filters,
 			},
 		);
 		// 読めなかったときは「見つからない」と見せない（#262）
@@ -95,6 +97,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	return {
 		query,
 		tab,
+		filters,
 		...noResults(),
 		...results,
 		user,
@@ -156,12 +159,14 @@ async function findTopPosts(
 	query: string,
 	animeIds: readonly number[],
 	viewerId: string,
+	filters: SearchFilters,
 ): Promise<TopPosts> {
+	const spoilers = { includeSpoilers: filters.spoilers };
 	const fetchPage = (filter: string, cursor: TimelineCursor | undefined) =>
-		fetchSearchPostPage(supabase, viewerId, filter, cursor);
+		fetchSearchPostPage(supabase, viewerId, filter, cursor, { filters });
 
-	const priorityFilter = buildPriorityPostSearchFilter(query, animeIds);
-	const roomFilter = buildRoomPostSearchFilter(animeIds);
+	const priorityFilter = buildPriorityPostSearchFilter(query, animeIds, spoilers);
+	const roomFilter = buildRoomPostSearchFilter(animeIds, spoilers);
 	// ルームへの投稿の1ページ目は、先に出す投稿と並べて取りにいく（待ち時間を増やさない）
 	const firstRoomPage = roomFilter ? fetchPage(roomFilter, undefined) : null;
 	const [priority, firstRooms] = await Promise.all([
@@ -215,8 +220,9 @@ async function searchTopPosts(
 	query: string,
 	animeIds: readonly number[],
 	viewerId: string,
+	filters: SearchFilters,
 ): Promise<Partial<SearchResults>> {
-	const result = await findTopPosts(supabase, query, animeIds, viewerId);
+	const result = await findTopPosts(supabase, query, animeIds, viewerId, filters);
 	// 読めなかったときは「見つからない」と見せない（#262）
 	if (result.error) logQueryFailure("searchPosts", result.error);
 	return { posts: result.posts, postsFailed: Boolean(result.error), postsHasMore: result.hasMore };

@@ -9,7 +9,8 @@
  * - ルームへの投稿も作品一致で拾う。以前は本文の末尾に公式ハッシュタグが自動で付き、本文一致で
  *   引けたが、いまは付かないので、作品一致で拾わないと作品名で実況投稿が1件も出ない
  * - イベントルームの投稿は作品一致では拾わない（従来どおり本文一致だけ）
- * - ネタバレ指定（CW）付きの投稿も作品一致では拾わない。検索設定で選べるようにするかは #300 で検討
+ * - ネタバレ指定（CW）付きの投稿は、ふだんは出さない（本文が隠れて出るので、なぜ出たかも分からない）。
+ *   「ネタバレあり」を選ぶと、本文一致も作品一致（引用・ネタバレの対象の作品）も出す（#300）
  * - 「関連度順」タブの並びは2段。先に「本文一致と引用投稿」を新しい順に出し、枠が余ったときだけルームへの投稿で埋める。
  *   実況の短い投稿（「ほう」「わくわく」）は数が多く、新しい順に混ぜると、作品について書いた投稿が
  *   放送のたびに枠の外へ押し出されるため
@@ -39,16 +40,31 @@ function validAnimeIds(animeIds: readonly number[]): number[] {
 	return [...new Set(animeIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
 }
 
+type SpoilerOption = { includeSpoilers?: boolean };
+
+/**
+ * 作品一致の条件。ネタバレありのときは、引用した作品が無くても、ネタバレの対象の作品が一致すれば拾う。
+ */
+function animeMatchCondition(ids: readonly number[], conditions: string[], includeSpoilers: boolean): string {
+	const list = `(${ids.join(",")})`;
+	if (!includeSpoilers) return `and(${[`anime_id.in.${list}`, ...conditions, "cw_anime_id.is.null"].join(",")})`;
+	return `and(${[`or(anime_id.in.${list},cw_anime_id.in.${list})`, ...conditions].join(",")})`;
+}
+
 /**
  * 「最新」タブの .or() フィルター。分けずに新しい順で出す。
  * 本文一致 OR（一致作品の引用・ルームへの投稿 AND イベント・ネタバレ指定の投稿ではない）。
  * 作品 ID が無ければ本文一致だけ。
  */
-export function buildPostSearchFilter(query: string, animeIds: readonly number[]): string {
+export function buildPostSearchFilter(
+	query: string,
+	animeIds: readonly number[],
+	{ includeSpoilers = false }: SpoilerOption = {},
+): string {
 	const content = `content.ilike.${quoteFilterValue(`%${escapeIlikePattern(query)}%`)}`;
 	const ids = validAnimeIds(animeIds);
 	if (ids.length === 0) return content;
-	return `${content},and(anime_id.in.(${ids.join(",")}),event_id.is.null,cw_anime_id.is.null)`;
+	return `${content},${animeMatchCondition(ids, ["event_id.is.null"], includeSpoilers)}`;
 }
 
 /**
@@ -56,11 +72,16 @@ export function buildPostSearchFilter(query: string, animeIds: readonly number[]
  * 本文一致 OR（一致作品の引用 AND ルーム・イベント・ネタバレ指定の投稿ではない）。
  * 作品 ID が無ければ本文一致だけ。
  */
-export function buildPriorityPostSearchFilter(query: string, animeIds: readonly number[]): string {
+export function buildPriorityPostSearchFilter(
+	query: string,
+	animeIds: readonly number[],
+	{ includeSpoilers = false }: SpoilerOption = {},
+): string {
 	const content = `content.ilike.${quoteFilterValue(`%${escapeIlikePattern(query)}%`)}`;
 	const ids = validAnimeIds(animeIds);
 	if (ids.length === 0) return content;
-	return `${content},and(anime_id.in.(${ids.join(",")}),broadcast_room_session_id.is.null,episode_room_id.is.null,event_id.is.null,cw_anime_id.is.null)`;
+	const outsideRooms = ["broadcast_room_session_id.is.null", "episode_room_id.is.null", "event_id.is.null"];
+	return `${content},${animeMatchCondition(ids, outsideRooms, includeSpoilers)}`;
 }
 
 /**
@@ -68,10 +89,14 @@ export function buildPriorityPostSearchFilter(query: string, animeIds: readonly 
  * 一致作品のルーム（話数ルーム・特番ルーム・作品ルーム）への投稿 AND イベント・ネタバレ指定の投稿ではない。
  * 作品 ID が無ければ null（埋める投稿は無い）。本文も一致する投稿は先に出す側にも入るので、重ねるときに除く。
  */
-export function buildRoomPostSearchFilter(animeIds: readonly number[]): string | null {
+export function buildRoomPostSearchFilter(
+	animeIds: readonly number[],
+	{ includeSpoilers = false }: SpoilerOption = {},
+): string | null {
 	const ids = validAnimeIds(animeIds);
 	if (ids.length === 0) return null;
-	return `and(anime_id.in.(${ids.join(",")}),event_id.is.null,cw_anime_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null))`;
+	const inRooms = ["event_id.is.null", "or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null)"];
+	return animeMatchCondition(ids, inRooms, includeSpoilers);
 }
 
 /** 先に出す投稿の後ろに、まだ出していない投稿を足して、上限で切る */

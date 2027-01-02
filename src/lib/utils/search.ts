@@ -28,3 +28,16 @@ export const MAX_ACCOUNT_QUERY_LENGTH = 50;
 export function buildIlikeContainsPattern(value: string): string {
 	return `%${escapeIlikePattern(value)}%`;
 }
+
+/**
+ * 検索語の、かなの書き方ちがい（入力どおり・カタカナ・ひらがな）。重なるものは1つにする。
+ * 「れいあーす」で「魔法騎士レイアース」を引けるようにする（かなを含まない検索語は入力どおりの1つだけ）。
+ * 読み仮名（title_yomi）の無い作品が多く、読みだけではひらがなの入力で引けない。
+ */
+export function kanaVariants(value: string): string[] {
+	const shift = (text: string, pattern: RegExp, offset: number) =>
+		text.replace(pattern, (char) => String.fromCharCode(char.charCodeAt(0) + offset));
+	const katakana = shift(value, /[ぁ-ゖゝゞ]/g, 0x60);
+	const hiragana = shift(value, /[ァ-ヶヽヾ]/g, -0x60);
+	return [...new Set([value, katakana, hiragana])];
+}
