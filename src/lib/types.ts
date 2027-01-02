@@ -274,12 +274,7 @@ export interface AnimeResourceLink {
 }
 
 export type AnimeDataAttributionSource =
-	| "anime_offline_database"
-	| "jikan"
-	| "mal"
-	| "wikidata"
-	| "syobocal"
-	| "annict";
+	"anime_offline_database" | "jikan" | "mal" | "wikidata" | "syobocal" | "annict";
 
 export interface AnimeDataAttribution {
 	anime_mal_id: number;

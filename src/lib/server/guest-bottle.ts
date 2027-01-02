@@ -12,8 +12,7 @@ import type { Database } from "#lib/supabase/database.types.ts";
 import type { AnimeExchangeItem } from "#lib/types.ts";
 
 export type GuestBottleOutcome =
-	| { ok: true; exchange: AnimeExchangeItem }
-	| { ok: false; status: number; message: string };
+	{ ok: true; exchange: AnimeExchangeItem } | { ok: false; status: number; message: string };
 
 /** フォームの値を確かめる。メッセージは受け取らない（未ログインの人は主観タグだけ） */
 export function parseGuestBottleForm(
