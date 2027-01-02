@@ -31,6 +31,7 @@ import {
 	hasAnimeMute,
 	isAdminUser,
 } from "#lib/server/queries.ts";
+import { getStreamingLinks } from "#lib/server/streaming-links.ts";
 import { createServiceRoleClient } from "#lib/server/supabase-admin.ts";
 import { attachFollowStates } from "#lib/server/user-rows.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -54,11 +55,12 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 
 	if (!anime) throw error(404, "アニメが見つかりません");
 
-	const [relations, syobocalUrl, broadcastOverrides, events] = await Promise.all([
+	const [relations, syobocalUrl, broadcastOverrides, events, streamingLinks] = await Promise.all([
 		getAnimeRelations(supabase, anime.mal_id),
 		getAnimeSyobocalUrl(supabase, anime.mal_id),
 		getBroadcastRoomOverridesForAnime(supabase, params.id),
 		getEventsForAnime(supabase, Number(anime.id)),
+		getStreamingLinks(Number(anime.id)),
 	]);
 
 	// ルームの一覧。話数のある作品だけ話数を並べ、映画や1話だけの配信作品は特番ルームだけ出す（総合ロビーの作品は対象外）
@@ -92,6 +94,7 @@ export const load: PageServerLoad = async ({ params, locals: { supabase, safeGet
 		listedUsers,
 		relations,
 		syobocalUrl,
+		streamingLinks,
 		episodeRooms,
 		episodeRoomsFailed: anime.room_type !== "global" && (roomLog === null || roomBounds === null),
 		adminEpisodeRooms,

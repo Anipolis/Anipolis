@@ -171,6 +171,17 @@ try {
         Write-Host "Catalog export failed"
         $failed = 1
     }
+
+    # 配信サービスへのリンク（#692）: 当季・次季は毎週、ほかは 28 日で一巡するよう古い順に確かめる（3200 作品で 20〜30 分）。
+    # import:annict が入れた Annict の作品 ID を使うので、その後に置く。失敗しても前のリンクが残るので警告のみ。
+    $streamingSeasonArgs = @()
+    foreach ($t in (Get-SeasonTargets)) { $streamingSeasonArgs += @("--season", ([string]$t.Year + "-" + $t.Season)) }
+    foreach ($streamingArgs in @($streamingSeasonArgs, @("--stale-days", "28", "--limit", "3200"))) {
+        $code = Invoke-Step -Label ("import:streaming-links " + ($streamingArgs -join " ")) -PnpmArgs (@("import:streaming-links", "--") + $streamingArgs)
+        if ($code -ne 0) {
+            Write-Host "warning: streaming link import failed; existing links are kept"
+        }
+    }
 } catch {
     Write-Host ("!!! unhandled: " + $_.Exception.Message)
     $failed = 1

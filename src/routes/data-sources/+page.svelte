@@ -94,7 +94,7 @@ import { WIKIDATA_STUDIO_TRANSFORMATION_URL } from "#lib/wikidata-studio-names.t
 	<section>
 		<h2>外部リンク</h2>
 		<p>
-			作品ページの「公式リンク」は公式サイトと公式X、「リソース」はMyAnimeList・しょぼいカレンダー・Wikipediaの作品ページへのリンクです。リンク先の内容は各サイトの運営者が管理しており、Anipolisは責任を負いません。
+			作品ページの「公式リンク」は公式サイトと公式X、「関連リンク」はMyAnimeList・しょぼいカレンダー・Wikipediaの作品ページ、「配信」は配信サービスの作品ページへのリンクです。「配信」のリンクはAnnictの作品情報をもとにしており、配信が終わっている場合があります。各サービスの名称とロゴはそれぞれの運営会社のもので、Anipolisとの提携を示すものではありません。リンク先の内容は各サイトの運営者が管理しており、Anipolisは責任を負いません。
 		</p>
 	</section>
 
