@@ -42,14 +42,14 @@ jobs:
       name: production
       url: https://anipolis.net
     env:
-      # wrangler deploy の認証（docs/workers-deploy.md の「必要なシークレット」）
+      # cf deploy の認証（docs/workers-deploy.md の「必要なシークレット」）
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       # src/env.ts で static: true のためビルド時にバンドルへ埋め込まれる。
       # 値が無いとビルドが落ち、ci-placeholder でビルドするとクローズドβの Discord 検証が壊れる
       DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
       DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
-      # ビルド時に必須の公開値（秘密ではない）。実際の値は wrangler.jsonc の vars が正本で、
+      # ビルド時に必須の公開値（秘密ではない）。実際の値は cloudflare.config.ts の worker.env が正本で、
       # $app/env/public は実行時に読む。ここは SvelteKit のビルド時検証を通すためだけのダミーで、
       # ビルド成果物には含まれない（static: true に変えるときは本物の値を渡すこと）
       PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -71,7 +71,7 @@ jobs:
           node-version-file: mise.toml
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # ビルドして wrangler deploy。公開値は wrangler.jsonc の vars（keep_vars: true）が正本
+      # ビルドして cf deploy。公開値は cloudflare.config.ts の worker.env が正本
       - run: pnpm deploy
       - name: デプロイ後の本番を確認
         run: |

@@ -17,10 +17,9 @@
 		"staging:db-push": "node --experimental-strip-types scripts/staging/db-push.ts",
 		"staging:seed": "node --experimental-strip-types scripts/staging/seed.ts",
 		"build": "pnpm check:node-version && vite build",
-		"deploy": "pnpm check:node-version && vite build && wrangler deploy",
-		"deploy:dry-run": "pnpm check:node-version && vite build && wrangler deploy --dry-run --outdir .svelte-kit/cloudflare-deploy",
+		"deploy": "pnpm check:node-version && vite build && cf deploy --prebuilt --force",
+		"deploy:dry-run": "pnpm check:node-version && vite build && cf deploy --prebuilt --dry-run",
 		"preview": "vite preview",
-		"preview:worker": "wrangler dev",
 		"prepare": "simple-git-hooks",
 		"check:biome": "biome check .",
 		"check:svelte": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -84,7 +83,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.6.12",
 		"@iconify-json/lucide": "^1.2.169",
-		"@sveltejs/adapter-cloudflare": "^8.0.2",
+		"@sveltejs/adapter-cloudflare": "^10.1.0",
 		"@sveltejs/kit": "^3.7.0",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tsconfig/strictest": "^2.0.9",
@@ -93,6 +92,7 @@
 		"@unocss/preset-icons": "^66.15.0",
 		"@unocss/preset-wind3": "^66.15.0",
 		"@vitest/coverage-v8": "^5.1.2",
+		"cf": "^1.4.0",
 		"happy-dom": "^21.0.4",
 		"sharp": "^0.35.6",
 		"simple-git-hooks": "^2.14.0",
@@ -103,7 +103,6 @@
 		"typescript": "^5.9.3",
 		"unocss": "^66.15.0",
 		"vite": "^8.4.6",
-		"vitest": "^5.1.2",
-		"wrangler": "^4.177.0"
+		"vitest": "^5.1.2"
 	}
 }
