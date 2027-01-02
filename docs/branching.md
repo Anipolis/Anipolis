@@ -37,7 +37,7 @@ git push
 ## マージ規則
 
 - マージ方式はMerge commit（マージコミット）に統一し、ブランチの分岐・合流履歴をGit上に残す。SquashマージやRebaseマージは使用しない。
-  - PR単位で直線的な履歴を見たい場合や原因調査には`git log --first-parent` / `git bisect --first-parent`を使用する。
+  - PR単位で直線的な履歴を見たい場合や原因調査には`git log --first-parent` / `git bisect start --first-parent`を使用する。
 - マージ条件として、`.github/workflows/verification.yml`のパス（`pnpm check` / `pnpm test` / `pnpm deploy:dry-run`）、最新`master`への追従、レビュー承認（1名以上）、未解決レビュースレッドの全解決を必須とする。
 
 ## リリース
