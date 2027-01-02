@@ -372,7 +372,7 @@ async function submit(event: SubmitEvent) {
 								</label>
 								{#if overwrite}
 									<p class="field-hint transfer-warning">
-										ステータス・スコア・話数・日付が、読み込んだ内容に置き換わります
+										ステータス・スコア・話数・日付・見返した回数が、読み込んだ内容に置き換わります
 									</p>
 								{/if}
 							</fieldset>

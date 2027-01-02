@@ -6,7 +6,7 @@ import {
 	toExchangeSubjectiveTags,
 	validateExchangeSubjectiveTags,
 } from "#lib/exchange-tags.ts";
-import { parseMylistNote, parseWatchDates } from "#lib/mylist/entry-details.ts";
+import { parseMylistNote, parseRewatchCount, parseWatchDates } from "#lib/mylist/entry-details.ts";
 import type { TransferEntry } from "#lib/mylist-transfer.ts";
 import { normalizePostContent } from "#lib/post-content.ts";
 import { isPostImageUsable } from "#lib/post-image-lifetime.ts";
@@ -1215,17 +1215,27 @@ export async function upsertUserAnimeEntry(supabase: SupabaseClient<Database>, r
 	const progress = progressRaw ? parseInt(progressRaw, 10) : 0;
 	const dates = parseWatchDates(form, jstDateKey(new Date()));
 	if (!dates.ok) return fail(400, { message: dates.message });
+	const rewatchCount = parseRewatchCount(form);
+	if (!rewatchCount.ok) return fail(400, { message: rewatchCount.message });
 	const note = parseMylistNote(form);
 	if (!note.ok) return fail(400, { message: note.message });
 
-	// 日付は欄を送ったときだけ書く。空の日付は、視聴ステータスが変わればトリガーが今日で埋める（180）
+	// 日付と見返した回数は欄を送ったときだけ書く。空の日付は、視聴ステータスが変わればトリガーが今日で埋める（180）
 	const { data: saved, error } = await supabase
 		.from("user_anime_list")
 		.upsert(
-			{ user_id: userId, anime_id: Number(animeId), status, score, progress, ...dates.values },
+			{
+				user_id: userId,
+				anime_id: Number(animeId),
+				status,
+				score,
+				progress,
+				...dates.values,
+				...(rewatchCount.value !== undefined ? { rewatch_count: rewatchCount.value } : {}),
+			},
 			{ onConflict: "user_id,anime_id" },
 		)
-		.select("status, score, progress, updated_at, started_on, finished_on")
+		.select("status, score, progress, updated_at, started_on, finished_on, rewatch_count")
 		.single();
 
 	if (error || !saved) return fail(500, { message: "マイリストの更新に失敗しました" });
@@ -1255,6 +1265,7 @@ export async function upsertUserAnimeEntry(supabase: SupabaseClient<Database>, r
 		updated_at: saved.updated_at,
 		started_on: saved.started_on,
 		finished_on: saved.finished_on,
+		rewatch_count: saved.rewatch_count,
 		...(note.value !== undefined ? { note: note.value } : {}),
 	};
 	return { success: true, entry };

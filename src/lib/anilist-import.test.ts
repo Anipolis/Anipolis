@@ -16,6 +16,7 @@ function entry(overrides: Partial<AnilistEntry> & { mediaId?: number; idMal?: nu
 		status: "COMPLETED",
 		score: 9,
 		progress: 26,
+		repeat: 1,
 		startedAt: { year: 2020, month: 1, day: 5 },
 		completedAt: { year: 2020, month: 2, day: 10 },
 		media: { id: mediaId, idMal, title: { native: "カウボーイビバップ", romaji: "Cowboy Bebop" } },
@@ -76,6 +77,7 @@ describe("anilistEntryToRow", () => {
 			progress: 26,
 			startedOn: "2020-01-05",
 			finishedOn: "2020-02-10",
+			rewatchCount: 1,
 		});
 	});
 

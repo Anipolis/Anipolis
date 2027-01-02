@@ -23,6 +23,7 @@ const QUERY = `query ($userName: String, $chunk: Int, $perChunk: Int) {
         status
         score(format: POINT_10)
         progress
+        repeat
         startedAt { year month day }
         completedAt { year month day }
         media { id idMal title { native romaji } }
@@ -41,6 +42,8 @@ export interface AnilistEntry {
 	status: string | null;
 	score: number | null;
 	progress: number | null;
+	/** 見返した回数（初回は数えない） */
+	repeat: number | null;
 	startedAt: FuzzyDate | null;
 	completedAt: FuzzyDate | null;
 	media: { id: number; idMal: number | null; title: { native: string | null; romaji: string | null } | null };
@@ -55,6 +58,7 @@ export interface AnilistTransferRow {
 	progress: number;
 	startedOn: string | null;
 	finishedOn: string | null;
+	rewatchCount: number | null;
 }
 
 // REPEATING（見返している）は Anipolis では「視聴中」
@@ -116,6 +120,7 @@ export function anilistEntryToRow(entry: AnilistEntry): AnilistTransferRow {
 		progress: entry.progress ?? 0,
 		startedOn: fuzzyDateToIso(entry.startedAt),
 		finishedOn: fuzzyDateToIso(entry.completedAt),
+		rewatchCount: entry.repeat ?? null,
 	};
 }
 

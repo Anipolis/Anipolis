@@ -30,5 +30,8 @@ export function savedEntryFromResult(
 	for (const key of ["started_on", "finished_on", "note"] as const) {
 		if (entry[key] === undefined && previous?.[key] !== undefined) entry[key] = previous[key];
 	}
+	if (entry.rewatch_count === undefined && previous?.rewatch_count !== undefined) {
+		entry.rewatch_count = previous.rewatch_count;
+	}
 	return entry;
 }

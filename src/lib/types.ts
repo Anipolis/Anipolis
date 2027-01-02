@@ -264,6 +264,8 @@ export interface UserAnimeEntry {
 	/** 見始めた日・見終えた日（YYYY-MM-DD、日本時間の日付）。読み込んでいないときは undefined */
 	started_on?: string | null;
 	finished_on?: string | null;
+	/** 見返した回数（251、初回は数えない）。読み込んでいないときは undefined */
+	rewatch_count?: number;
 	/** 自分だけに見えるメモ。読み込んでいないときは undefined（そのときは保存でも触らない） */
 	note?: string | null;
 }

@@ -46,6 +46,7 @@ function entry(malId: number, progress = 0): TransferEntry {
 		progress,
 		startedOn: null,
 		finishedOn: null,
+		rewatchCount: null,
 	};
 }
 

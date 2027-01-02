@@ -3,6 +3,7 @@
 // サーバー（/api/mylist/*）とテストで使う純粋な関数だけを置く。
 
 import { XMLParser } from "fast-xml-parser";
+import { REWATCH_COUNT_MAX } from "#lib/mylist/entry-details.ts";
 import type { AnimeStatus } from "#lib/types.ts";
 
 export interface TransferEntry {
@@ -14,6 +15,8 @@ export interface TransferEntry {
 	progress: number;
 	startedOn: string | null;
 	finishedOn: string | null;
+	/** 見返した回数（初回は数えない）。読み込む側に回数が無ければ null */
+	rewatchCount: number | null;
 }
 
 export interface ParseResult {
@@ -32,6 +35,7 @@ export interface ExportEntry {
 	progress: number;
 	startedOn: string | null;
 	finishedOn: string | null;
+	rewatchCount: number;
 }
 
 /** 読み込める件数の上限（MAL の大きなリストでも数千件） */
@@ -85,6 +89,11 @@ function parseProgress(value: unknown): number {
 	return Number.isInteger(progress) && progress > 0 ? Math.min(progress, 100_000) : 0;
 }
 
+function parseRewatches(value: unknown): number | null {
+	const text = String(value ?? "").trim();
+	return /^\d+$/.test(text) ? Math.min(Number(text), REWATCH_COUNT_MAX) : null;
+}
+
 /** "2024-03-05" のような実在する日付だけを通す。MAL の未入力 "0000-00-00" や月日の 00 は null */
 export function parseTransferDate(value: unknown): string | null {
 	const text = String(value ?? "").trim();
@@ -111,6 +120,7 @@ function toEntry(raw: {
 	progress: unknown;
 	startedOn: unknown;
 	finishedOn: unknown;
+	rewatchCount: unknown;
 }): TransferEntry | { reason: string } {
 	const malId = Number(String(raw.malId ?? "").trim());
 	if (!Number.isInteger(malId) || malId <= 0) return { reason: "MAL の ID がありません" };
@@ -123,6 +133,7 @@ function toEntry(raw: {
 		score: parseScore(raw.score),
 		progress: parseProgress(raw.progress),
 		...orderedDates(parseTransferDate(raw.startedOn), parseTransferDate(raw.finishedOn)),
+		rewatchCount: parseRewatches(raw.rewatchCount),
 	};
 }
 
@@ -161,6 +172,7 @@ export function parseMalXml(xml: string): ParseResult {
 				progress: anime["my_watched_episodes"],
 				startedOn: anime["my_start_date"],
 				finishedOn: anime["my_finish_date"],
+				rewatchCount: anime["my_times_watched"],
 			}),
 			title || String(anime["series_animedb_id"] ?? "?"),
 		);
@@ -216,6 +228,7 @@ const CSV_COLUMNS: Record<keyof TransferEntry, string[]> = {
 	progress: ["progress", "my_watched_episodes", "watched_episodes", "episodes_watched", "進捗", "視聴話数"],
 	startedOn: ["started_on", "my_start_date", "start_date", "見始めた日"],
 	finishedOn: ["finished_on", "my_finish_date", "finish_date", "見終えた日"],
+	rewatchCount: ["rewatch_count", "my_times_watched", "times_watched", "rewatches", "見返した回数"],
 };
 
 /** CSV（1 行目が列名）を読む。最低限 mal_id と status の列が要る */
@@ -231,6 +244,7 @@ export function parseMylistCsv(text: string): ParseResult {
 		progress: columnOf("progress"),
 		startedOn: columnOf("startedOn"),
 		finishedOn: columnOf("finishedOn"),
+		rewatchCount: columnOf("rewatchCount"),
 	};
 	if (columns.malId < 0 || columns.status < 0) {
 		throw new Error("CSV の 1 行目に mal_id と status の列が必要です");
@@ -249,6 +263,7 @@ export function parseMylistCsv(text: string): ParseResult {
 				progress: cell(columns.progress),
 				startedOn: cell(columns.startedOn),
 				finishedOn: cell(columns.finishedOn),
+				rewatchCount: cell(columns.rewatchCount),
 			}),
 			title || cell(columns.malId) || "?",
 		);
@@ -282,6 +297,7 @@ export function parseTransferJson(text: string): ParseResult {
 				progress: raw["progress"],
 				startedOn: raw["startedOn"],
 				finishedOn: raw["finishedOn"],
+				rewatchCount: raw["rewatchCount"],
 			}),
 			title.trim() || String(raw["malId"] ?? "?"),
 		);
@@ -342,7 +358,7 @@ export function toMalXml(entries: ExportEntry[], username: string): string {
 			`\t\t<my_finish_date>${entry.finishedOn ?? "0000-00-00"}</my_finish_date>`,
 			`\t\t<my_score>${entry.score ?? 0}</my_score>`,
 			`\t\t<my_status>${STATUS_TO_MAL[entry.status]}</my_status>`,
-			"\t\t<my_times_watched>0</my_times_watched>",
+			`\t\t<my_times_watched>${entry.rewatchCount}</my_times_watched>`,
 			"\t\t<update_on_import>1</update_on_import>",
 			"\t</anime>",
 		);
@@ -358,7 +374,18 @@ function csvCell(value: string | number | null): string {
 
 /** Anipolis の CSV。MAL の ID が無い作品も含める（読み込み直すときは MAL の ID がある行だけが対象） */
 export function toMylistCsv(entries: ExportEntry[]): string {
-	const header = ["mal_id", "title", "type", "status", "score", "progress", "episodes", "started_on", "finished_on"];
+	const header = [
+		"mal_id",
+		"title",
+		"type",
+		"status",
+		"score",
+		"progress",
+		"episodes",
+		"started_on",
+		"finished_on",
+		"rewatch_count",
+	];
 	const lines = [header.join(",")];
 	for (const entry of entries) {
 		lines.push(
@@ -372,6 +399,7 @@ export function toMylistCsv(entries: ExportEntry[]): string {
 				entry.episodeCount,
 				entry.startedOn,
 				entry.finishedOn,
+				entry.rewatchCount,
 			]
 				.map(csvCell)
 				.join(","),

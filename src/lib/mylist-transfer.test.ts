@@ -36,7 +36,7 @@ const MAL_EXPORT = `<?xml version="1.0" encoding="UTF-8" ?>
 		<my_score>9</my_score>
 		<my_status>Completed</my_status>
 		<my_comments><![CDATA[]]></my_comments>
-		<my_times_watched>0</my_times_watched>
+		<my_times_watched>2</my_times_watched>
 		<update_on_import>0</update_on_import>
 	</anime>
 	<anime>
@@ -76,6 +76,7 @@ describe("parseMalXml", () => {
 				progress: 26,
 				startedOn: "2020-01-05",
 				finishedOn: "2020-02-10",
+				rewatchCount: 2,
 			},
 			{
 				malId: 5114,
@@ -85,6 +86,7 @@ describe("parseMalXml", () => {
 				progress: 10,
 				startedOn: null,
 				finishedOn: null,
+				rewatchCount: null,
 			},
 			{
 				malId: 30,
@@ -94,6 +96,7 @@ describe("parseMalXml", () => {
 				progress: 0,
 				startedOn: null,
 				finishedOn: "2021-04-01",
+				rewatchCount: null,
 			},
 		]);
 		expect(invalid).toEqual([{ line: "Unknown status", reason: "ステータス「Rewatching」が分かりません" }]);
@@ -134,6 +137,7 @@ describe("CSV", () => {
 				progress: 26,
 				startedOn: null,
 				finishedOn: "2020-02-10",
+				rewatchCount: null,
 			},
 		]);
 		expect(invalid).toEqual([{ line: "No id", reason: "MAL の ID がありません" }]);
@@ -158,6 +162,7 @@ describe("export", () => {
 			progress: 26,
 			startedOn: "2020-01-05",
 			finishedOn: null,
+			rewatchCount: 3,
 		},
 		{
 			malId: null,
@@ -169,6 +174,7 @@ describe("export", () => {
 			progress: 3,
 			startedOn: null,
 			finishedOn: null,
+			rewatchCount: 0,
 		},
 	];
 
@@ -185,6 +191,7 @@ describe("export", () => {
 				progress: 26,
 				startedOn: "2020-01-05",
 				finishedOn: null,
+				rewatchCount: 3,
 			},
 		]);
 	});
@@ -194,6 +201,7 @@ describe("export", () => {
 		expect(csv.split("\r\n")).toHaveLength(4);
 		const { entries: parsed, invalid } = parseMylistCsv(csv);
 		expect(parsed.map((entry) => entry.title)).toEqual(["Bebop ]]> & co"]);
+		expect(parsed[0]?.rewatchCount).toBe(3);
 		expect(invalid).toHaveLength(1);
 	});
 
@@ -215,6 +223,7 @@ describe("parseTransferJson", () => {
 					progress: 26,
 					startedOn: "2020-01-05",
 					finishedOn: "2020-02-10",
+					rewatchCount: 1200,
 				},
 				{
 					malId: null,
@@ -238,6 +247,7 @@ describe("parseTransferJson", () => {
 				progress: 26,
 				startedOn: "2020-01-05",
 				finishedOn: "2020-02-10",
+				rewatchCount: 999,
 			},
 		]);
 		expect(result.invalid).toEqual([

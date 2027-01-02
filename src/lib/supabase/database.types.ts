@@ -3042,6 +3042,7 @@ export type Database = {
 					created_at: string;
 					finished_on: string | null;
 					progress: number;
+					rewatch_count: number;
 					score: number | null;
 					started_on: string | null;
 					status: string;
@@ -3054,6 +3055,7 @@ export type Database = {
 					created_at?: string;
 					finished_on?: string | null;
 					progress?: number;
+					rewatch_count?: number;
 					score?: number | null;
 					started_on?: string | null;
 					status: string;
@@ -3065,6 +3067,7 @@ export type Database = {
 					created_at?: string;
 					finished_on?: string | null;
 					progress?: number;
+					rewatch_count?: number;
 					score?: number | null;
 					started_on?: string | null;
 					status?: string;

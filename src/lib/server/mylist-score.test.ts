@@ -25,7 +25,7 @@ describe("parseMylistScore（#355）", () => {
 
 describe("upsertUserAnimeEntry のスコア検証（#355）", () => {
 	function fakeSupabase() {
-		const upsert = vi.fn((row: { score: number | null }) => ({
+		const upsert = vi.fn((row: { score: number | null; rewatch_count?: number }) => ({
 			select: () => ({
 				single: async () => ({
 					data: {
@@ -79,5 +79,17 @@ describe("upsertUserAnimeEntry のスコア検証（#355）", () => {
 		await upsertUserAnimeEntry(client, formRequest({ anime_id: "1", status: "watching", score: "8" }), "user-1");
 		await upsertUserAnimeEntry(client, formRequest({ anime_id: "1", status: "watching", score: "" }), "user-1");
 		expect(upsert.mock.calls.map(([row]) => row.score)).toEqual([8, null]);
+	});
+
+	it("見返した回数は欄を送ったときだけ書く（#356）", async () => {
+		const { client, upsert } = fakeSupabase();
+		const fields = { anime_id: "1", status: "completed" };
+		await upsertUserAnimeEntry(client, formRequest(fields), "user-1");
+		await upsertUserAnimeEntry(client, formRequest({ ...fields, rewatch_count: "2" }), "user-1");
+		expect(upsert.mock.calls.map(([row]) => "rewatch_count" in row)).toEqual([false, true]);
+		expect(upsert.mock.calls[1]?.[0].rewatch_count).toBe(2);
+		const invalid = await upsertUserAnimeEntry(client, formRequest({ ...fields, rewatch_count: "-1" }), "user-1");
+		expect(invalid).toMatchObject({ status: 400 });
+		expect(upsert).toHaveBeenCalledTimes(2);
 	});
 });
