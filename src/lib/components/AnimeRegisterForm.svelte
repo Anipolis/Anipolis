@@ -6,9 +6,7 @@ import type { Anime } from "#lib/types.ts";
 import { invalidateAll } from "$app/navigation";
 
 type FormResult =
-	| { success?: boolean; animeId?: string | number; message?: string; coverHidden?: boolean }
-	| null
-	| undefined;
+	{ success?: boolean; animeId?: string | number; message?: string; coverHidden?: boolean } | null | undefined;
 let {
 	form,
 	mode = "create",

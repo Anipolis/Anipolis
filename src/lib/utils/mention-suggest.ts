@@ -32,10 +32,7 @@ export function moveActiveIndex(current: number, count: number, delta: 1 | -1): 
 }
 
 export type MentionKeyAction =
-	| { type: "move"; index: number }
-	| { type: "select"; index: number }
-	| { type: "close" }
-	| { type: "none" };
+	{ type: "move"; index: number } | { type: "select"; index: number } | { type: "close" } | { type: "none" };
 
 export interface MentionKeyContext {
 	open: boolean;

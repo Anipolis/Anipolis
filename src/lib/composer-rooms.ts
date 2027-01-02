@@ -15,5 +15,4 @@ export interface ComposerRoomEntry {
 }
 
 export type ComposerRoomsResponse =
-	| { roomType: "global"; lobbySessionId: string | null }
-	| { roomType: "episode"; entries: ComposerRoomEntry[] };
+	{ roomType: "global"; lobbySessionId: string | null } | { roomType: "episode"; entries: ComposerRoomEntry[] };

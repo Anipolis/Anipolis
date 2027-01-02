@@ -36,13 +36,7 @@ export type RoomConnectionEvent =
 	| { type: "reconnect" };
 
 export type RoomConnectionPhase =
-	| "connecting"
-	| "connected"
-	| "reconnecting"
-	| "polling"
-	| "stale"
-	| "failed"
-	| "offline";
+	"connecting" | "connected" | "reconnecting" | "polling" | "stale" | "failed" | "offline";
 
 /** ポーリング間隔(ms)。LiveRoomView の setInterval と揃える */
 export const ROOM_LIVE_POLL_INTERVAL_MS = 15_000;

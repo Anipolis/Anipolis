@@ -80,8 +80,7 @@ export interface CollectionInput {
 }
 
 export type CollectionInputResult =
-	| { ok: true; value: CollectionInput }
-	| { ok: false; field: "title" | "description" | "tiers"; message: string };
+	{ ok: true; value: CollectionInput } | { ok: false; field: "title" | "description" | "tiers"; message: string };
 
 /** 段の名前の並びを確かめる（DB の制約と同じ）。よければ null */
 export function collectionTiersError(tiers: string[]): string | null {
