@@ -90,13 +90,7 @@ SvelteKit の `$env/static/*` は**ビルド時に埋め込まれる**ので、�
 
 値の一覧は `.env.example` にある。シークレットはリポジトリにもビルドログにも出さないこと。
 
-## Pages から切り替えるときの手順
-
-1. `pnpm deploy` で Worker `anipolis` を作る（この時点ではまだドメインは Pages を向いている）
-2. Worker の Variables and Secrets に、実行時に読む変数を入れる
-3. ダッシュボードで Worker に Custom Domain を割り当てる。Pages 側の同じドメインは先に外す
-4. `pnpm preview:worker` か、割り当てたドメインで `/`・`/api/anime/count`・静的ファイル（`/anipolis-logo-dark.png`）・存在しない URL の 404 を確認する
-5. 問題があれば Pages 側のデプロイにドメインを戻す
+## 静的アセットのバインディング
 
 `wrangler.jsonc` の `assets.binding` は `ASSETS` から変えない。`_worker.js` が `env.ASSETS` で静的ファイルを読んでいる。
 
