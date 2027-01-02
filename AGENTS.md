@@ -40,7 +40,7 @@ Stack: SvelteKit 3 + Svelte 5 (runes) + Vite 8 (`vite.config.js`, no `svelte.con
   - `pnpm dev` (staging `.env.staging`; QA here + `pnpm staging:seed`), `pnpm dev:prod` (prod `.env`)
   - `pnpm check` (read-only: biome + svelte-check + tsc + anime-view + node-version + corner-shape + migrations; does **not** auto-fix)
   - `pnpm lint:fix` / `pnpm format`, `pnpm test`, `pnpm build`, `pnpm deploy:dry-run` (CI), `pnpm supabase:migrations`, `pnpm supabase:types`
-- **Git & PRs** (`docs/branching.md`): Branch from `origin/master`; PR base is `master` (no `develop`, no direct push to `master`); **Squash merge** only.
+- **Git & PRs** (`docs/branching.md`): Branch from `origin/master`; PR base is `master` (no `develop`, no direct push to `master`); **Merge commit** only.
 - **Scope & Safety**: Read nearby files first; keep diffs minimal (no opportunistic refactors, mojibake cleanup, or hand-edited `pnpm-lock.yaml`). Run `pnpm check` (and `pnpm test` when justified) before finishing; report anything unverified. NEVER expose/commit `.env*` or secrets; QA only on staging; validate upload type/size & bucket policies; ask before destructive ops or prod data migrations.
 
 ## Code Review Rules
