@@ -51,3 +51,5 @@ jobs:
           retention-days: 14
       # cloudflare.config.ts の設定と、Worker のバンドル・サイズ上限をデプロイ前に確かめる
       - run: pnpm deploy:dry-run
+      # 全画面共通の CSS が知らないうちに増えていないか（上のビルドの結果を見る）
+      - run: pnpm check:css-budget

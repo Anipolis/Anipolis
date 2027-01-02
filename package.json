@@ -27,6 +27,7 @@
 		"check:anime-view": "node --experimental-strip-types scripts/check-anime-view-types.ts",
 		"check:node-version": "node --experimental-strip-types scripts/check-node-version.ts",
 		"check:corner-shape": "node --experimental-strip-types scripts/check-corner-shape.ts",
+		"check:css-budget": "node --experimental-strip-types scripts/check-css-budget.ts",
 		"check:migrations": "node --experimental-strip-types scripts/check-migrations.ts",
 		"check:radius-tokens": "node --experimental-strip-types scripts/check-radius-tokens.ts",
 		"check": "pnpm check:biome && pnpm check:svelte && pnpm check:types && pnpm check:anime-view && pnpm check:node-version && pnpm check:corner-shape && pnpm check:radius-tokens && pnpm check:migrations",
