@@ -82,7 +82,7 @@ type EditRow = { entry: EntryState };
 let editRows = $state<Record<string, EditRow>>({});
 
 // 行ごとの保存状態（保存待ち・保存中・保存済み・失敗）。表示と再試行に使う
-let saveStates = $state<Record<string, RowSaveState<EntryState>>>({});
+const saveStates = $state<Record<string, RowSaveState<EntryState>>>({});
 const failedSaveCount = $derived(Object.values(saveStates).filter((state) => state.status === "failed").length);
 
 // 保存キューは画面を離れたあとも送信中の行の後続編集を送り切る（save-queue の dispose）。
