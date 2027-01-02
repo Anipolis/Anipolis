@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MYLIST_NOTE_MAX_LENGTH, parseMylistNote, parseWatchDates } from "./entry-details";
+import { MYLIST_NOTE_MAX_LENGTH, parseMylistNote, parseRewatchCount, parseWatchDates } from "./entry-details";
 import { savedEntryFromResult } from "./entry-from-form";
 
 function form(fields: Record<string, string>) {
@@ -28,6 +28,21 @@ describe("parseWatchDates（180）", () => {
 		expect(parseWatchDates(form({ finished_on: "2026-10-31" }), today).ok).toBe(false);
 		expect(parseWatchDates(form({ started_on: "2026-10-10", finished_on: "2026-10-09" }), today).ok).toBe(false);
 		expect(parseWatchDates(form({ started_on: "2026-10-10", finished_on: "2026-10-10" }), today).ok).toBe(true);
+	});
+});
+
+describe("parseRewatchCount（251）", () => {
+	it("欄が無ければ undefined（保存で触らない）、空は 0", () => {
+		expect(parseRewatchCount(form({}))).toEqual({ ok: true, value: undefined });
+		expect(parseRewatchCount(form({ rewatch_count: "" }))).toEqual({ ok: true, value: 0 });
+	});
+
+	it("0〜999 の整数だけを受け付ける", () => {
+		expect(parseRewatchCount(form({ rewatch_count: "0" }))).toEqual({ ok: true, value: 0 });
+		expect(parseRewatchCount(form({ rewatch_count: "999" }))).toEqual({ ok: true, value: 999 });
+		for (const raw of ["1000", "-1", "1.5", "abc"]) {
+			expect(parseRewatchCount(form({ rewatch_count: raw })).ok, raw).toBe(false);
+		}
 	});
 });
 

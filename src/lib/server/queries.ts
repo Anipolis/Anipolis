@@ -150,8 +150,9 @@ function normalizeScore(score: number | null | undefined): number | null {
 	return score;
 }
 
-/** 自分のマイリストの1件を読む列。見始めた日・見終えた日と、本人だけが読めるメモ（180）も含む */
-const OWN_ENTRY_COLUMNS = "status, score, progress, updated_at, started_on, finished_on, note:user_anime_notes(body)";
+/** 自分のマイリストの1件を読む列。見始めた日・見終えた日、見返した回数（251）と、本人だけが読めるメモ（180）も含む */
+const OWN_ENTRY_COLUMNS =
+	"status, score, progress, updated_at, started_on, finished_on, rewatch_count, note:user_anime_notes(body)";
 
 type OwnEntryRow = {
 	status: string;
@@ -160,6 +161,7 @@ type OwnEntryRow = {
 	updated_at: string;
 	started_on: string | null;
 	finished_on: string | null;
+	rewatch_count: number;
 	note: { body: string } | { body: string }[] | null;
 };
 
@@ -172,6 +174,7 @@ function toOwnUserAnimeEntry(row: OwnEntryRow): UserAnimeEntry {
 		updated_at: row.updated_at,
 		started_on: row.started_on,
 		finished_on: row.finished_on,
+		rewatch_count: row.rewatch_count,
 		note: note?.body ?? null,
 	};
 }
@@ -5612,6 +5615,7 @@ export async function getMylistForExport(
 		progress: number;
 		startedOn: string | null;
 		finishedOn: string | null;
+		rewatchCount: number;
 	}[]
 > {
 	const rows: {
@@ -5620,6 +5624,7 @@ export async function getMylistForExport(
 		progress: number;
 		started_on: string | null;
 		finished_on: string | null;
+		rewatch_count: number;
 		// episode_count は DB では文字列で返ってくる（生成型も string）
 		anime: {
 			mal_id: number | null;
@@ -5633,7 +5638,7 @@ export async function getMylistForExport(
 		const { data, error } = await supabase
 			.from("user_anime_list")
 			.select(
-				"status, score, progress, started_on, finished_on, anime:anime_id ( mal_id, title, type, episode_count )",
+				"status, score, progress, started_on, finished_on, rewatch_count, anime:anime_id ( mal_id, title, type, episode_count )",
 			)
 			.eq("user_id", userId)
 			.order("anime_id", { ascending: true })
@@ -5658,6 +5663,7 @@ export async function getMylistForExport(
 						progress: row.progress,
 						startedOn: row.started_on,
 						finishedOn: row.finished_on,
+						rewatchCount: row.rewatch_count,
 					},
 				]
 			: [],
@@ -5721,6 +5727,8 @@ export interface MatchedMylistRow {
 	progress: number;
 	started_on: string | null;
 	finished_on: string | null;
+	/** 読み込む側に回数が無ければ null（登録済みの作品の回数を残す） */
+	rewatch_count: number | null;
 }
 
 /**
@@ -5771,6 +5779,7 @@ export async function matchMylistEntries(
 			progress: maxEpisodes ? Math.min(entry.progress, maxEpisodes) : entry.progress,
 			started_on: entry.startedOn,
 			finished_on: entry.finishedOn,
+			rewatch_count: entry.rewatchCount,
 		});
 	}
 	return { rows, unmatched };

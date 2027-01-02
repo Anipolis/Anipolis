@@ -2,7 +2,7 @@
 import Modal from "#lib/components/Modal.svelte";
 import MyListRemoveConfirm from "#lib/components/MyListRemoveConfirm.svelte";
 import { enhance } from "#lib/enhance.ts";
-import { MYLIST_NOTE_MAX_LENGTH } from "#lib/mylist/entry-details.ts";
+import { MYLIST_NOTE_MAX_LENGTH, REWATCH_COUNT_MAX } from "#lib/mylist/entry-details.ts";
 import { savedEntryFromResult } from "#lib/mylist/entry-from-form.ts";
 import { ANIME_STATUS_OPTIONS } from "#lib/mylist/status.ts";
 import type { AnimeStatus, UserAnimeEntry } from "#lib/types.ts";
@@ -49,6 +49,8 @@ let progress = $state(0);
 let startedOn = $state("");
 let finishedOn = $state("");
 let note = $state("");
+// 見返した回数（251、初回は数えない）
+let rewatchCount = $state(0);
 // 視聴ステータスを選んだときに今日で埋めた日付。別のステータスに選び直したら消す（手で直したら残す）
 let autoStarted = false;
 let autoFinished = false;
@@ -70,6 +72,7 @@ let entryChanged = $derived(
 		progress !== clampProgress(entry.progress ?? 0) ||
 		startedOn !== (entry.started_on ?? "") ||
 		finishedOn !== (entry.finished_on ?? "") ||
+		rewatchCount !== (entry.rewatch_count ?? 0) ||
 		note !== (entry.note ?? ""),
 );
 let showRecord = $derived(!statusOnly && (entry == null || entry.note !== undefined));
@@ -83,6 +86,7 @@ let recordSummary = $derived(
 	[
 		startedOn && `見始めた日 ${shortDate(startedOn)}`,
 		finishedOn && `見終えた日 ${shortDate(finishedOn)}`,
+		rewatchCount > 0 && `見返し ${rewatchCount}回`,
 		note.trim() && "メモあり",
 	]
 		.filter(Boolean)
@@ -132,6 +136,10 @@ function selectStatus(value: AnimeStatus) {
 	}
 }
 
+function setRewatchCount(value: number) {
+	rewatchCount = Number.isFinite(value) ? Math.min(Math.max(0, Math.trunc(value)), REWATCH_COUNT_MAX) : 0;
+}
+
 function handleProgressInput(event: Event) {
 	setProgress(Number((event.currentTarget as HTMLInputElement).value));
 }
@@ -171,9 +179,10 @@ function resetFromEntry(key: string) {
 	startedOn = entry?.started_on ?? "";
 	finishedOn = entry?.finished_on ?? "";
 	note = entry?.note ?? "";
+	rewatchCount = entry?.rewatch_count ?? 0;
 	autoStarted = false;
 	autoFinished = false;
-	recordOpen = Boolean(startedOn || finishedOn || note);
+	recordOpen = Boolean(startedOn || finishedOn || rewatchCount || note);
 	removeConfirming = false;
 	errorMessage = "";
 }
@@ -286,10 +295,10 @@ $effect(() => {
 					</section>
 
 					{#if showRecord}
-						<!-- ふだんは閉じておく。日付かメモが入っていれば開いた状態で出す -->
+						<!-- ふだんは閉じておく。日付・見返した回数・メモのどれかが入っていれば開いた状態で出す -->
 						<details class="record-details" bind:open={recordOpen}>
 							<summary>
-								日付・メモ
+								日付・回数・メモ
 								{#if !recordOpen && recordSummary}
 									<span class="record-summary">{recordSummary}</span>
 								{/if}
@@ -316,6 +325,40 @@ $effect(() => {
 										oninput={() => (autoFinished = false)}
 									>
 								</label>
+							</div>
+							<div class="rewatch-field" role="group" aria-labelledby="rewatch-label">
+								<span class="note-label">
+									<span id="rewatch-label">見返した回数</span>
+									<small>初回は数えません</small>
+								</span>
+								<div class="stepper">
+									<button
+										type="button"
+										aria-label="見返した回数を1回減らす"
+										disabled={rewatchCount <= 0}
+										onclick={() => setRewatchCount(rewatchCount - 1)}
+									>
+										−
+									</button>
+									<input
+										type="number"
+										name="rewatch_count"
+										aria-labelledby="rewatch-label"
+										min="0"
+										max={REWATCH_COUNT_MAX}
+										value={rewatchCount}
+										oninput={(event) => setRewatchCount(Number(event.currentTarget.value))}
+									>
+									<button
+										type="button"
+										aria-label="見返した回数を1回増やす"
+										disabled={rewatchCount >= REWATCH_COUNT_MAX}
+										onclick={() => setRewatchCount(rewatchCount + 1)}
+									>
+										＋
+									</button>
+									<span class="episode-total">回</span>
+								</div>
 							</div>
 							<label class="note-field">
 								<span class="note-label">
@@ -698,7 +741,9 @@ form {
 .record-details summary:hover {
 	color: var(--color-text);
 }
+/* 入りきらないときは、途中で切らずに次の行へまとめて送る */
 .record-summary {
+	display: inline-block;
 	margin-left: 8px;
 	color: var(--color-text-muted);
 	font-size: 0.76rem;
@@ -712,6 +757,7 @@ form {
 	margin-top: 12px;
 }
 .date-field,
+.rewatch-field,
 .note-field {
 	display: grid;
 	gap: 6px;
@@ -737,6 +783,7 @@ form {
 	height: 40px;
 	padding: 0 10px;
 }
+.rewatch-field,
 .note-field {
 	margin-top: 12px;
 }
