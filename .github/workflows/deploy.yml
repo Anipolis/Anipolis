@@ -77,11 +77,12 @@ jobs:
         run: |
           set -euo pipefail
           base="https://anipolis.net"
-          # 反映が遅れることがあるので、200 になるまで少し待つ
-          status=(curl -s -o /dev/null -m 15 -w '%{http_code}')
           code=""
           for attempt in 1 2 3 4 5 6; do
-            code=$(curl "${status[@]}" "${base}/" || true)
+            # 反映が遅れることがあるので、200 になるまで少し待つ。
+            # 本文は捨てて、ステータスコードだけを取り出す
+            code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' \
+              "${base}/" || true)
             echo "${attempt}回目: ${base}/ -> ${code}"
             if [ "$code" = "200" ]; then break; fi
             sleep 10
