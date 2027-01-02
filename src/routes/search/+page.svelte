@@ -7,16 +7,13 @@ import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
-import SelectControl from "#lib/components/SelectControl.svelte";
+import SearchFilterButton from "#lib/components/SearchFilterButton.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
 import {
 	DEFAULT_SEARCH_TAB,
-	SEARCH_PERIOD_LABELS,
-	SEARCH_PERIODS,
 	SEARCH_TAB_LABELS,
 	SEARCH_TABS,
 	type SearchFilters,
-	type SearchPeriod,
 	searchFilterParams,
 	searchTabHref,
 } from "#lib/search-tabs.ts";
@@ -50,8 +47,8 @@ const postList = createAppendedList<Post>({
 // 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
 $effect(() => listenPostDeleted((id) => postList.remove(id)));
 
-// 絞り込みは投稿のタブだけに出す（投稿の一覧は登録した人だけに見せるので、未ログインにも出さない）
-const showFilters = $derived(data.user !== null && data.tab !== "anime" && data.tab !== "accounts");
+// 絞り込みは投稿にだけ効く
+const filtersDisabled = $derived(data.tab === "anime" || data.tab === "accounts");
 
 /** 絞り込みを変えたら、その URL へ移る（「戻る」で前の絞り込みに戻れる） */
 function changeFilters(change: Partial<SearchFilters>) {
@@ -75,31 +72,37 @@ function changeFilters(change: Partial<SearchFilters>) {
 	<div class="feed-column">
 		<h1 class="section-title">検索</h1>
 
-		<form method="GET" action="/search" class="global-search-form">
-			<div class="global-search-input-wrap">
-				<!-- PC は Enter で送るので、送るボタンの代わりに左へ灰色の虫めがねを置く（アニメの一覧の PC と同じ見た目） -->
-				<span class="i-lucide-search global-search-icon" aria-hidden="true"></span>
-				<input
-					type="search"
-					name="q"
-					class="global-search-input"
-					placeholder="投稿・アニメ・アカウントを検索"
-					enterkeyhint="search"
-					bind:value={queryInput}
-					aria-label="検索"
-				>
-				<button type="submit" class="global-search-button" aria-label="検索" title="検索">
-					<span class="i-lucide-search" aria-hidden="true"></span>
-				</button>
-			</div>
-			<!-- 検索し直しても、開いているタブに留まり、絞り込みも外さない -->
-			{#if data.tab !== DEFAULT_SEARCH_TAB}
-				<input type="hidden" name="tab" value={data.tab}>
+		<div class="search-bar">
+			<form method="GET" action="/search" class="global-search-form">
+				<div class="global-search-input-wrap">
+					<!-- PC は Enter で送るので、送るボタンの代わりに左へ灰色の虫めがねを置く（アニメの一覧の PC と同じ見た目） -->
+					<span class="i-lucide-search global-search-icon" aria-hidden="true"></span>
+					<input
+						type="search"
+						name="q"
+						class="global-search-input"
+						placeholder="投稿・アニメ・アカウントを検索"
+						enterkeyhint="search"
+						bind:value={queryInput}
+						aria-label="検索"
+					>
+					<button type="submit" class="global-search-button" aria-label="検索" title="検索">
+						<span class="i-lucide-search" aria-hidden="true"></span>
+					</button>
+				</div>
+				<!-- 検索し直しても、開いているタブに留まり、絞り込みも外さない -->
+				{#if data.tab !== DEFAULT_SEARCH_TAB}
+					<input type="hidden" name="tab" value={data.tab}>
+				{/if}
+				{#each Object.entries(searchFilterParams(data.filters)) as [name, value] (name)}
+					<input type="hidden" {name} {value}>
+				{/each}
+			</form>
+			<!-- 投稿の一覧は登録した人だけに見せるので、未ログインには出さない -->
+			{#if data.user}
+				<SearchFilterButton filters={data.filters} disabled={filtersDisabled} onchange={changeFilters} />
 			{/if}
-			{#each Object.entries(searchFilterParams(data.filters)) as [name, value] (name)}
-				<input type="hidden" {name} {value}>
-			{/each}
-		</form>
+		</div>
 
 		<!-- 右の列が出ない幅のトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。広い幅は右の列に出る -->
 		{#if !data.query}
@@ -132,33 +135,6 @@ function changeFilters(change: Partial<SearchFilters>) {
 					</a>
 				{/each}
 			</nav>
-
-			{#if showFilters}
-				<div class="search-filters">
-					<SelectControl
-						aria-label="期間"
-						value={data.filters.period}
-						onchange={(event) => changeFilters({ period: event.currentTarget.value as SearchPeriod })}
-					>
-						{#each SEARCH_PERIODS as period (period)}
-							<option value={period}>{SEARCH_PERIOD_LABELS[period]}</option>
-						{/each}
-					</SelectControl>
-					<!-- 2択なので、開かずに押せるよう並べる -->
-					<fieldset class="search-spoiler" aria-label="ネタバレ指定の投稿">
-						{#each [false, true] as spoilers (spoilers)}
-							<button
-								type="button"
-								class="search-spoiler-option"
-								aria-pressed={data.filters.spoilers === spoilers}
-								onclick={() => changeFilters({ spoilers })}
-							>
-								{spoilers ? "ネタバレあり" : "ネタバレなし"}
-							</button>
-						{/each}
-					</fieldset>
-				</div>
-			{/if}
 
 			{#if data.tab === "anime"}
 				{#if data.animeFailed}
@@ -306,64 +282,21 @@ function changeFilters(change: Partial<SearchFilters>) {
 	}
 }
 
-/* 期間（プルダウン）と、ネタバレの2択。2択の見た目は実況ルームの並び順・カレンダーの表示と同じ */
-.search-filters {
+/* 検索欄の横にフィルターのボタンを置く */
+.search-bar {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
+	align-items: flex-start;
 	gap: 8px;
-	margin-bottom: 8px;
 }
 
-.search-filters :global(.select-control) {
-	height: 32px;
+/* 狭い幅では案内の文字が入りきらないので、途中で切れたことが分かるようにする */
+.search-bar .global-search-input {
+	text-overflow: ellipsis;
 }
 
-.search-spoiler {
-	display: inline-flex;
-	/* fieldset がもともと持つ余白と最小幅を消す */
+.search-bar .global-search-form {
+	flex: 1;
 	min-width: 0;
-	margin: 0;
-	padding: 2px;
-	border: 1px solid var(--color-border);
-	border-radius: var(--radius-xs);
-}
-
-.search-spoiler-option {
-	height: 26px;
-	padding: 0 10px;
-	border: 0;
-	border-radius: calc(var(--radius-xs) - 2px);
-	background: transparent;
-	color: var(--color-text-secondary);
-	font: inherit;
-	font-size: 13px;
-	font-weight: 600;
-	white-space: nowrap;
-	cursor: pointer;
-}
-
-.search-spoiler-option:hover {
-	color: var(--color-text);
-}
-
-.search-spoiler-option[aria-pressed="true"] {
-	background: var(--hover-bg);
-	color: var(--color-text);
-}
-
-/* 指で押すボタンは 40px 以上 */
-@media (pointer: coarse) {
-	.search-filters :global(.select-control),
-	.search-spoiler-option {
-		height: 40px;
-	}
-
-	/* 360px の幅でも1行に収める */
-	.search-spoiler-option {
-		padding: 0 7px;
-	}
 }
 
 .search-other-tabs {
