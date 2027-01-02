@@ -1,0 +1,20 @@
+# マイグレーションの Lint（Squawk）。scripts/check-migrations.ts から使う。
+# ルールの説明: https://squawkhq.com/docs/rules
+pg_version = "17.0" # supabase/config.toml の major_version に合わせる
+# Supabase CLI はファイルごとに1つのトランザクションで流す
+assume_in_transaction = true
+excluded_rules = [
+	# ファイル全体が1つのトランザクションなので、途中で失敗しても巻き戻る。IF NOT EXISTS は要らない
+	"prefer-robust-stmts",
+	# 止めたいのはロック待ちで本番が詰まることなので lock_timeout だけを求める
+	"require-statement-timeout",
+	# CONCURRENTLY はトランザクションの中で使えないため、AGENTS.md で通常の CREATE / DROP INDEX にすると決めている
+	"require-concurrent-index-creation",
+	"require-concurrent-index-deletion",
+	# anime.id などは int のまま使っている
+	"prefer-bigint-over-int",
+	"prefer-bigint-over-smallint",
+	"prefer-identity",
+	# 制約を作り直すときに DROP してから NOT VALID で足し直すため
+	"ban-drop-constraint",
+]
