@@ -40,7 +40,7 @@ const COLLAPSE_FROM = 4;
 const PREVIEW_COVERS = 5;
 
 // いいねは押した後の値をここに持つ（一覧の再読み込みまで）。保存中の記録は二重に押せないようにする
-let likeOverrides = $state<Record<string, { liked: boolean; count: number }>>({});
+const likeOverrides = $state<Record<string, { liked: boolean; count: number }>>({});
 const saving = new SvelteSet<string>();
 let likeError = $state<{ id: string; message: string } | null>(null);
 let popping = $state<string | null>(null);
