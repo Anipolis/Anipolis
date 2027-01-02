@@ -68,6 +68,7 @@ function notificationLabel(type: string): string {
 	if (type === "mention") return "があなたをメンションしました";
 	if (type === "follow") return "があなたをフォローしました";
 	if (type === "anime_recommendation") return "が作品を推薦しました";
+	if (type === "collection_like") return "があなたのコレクションにいいねしました";
 	if (type === "follow_request") return "さんからフォロー申請が届きました";
 	return "";
 }
@@ -185,6 +186,14 @@ function notificationLabel(type: string): string {
 									<span class="notification-post-preview notification-post-preview--deleted">
 										{postPreview.text}
 									</span>
+								{/if}
+								{#if notif.type === "collection_like" && notif.collection_id}
+									<a
+										href="/collections/{notif.collection_id}"
+										class="notification-post-preview notification-main-link"
+									>
+										{notif.collection_title ?? "コレクション"}
+									</a>
 								{/if}
 								{#if notif.type === "anime_recommendation" && notif.recommendation_anime_id}
 									<a

@@ -4,11 +4,14 @@ import type { AnimePick } from "#lib/anime-picker.ts";
 import {
 	collectionTierColor,
 	MAX_COLLECTION_ITEMS,
+	MAX_COLLECTION_NOTE_LENGTH,
 	MAX_COLLECTION_TIER_LABEL_LENGTH,
 	MAX_COLLECTION_TIERS,
+	normalizeCollectionNote,
 	orderByTier,
 } from "#lib/collections.ts";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
+import CollectionNotes from "./CollectionNotes.svelte";
 import CollectionSearch from "./CollectionSearch.svelte";
 import Modal from "./Modal.svelte";
 import ModalHeader from "./ModalHeader.svelte";
@@ -17,12 +20,13 @@ import ModalHeader from "./ModalHeader.svelte";
  * 自分のコレクションの編集面（詳細ページ）。切り替えなしで、いつでも動かせる。
  * 並びが変わるたびに onchange で知らせ、保存は呼ぶ側が受け持つ（自動で保存する）。
  * - ドラッグで並べ替え、つかんでいる間だけ画面の下に出るゴミ箱へ落とすと外す（指は長押ししてからつかむ）
- * - 作品を押して選び、別の作品・段・未分類を押すとそこへ移す（スマホで動かしやすいように）。選んだ作品からは作品ページを開ける・外せる
+ * - 作品を押して選び、別の作品・段・未分類を押すとそこへ移す（スマホで動かしやすいように）。選んだ作品からは作品ページを開ける・
+ *   ひとことを書ける・外せる
  * - キーボードは矢印キーで動かし、Delete / Backspace で外す。ティア表は ↑↓ で段を移り、←→ で段の中の順番を変える
  * - ティア表（tiers を渡す）は、右（スマホは下）の未分類に作品を貯め、検索してそこへ足す。段の名前は押してその場で直し、
  *   「…」から段を足す・消す（ontierschange で知らせる）
  */
-type Item = { id: number; title: string; cover_url: string | null; tier: number | null };
+type Item = { id: number; title: string; cover_url: string | null; tier: number | null; note: string | null };
 
 interface Props {
 	items: Item[];
@@ -30,8 +34,8 @@ interface Props {
 	tiers?: string[] | undefined;
 	/** 順位の番号を出す（ランキング） */
 	showRank?: boolean;
-	/** 並びが変わるたびに、その並びの作品 ID と段（tiers の何番目か。未分類は null）を渡す */
-	onchange: (animeIds: number[], animeTiers: (number | null)[]) => void;
+	/** 並びやひとことが変わるたびに、その並びの作品 ID・段（tiers の何番目か。未分類は null）・ひとことを渡す */
+	onchange: (animeIds: number[], animeTiers: (number | null)[], animeNotes: (string | null)[]) => void;
 	/**
 	 * 段の名前・並びが変わったとき。origins は新しい各段が元は何番目だったか（足した段は null）。
 	 * 作品の並びと、付け替えたあとの段も一緒に渡す（DB の関数も同じ付け替えをする）
@@ -41,6 +45,7 @@ interface Props {
 		origins: (number | null)[],
 		animeIds: number[],
 		animeTiers: (number | null)[],
+		animeNotes: (string | null)[],
 	) => void;
 }
 
@@ -138,6 +143,7 @@ function setOrder(next: Item[]) {
 	onchange(
 		order.map((item) => item.id),
 		order.map((item) => item.tier),
+		order.map((item) => item.note),
 	);
 }
 
@@ -335,6 +341,7 @@ function applyTiers(nextLabels: string[], origins: (number | null)[]) {
 		origins,
 		order.map((item) => item.id),
 		order.map((item) => item.tier),
+		order.map((item) => item.note),
 	);
 }
 
@@ -413,13 +420,39 @@ function deleteTier(tier: number) {
 	announcement = `段「${name}」を消しました。入っていた作品は未分類へ移しました`;
 }
 
+// ---- 作品のひとこと（254） ----
+
+let noteId = $state<number | null>(null);
+let noteText = $state("");
+let noteInput = $state<HTMLTextAreaElement>();
+const noteItem = $derived(order.find((item) => item.id === noteId) ?? null);
+const noteChanged = $derived(normalizeCollectionNote(noteText) !== (noteItem?.note ?? null));
+
+async function openNote(id: number) {
+	noteText = order.find((item) => item.id === id)?.note ?? "";
+	noteId = id;
+	selectedId = null;
+	await tick();
+	noteInput?.focus();
+}
+
+function saveNote(event: SubmitEvent) {
+	event.preventDefault();
+	if (!noteItem || !noteChanged) return;
+	const { id, title } = noteItem;
+	const note = normalizeCollectionNote(noteText);
+	setOrder(order.map((item) => (item.id === id ? { ...item, note } : item)));
+	announcement = note ? `「${title}」のひとことを保存しました` : `「${title}」のひとことを消しました`;
+	noteId = null;
+}
+
 // ---- 作品を足す（ティア表は未分類の検索から、ほかは見出しの検索から addItem を呼ぶ） ----
 
 const addedIds = $derived(new Set(order.map((item) => item.id)));
 
 export function addItem(anime: AnimePick) {
 	if (addedIds.has(anime.id) || full) return;
-	setOrder([...order, { id: anime.id, title: anime.title, cover_url: anime.cover_url, tier: null }]);
+	setOrder([...order, { id: anime.id, title: anime.title, cover_url: anime.cover_url, tier: null, note: null }]);
 	announcement = tiered ? `「${anime.title}」を未分類に足しました` : `「${anime.title}」を最後に足しました`;
 }
 
@@ -489,7 +522,12 @@ function onWindowKeyDown(event: KeyboardEvent) {
 						>
 					{/if}
 				</span>
-				<span class="board-row-title">{item.title}</span>
+				<span class="board-row-text">
+					<span class="board-row-title">{item.title}</span>
+					{#if item.note}
+						<span class="board-row-note">{item.note}</span>
+					{/if}
+				</span>
 			{:else}
 				{#if item.cover_url}
 					<img
@@ -513,6 +551,18 @@ function onWindowKeyDown(event: KeyboardEvent) {
 					<span class="sr-only">作品ページを開く</span>
 					<span class="i-lucide-external-link" aria-hidden="true"></span>
 				</a>
+				<button
+					type="button"
+					class="board-card-action"
+					aria-label="「{item.title}」のひとことを{item.note ? "編集" : "書く"}"
+					title={item.note ? "ひとことを編集" : "ひとことを書く"}
+					onclick={(event) => {
+						event.stopPropagation();
+						void openNote(item.id);
+					}}
+				>
+					<span class="i-lucide-pencil" aria-hidden="true"></span>
+				</button>
 				<button
 					type="button"
 					class="board-card-action board-card-action--danger"
@@ -605,6 +655,35 @@ function onWindowKeyDown(event: KeyboardEvent) {
 
 	<div class="sr-only" aria-live="polite">{announcement}</div>
 </div>
+
+<!-- リストとティア表はカバーだけを並べるので、ひとことは下にまとめる（ランキングは行の中に出す） -->
+{#if tiered || !showRank}
+	<CollectionNotes items={order} onedit={openNote} />
+{/if}
+
+{#if noteItem}
+	<Modal onclose={() => (noteId = null)} labelledby="collection-note-title">
+		<form class="note-dialog mobile-full-sheet" onsubmit={saveNote}>
+			<ModalHeader id="collection-note-title" title="ひとこと" onclose={() => (noteId = null)} />
+			<div class="note-dialog-body">
+				<label for="collection-note-input" class="field-label">{noteItem.title}</label>
+				<textarea
+					id="collection-note-input"
+					bind:this={noteInput}
+					class="field-textarea"
+					rows="3"
+					maxlength={MAX_COLLECTION_NOTE_LENGTH}
+					bind:value={noteText}
+				></textarea>
+				<p class="field-hint">残り {MAX_COLLECTION_NOTE_LENGTH - noteText.length} 文字</p>
+			</div>
+			<div class="note-dialog-footer">
+				<button type="button" class="btn btn-ghost" onclick={() => (noteId = null)}>キャンセル</button>
+				<button type="submit" class="btn btn-primary" disabled={!noteChanged}>保存する</button>
+			</div>
+		</form>
+	</Modal>
+{/if}
 
 {#if dialogTier !== null}
 	{@const tier = dialogTier}
@@ -793,6 +872,28 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	border-radius: var(--radius-sm);
 	background: var(--color-surface);
 	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
+}
+.note-dialog {
+	display: flex;
+	flex-direction: column;
+	width: min(100%, 440px);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background: var(--color-surface);
+	box-shadow: 0 24px 60px rgb(0 0 0 / 0.36);
+}
+.note-dialog-body {
+	flex: 1;
+	min-height: 0;
+	padding: 14px;
+	overflow-y: auto;
+}
+.note-dialog-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	padding: 12px 14px;
+	border-top: 1px solid var(--color-border);
 }
 .tier-dialog-footer {
 	display: flex;
@@ -1009,10 +1110,22 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	aspect-ratio: 400 / 566;
 	background: var(--color-border);
 }
+.board-row-text {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	padding: 8px 16px;
+}
+.board-row-note {
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
 .board-row-title {
 	display: -webkit-box;
 	overflow: hidden;
-	padding: 0 16px;
 	font-size: 15px;
 	font-weight: 700;
 	line-height: 1.4;
@@ -1020,9 +1133,9 @@ function onWindowKeyDown(event: KeyboardEvent) {
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
 }
-/* 選んだ行は、右の作品ページ・外すボタンに題名がかからないように空ける */
-.board-card--selected .board-row-title {
-	padding-right: 84px;
+/* 選んだ行は、右の作品ページ・ひとこと・外すボタンに題名がかからないように空ける */
+.board-card--selected .board-row-text {
+	padding-right: 114px;
 }
 .board--ranking .board-card-actions {
 	top: 50%;

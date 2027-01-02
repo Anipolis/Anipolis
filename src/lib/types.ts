@@ -180,7 +180,8 @@ export interface Notification {
 		| "follow_request"
 		| "anime_recommendation"
 		| "broadcast"
-		| "activity_like";
+		| "activity_like"
+		| "collection_like";
 	post_id: string | null;
 	anime_recommendation_id: string | null;
 	broadcast_anime_id: string | null;
@@ -211,6 +212,9 @@ export interface Notification {
 	broadcast_anime_cover_url: string | null;
 	event_id: string | null;
 	event_title: string | null;
+	/** コレクションへのいいね（256）: いいねされた自分のコレクション */
+	collection_id: string | null;
+	collection_title: string | null;
 	/** アクティビティへのいいね（181）: いいねされた記録の作品とステータス */
 	activity_id: string | null;
 	activity_status: ActivityStatus | null;

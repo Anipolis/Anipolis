@@ -3,6 +3,13 @@ export const MAX_COLLECTIONS_PER_USER = 20;
 export const MAX_COLLECTION_ITEMS = 100;
 export const MAX_COLLECTION_TITLE_LENGTH = 50;
 export const MAX_COLLECTION_DESCRIPTION_LENGTH = 300;
+/** 作品に付ける「ひとこと」の長さ（254） */
+export const MAX_COLLECTION_NOTE_LENGTH = 100;
+
+/** ひとことを整える。改行と続いた空白は1つの空白にし、空なら null */
+export function normalizeCollectionNote(value: string | null): string | null {
+	return value?.replace(/\s+/g, " ").trim() || null;
+}
 
 /** コレクションの種類（192）。ランキングは並び順が順位、ティア表は段（S・A・B…）に分ける */
 export type CollectionKind = "list" | "ranking" | "tier";

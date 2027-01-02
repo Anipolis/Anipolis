@@ -14,6 +14,7 @@ const NOTIFICATION_TYPES = [
 	"follow_request",
 	"anime_recommendation",
 	"activity_like",
+	"collection_like",
 ] as const;
 
 /**

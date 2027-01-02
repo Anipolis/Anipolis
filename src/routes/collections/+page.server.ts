@@ -1,7 +1,7 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { MAX_COLLECTIONS_PER_USER, parseCollectionInput } from "#lib/collections.ts";
 import { ensureAccountCanWrite } from "#lib/server/actions.ts";
-import { getUserCollections } from "#lib/server/queries.ts";
+import { getLikedCollections, getUserCollections } from "#lib/server/queries.ts";
 import { redirectToLogin } from "#lib/server/require-login.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -14,8 +14,11 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	if (!user) redirectToLogin(url);
 
 	// 読めなかったときは null にして、「まだ無い」と見せない
-	const collections = await getUserCollections(supabase, user.id).catch((): null => null);
-	return { collections };
+	const [collections, liked] = await Promise.all([
+		getUserCollections(supabase, user.id).catch((): null => null),
+		getLikedCollections(supabase, user.id).catch((): null => null),
+	]);
+	return { collections, liked };
 };
 
 export const actions: Actions = {

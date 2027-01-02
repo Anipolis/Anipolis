@@ -50,6 +50,27 @@ describe("コレクションの作品の保存", () => {
 		]);
 	});
 
+	it("ひとことは、改行を空白にし、空なら null にして渡す", async () => {
+		const { event, calls } = makeEvent({ animeIds: [1, 2, 3], notes: [" 一行目\n二行目 ", "  ", null] });
+		expect(await statusOf(PUT(event))).toBe(200);
+		expect(calls).toEqual([
+			{
+				name: "set_collection_items",
+				args: { p_collection_id: COLLECTION, p_anime_ids: [1, 2, 3], p_notes: ["一行目 二行目", null, null] },
+			},
+		]);
+	});
+
+	it.each([
+		["数が合わない", ["a"]],
+		["文字でない", [1, 2]],
+		["101文字", ["あ".repeat(101), null]],
+	])("ひとことが%sときは断る", async (_label, notes) => {
+		const { event, calls } = makeEvent({ animeIds: [1, 2], notes });
+		expect(await statusOf(PUT(event))).toBe(400);
+		expect(calls).toEqual([]);
+	});
+
 	it.each([
 		["101件", { animeIds: Array.from({ length: 101 }, (_, i) => i + 1) }],
 		["重複", { animeIds: [1, 1] }],

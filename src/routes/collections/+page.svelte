@@ -5,6 +5,7 @@ import CollectionFormModal from "#lib/components/CollectionFormModal.svelte";
 import CollectionPublishConfirm from "#lib/components/CollectionPublishConfirm.svelte";
 import ShareMenu, { type ShareMenuExtraItem } from "#lib/components/ShareMenu.svelte";
 import { coverThumbFallback, coverThumbSrc } from "#lib/cover-image.ts";
+import type { CollectionSummary } from "#lib/server/queries.ts";
 import { goto } from "$app/navigation";
 import type { PageProps } from "./$types";
 
@@ -44,6 +45,45 @@ function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExt
 
 <svelte:head><title>コレクション - Anipolis</title></svelte:head>
 
+{#snippet collectionLink(collection: CollectionSummary, ownerName?: string)}
+	<a href="/collections/{collection.id}" class="collection-item">
+		<!-- 先頭の4作品のカバー（足りない分は空の枠） -->
+		<span class="collection-item-covers" aria-hidden="true">
+			{#each [0, 1, 2, 3] as slot (slot)}
+				<span class="collection-item-cover">
+					{#if collection.covers[slot]}
+						<img
+							src={coverThumbSrc(collection.covers[slot])}
+							{@attach coverThumbFallback(collection.covers[slot])}
+							alt=""
+							loading="lazy"
+						>
+					{/if}
+				</span>
+			{/each}
+		</span>
+		<span class="collection-item-body">
+			<span class="collection-item-title">
+				{collection.title}
+				{#if !collection.is_public}
+					<span class="collection-item-private">
+						<span class="i-lucide-lock-keyhole" aria-hidden="true"></span>
+						非公開
+					</span>
+				{/if}
+			</span>
+			{#if collection.description}
+				<span class="collection-item-description">{collection.description}</span>
+			{/if}
+			<span class="collection-item-meta"
+				>{#if ownerName}
+					{ownerName}・
+				{/if}{collectionKindPrefix(collection.kind)}{collection.item_count}作品</span
+			>
+		</span>
+	</a>
+{/snippet}
+
 <div class="page-container">
 	<div class="feed-column feed-column--wide collections-page">
 		<header class="collections-header">
@@ -71,40 +111,7 @@ function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExt
 			<ul class="collections-list">
 				{#each data.collections as collection (collection.id)}
 					<li class="collection-row">
-						<a href="/collections/{collection.id}" class="collection-item">
-							<!-- 先頭の4作品のカバー（足りない分は空の枠） -->
-							<span class="collection-item-covers" aria-hidden="true">
-								{#each [0, 1, 2, 3] as slot (slot)}
-									<span class="collection-item-cover">
-										{#if collection.covers[slot]}
-											<img
-												src={coverThumbSrc(collection.covers[slot])}
-												{@attach coverThumbFallback(collection.covers[slot])}
-												alt=""
-												loading="lazy"
-											>
-										{/if}
-									</span>
-								{/each}
-							</span>
-							<span class="collection-item-body">
-								<span class="collection-item-title">
-									{collection.title}
-									{#if !collection.is_public}
-										<span class="collection-item-private">
-											<span class="i-lucide-lock-keyhole" aria-hidden="true"></span>
-											非公開
-										</span>
-									{/if}
-								</span>
-								{#if collection.description}
-									<span class="collection-item-description">{collection.description}</span>
-								{/if}
-								<span class="collection-item-meta"
-									>{collectionKindPrefix(collection.kind)}{collection.item_count}作品</span
-								>
-							</span>
-						</a>
+						{@render collectionLink(collection)}
 						<div class="collection-menu">
 							<!-- 非公開でも「共有」は出す（押したら、公開にするか尋ねる） -->
 							<ShareMenu
@@ -121,6 +128,27 @@ function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExt
 					</li>
 				{/each}
 			</ul>
+		{/if}
+
+		<!-- ほかの人のコレクションで、いいねしたもの（255）。1件も無い間は出さない -->
+		{#if data.liked === null}
+			<p class="collections-liked-error" role="alert">
+				いいねしたコレクションを読み込めませんでした。ページを再読み込みしてください
+			</p>
+		{:else if data.liked.length > 0}
+			<section aria-labelledby="liked-collections-title">
+				<h2 id="liked-collections-title" class="collections-liked-title">いいねしたコレクション</h2>
+				<ul class="collections-list">
+					{#each data.liked as collection (collection.id)}
+						<li class="collection-row">
+							{@render collectionLink(
+								collection,
+								collection.owner.display_name || collection.owner.username,
+							)}
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/if}
 	</div>
 </div>
@@ -211,6 +239,18 @@ function menuItems(collection: { id: string; is_public: boolean }): ShareMenuExt
 .collections-empty-add:hover {
 	background: var(--color-surface-hover);
 	color: var(--color-text);
+}
+.collections-liked-title {
+	margin: 0;
+	padding: 20px 16px 0;
+	font-size: 1rem;
+	font-weight: 700;
+}
+.collections-liked-error {
+	margin: 0;
+	padding: 20px 16px;
+	color: var(--color-text-muted);
+	font-size: 14px;
 }
 .collections-list {
 	display: flex;
