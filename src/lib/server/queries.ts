@@ -60,7 +60,7 @@ import type {
 import { toPost } from "#lib/types.ts";
 import { isUnwatchedEpisodePost, unwatchedEpisodeCandidateAnimeIds } from "#lib/unwatched-episodes.ts";
 import { animeIsScheduledForRoomDate } from "#lib/utils/broadcast-room.ts";
-import { escapeIlikePattern } from "#lib/utils/search.ts";
+import { escapeIlikePattern, kanaVariants } from "#lib/utils/search.ts";
 
 type NotificationActor = {
 	username: string;
@@ -3767,14 +3767,28 @@ export function quoteOrFilterValue(value: string): string {
 	return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+/** 列ごとに、かなの書き方ちがい（kanaVariants）のどれかと合う、という .or() の条件を並べる。英題は入力どおりだけ */
+function titleConditions(
+	searchQuery: string,
+	kanaColumns: string[],
+	toPattern: (escaped: string) => string,
+	kana = true,
+): string {
+	const condition = (column: string, value: string) =>
+		`${column}.ilike.${quoteOrFilterValue(toPattern(escapeIlikePattern(value)))}`;
+	const variants = kana ? kanaVariants(searchQuery) : [searchQuery];
+	const conditions = kanaColumns.flatMap((column) => variants.map((value) => condition(column, value)));
+	return [...conditions, condition("title_en", searchQuery)].join(",");
+}
+
 /**
  * title / title_en / title_yomi の部分一致検索用 .or() フィルターを生成する
  * （入力は引用符リテラル化される）。title_yomi はしょぼい由来のひらがな読みで、
- * かな入力からカタカナ題・英字題（BEYBLADE X等）を引けるようにする。
+ * かな入力から英字題（BEYBLADE X等）を引けるようにする。
+ * 読みの無い作品も多いので、ひらがなの入力はカタカナにもして題名と比べる（その逆も）。kana: false なら入力どおりだけ。
  */
-export function buildTitleSearchFilter(searchQuery: string): string {
-	const pattern = quoteOrFilterValue(`%${escapeIlikePattern(searchQuery)}%`);
-	return `title.ilike.${pattern},title_en.ilike.${pattern},title_yomi.ilike.${pattern},source.ilike.${pattern}`;
+export function buildTitleSearchFilter(searchQuery: string, { kana = true }: { kana?: boolean } = {}): string {
+	return titleConditions(searchQuery, ["title", "title_yomi", "source"], (escaped) => `%${escaped}%`, kana);
 }
 
 /**
@@ -3783,9 +3797,9 @@ export function buildTitleSearchFilter(searchQuery: string): string {
  * 原作の名前（source）は見ない（題名に検索語が無い作品を、題名が合う作品より前に出さない）。
  */
 export function buildTitleMatchFilter(searchQuery: string, match: "exact" | "prefix"): string {
-	const escaped = escapeIlikePattern(searchQuery);
-	const pattern = quoteOrFilterValue(match === "prefix" ? `${escaped}%` : escaped);
-	return `title.ilike.${pattern},title_en.ilike.${pattern},title_yomi.ilike.${pattern}`;
+	return titleConditions(searchQuery, ["title", "title_yomi"], (escaped) =>
+		match === "prefix" ? `${escaped}%` : escaped,
+	);
 }
 
 /**

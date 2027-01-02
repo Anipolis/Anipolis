@@ -63,7 +63,13 @@ describe("buildRoomPostSearchFilter", () => {
 
 	it("takes room posts of the matched anime, excluding event and spoiler posts", () => {
 		expect(buildRoomPostSearchFilter([42, 7, 42])).toBe(
-			"and(anime_id.in.(42,7),event_id.is.null,cw_anime_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null))",
+			"and(anime_id.in.(42,7),event_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null),cw_anime_id.is.null)",
+		);
+	});
+
+	it("「ネタバレあり」では、ネタバレの対象の作品が一致する投稿も拾う", () => {
+		expect(buildRoomPostSearchFilter([42], { includeSpoilers: true })).toBe(
+			"and(or(anime_id.in.(42),cw_anime_id.in.(42)),event_id.is.null,or(broadcast_room_session_id.not.is.null,episode_room_id.not.is.null))",
 		);
 	});
 });

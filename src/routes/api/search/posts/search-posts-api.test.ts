@@ -39,12 +39,21 @@ describe("GET /api/search/posts（検索の「最新」「画像」の続きの1
 		expect(matchedAnimeIdsForPosts).toHaveBeenCalledWith({}, "フリーレン");
 		expect(getLatestSearchPostsPage).toHaveBeenCalledWith({}, "フリーレン", [7], "viewer", CURSOR, {
 			imagesOnly: false,
+			filters: { period: "all", spoilers: false },
 		});
 	});
 
 	it("images は画像付きの投稿だけに絞る", async () => {
 		await get(`q=フリーレン&tab=images&${CURSOR_QUERY}`);
-		expect(vi.mocked(getLatestSearchPostsPage).mock.calls[0]?.[5]).toEqual({ imagesOnly: true });
+		expect(vi.mocked(getLatestSearchPostsPage).mock.calls[0]?.[5]).toMatchObject({ imagesOnly: true });
+	});
+
+	it("続きにも、画面と同じ絞り込みを掛ける", async () => {
+		await get(`q=フリーレン&tab=latest&period=month&spoiler=1&${CURSOR_QUERY}`);
+		expect(vi.mocked(getLatestSearchPostsPage).mock.calls[0]?.[5]).toEqual({
+			imagesOnly: false,
+			filters: { period: "month", spoilers: true },
+		});
 	});
 
 	it("検索語が無い・続きの無いタブ（関連度順など）・目印の不備は断る", async () => {

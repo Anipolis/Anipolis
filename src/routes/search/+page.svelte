@@ -7,9 +7,18 @@ import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
+import SearchFilterButton from "#lib/components/SearchFilterButton.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
-import { DEFAULT_SEARCH_TAB, SEARCH_TAB_LABELS, SEARCH_TABS, searchTabHref } from "#lib/search-tabs.ts";
+import {
+	DEFAULT_SEARCH_TAB,
+	SEARCH_TAB_LABELS,
+	SEARCH_TABS,
+	type SearchFilters,
+	searchFilterParams,
+	searchTabHref,
+} from "#lib/search-tabs.ts";
 import type { Post } from "#lib/types.ts";
+import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import type { PageProps } from "./$types";
 
@@ -20,27 +29,38 @@ let { data }: PageProps = $props();
 let queryInput = $derived(data.query);
 
 // 「最新」「画像」の「さらに読み込む」は、続きをその場で下に足す（別のページへは移らない）。
-// 検索語やタブが変わったら、足した分を捨てる。「関連度順」は上限までで止めるので続きは無い
+// 検索語・タブ・絞り込みが変わったら、足した分を捨てる。「関連度順」は上限までで止めるので続きは無い
 // 読み直しに失敗したときは null にして、足した分を持ったまま待つ（空のページを「最後まで届いた」と取り違えない）
 const postsFirstPage = $derived(data.postsFailed ? null : { items: data.posts, nextCursor: data.postsNextCursor });
 const postList = createAppendedList<Post>({
 	first: () => postsFirstPage,
-	key: () => `${data.query}:${data.tab}:${page.url.searchParams.get("before") ?? ""}`,
+	key: () =>
+		`${data.query}:${data.tab}:${data.filters.period}:${data.filters.spoilers}:${page.url.searchParams.get("before") ?? ""}`,
 	position: (post) => ({ createdAt: post.created_at, id: post.id }),
 	fetchPage: (cursor) =>
 		fetchListPage<Post>("/api/search/posts", cursor, {
 			q: data.query,
 			tab: data.tab === "images" ? "images" : "latest",
+			...searchFilterParams(data.filters),
 		}),
 });
 // 自分で削除した投稿は、足した分からも外す（読み直しで取り直すのは先頭のページだけなので）
 $effect(() => listenPostDeleted((id) => postList.remove(id)));
+
+// 絞り込みは投稿にだけ効く
+const filtersDisabled = $derived(data.tab === "anime" || data.tab === "accounts");
+
+/** 絞り込みを変えたら、その URL へ移る（「戻る」で前の絞り込みに戻れる） */
+function changeFilters(change: Partial<SearchFilters>) {
+	return goto(searchTabHref(data.query, data.tab, { ...data.filters, ...change }), { reset: false });
+}
 </script>
 
 <!-- 投稿が出せないとき（未ログイン・0件）に、ほかのタブへ送る1行 -->
 {#snippet otherTabs()}
 	<p class="search-other-tabs">
-		<a href={searchTabHref(data.query, "anime")}>アニメ</a>や<a href={searchTabHref(data.query, "accounts")}
+		<a href={searchTabHref(data.query, "anime", data.filters)}>アニメ</a>や<a
+			href={searchTabHref(data.query, "accounts", data.filters)}
 			>アカウント</a
 		>を探す
 	</p>
@@ -52,28 +72,37 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 	<div class="feed-column">
 		<h1 class="section-title">検索</h1>
 
-		<form method="GET" action="/search" class="global-search-form">
-			<div class="global-search-input-wrap">
-				<!-- PC は Enter で送るので、送るボタンの代わりに左へ灰色の虫めがねを置く（アニメの一覧の PC と同じ見た目） -->
-				<span class="i-lucide-search global-search-icon" aria-hidden="true"></span>
-				<input
-					type="search"
-					name="q"
-					class="global-search-input"
-					placeholder="投稿・アニメ・アカウントを検索"
-					enterkeyhint="search"
-					bind:value={queryInput}
-					aria-label="検索"
-				>
-				<button type="submit" class="global-search-button" aria-label="検索" title="検索">
-					<span class="i-lucide-search" aria-hidden="true"></span>
-				</button>
-			</div>
-			<!-- 検索し直しても、開いているタブに留まる -->
-			{#if data.tab !== DEFAULT_SEARCH_TAB}
-				<input type="hidden" name="tab" value={data.tab}>
+		<div class="search-bar">
+			<form method="GET" action="/search" class="global-search-form">
+				<div class="global-search-input-wrap">
+					<!-- PC は Enter で送るので、送るボタンの代わりに左へ灰色の虫めがねを置く（アニメの一覧の PC と同じ見た目） -->
+					<span class="i-lucide-search global-search-icon" aria-hidden="true"></span>
+					<input
+						type="search"
+						name="q"
+						class="global-search-input"
+						placeholder="投稿・アニメ・アカウントを検索"
+						enterkeyhint="search"
+						bind:value={queryInput}
+						aria-label="検索"
+					>
+					<button type="submit" class="global-search-button" aria-label="検索" title="検索">
+						<span class="i-lucide-search" aria-hidden="true"></span>
+					</button>
+				</div>
+				<!-- 検索し直しても、開いているタブに留まり、絞り込みも外さない -->
+				{#if data.tab !== DEFAULT_SEARCH_TAB}
+					<input type="hidden" name="tab" value={data.tab}>
+				{/if}
+				{#each Object.entries(searchFilterParams(data.filters)) as [name, value] (name)}
+					<input type="hidden" {name} {value}>
+				{/each}
+			</form>
+			<!-- 投稿の一覧は登録した人だけに見せるので、未ログインには出さない -->
+			{#if data.user}
+				<SearchFilterButton filters={data.filters} disabled={filtersDisabled} onchange={changeFilters} />
 			{/if}
-		</form>
+		</div>
 
 		<!-- 右の列が出ない幅のトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。広い幅は右の列に出る -->
 		{#if !data.query}
@@ -97,7 +126,7 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 			>
 				{#each SEARCH_TABS as tab (tab)}
 					<a
-						href={searchTabHref(data.query, tab)}
+						href={searchTabHref(data.query, tab, data.filters)}
 						class="search-tab"
 						class:active={data.tab === tab}
 						aria-current={data.tab === tab ? "page" : undefined}
@@ -163,6 +192,14 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 			{:else if postList.items.length === 0 && !postList.nextCursor}
 				<div class="empty-state">
 					<p>「{data.query}」の{data.tab === "images" ? "画像付きの投稿" : "投稿"}は見つかりませんでした</p>
+					{#if data.filters.period !== "all"}
+						<!-- 期間を絞ったまま忘れて、投稿が無いように見えるのを防ぐ -->
+						<p class="search-other-tabs">
+							<a href={searchTabHref(data.query, data.tab, { ...data.filters, period: "all" })}
+								>全期間で探す</a
+							>
+						</p>
+					{/if}
 					{@render otherTabs()}
 				</div>
 			{:else}
@@ -173,7 +210,9 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 					<LoadMoreButton loading={postList.loading} failed={postList.failed} onclick={postList.loadMore} />
 				{:else if data.postsHasMore}
 					<!-- 関連度順は上限までで止める。続きは、新しい順に最後まで読める「最新」で -->
-					<a href={searchTabHref(data.query, "latest")} class="search-latest-link">新しい順でもっと見る</a>
+					<a href={searchTabHref(data.query, "latest", data.filters)} class="search-latest-link"
+						>新しい順でもっと見る</a
+					>
 				{/if}
 			{/if}
 		{/if}
@@ -241,6 +280,23 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 		right: 8px;
 		left: 8px;
 	}
+}
+
+/* 検索欄の横にフィルターのボタンを置く */
+.search-bar {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+/* 狭い幅では案内の文字が入りきらないので、途中で切れたことが分かるようにする */
+.search-bar .global-search-input {
+	text-overflow: ellipsis;
+}
+
+.search-bar .global-search-form {
+	flex: 1;
+	min-width: 0;
 }
 
 .search-other-tabs {
