@@ -8,6 +8,12 @@ const navigation = vi.hoisted(() => ({
 
 vi.mock("$app/navigation", () => navigation);
 vi.mock("$app/forms", () => ({ enhance: () => ({ destroy() {} }) }));
+// 右の列のトレンドは /api/trending を呼ぶ。このテストには関係ないので取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
 vi.mock("$app/state", () => ({
 	page: {
 		get url() {
@@ -45,8 +51,6 @@ function extras(
 	initialCollectionShare: typeof SHARED_COLLECTION | null = null,
 ) {
 	return {
-		trending: [],
-		animeTrending: [],
 		guestPopularAnime: [],
 		liveRooms: [],
 		initialAnime,

@@ -3,7 +3,7 @@ import { postImageMediaUrl } from "#lib/post-image-url.ts";
 import { postMetaDescription } from "#lib/seo.ts";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
 import { buildPostCardSelect } from "#lib/server/post-selects.ts";
-import { enrichPostsWithCounts, getAnimeRankingTrending } from "#lib/server/queries.ts";
+import { enrichPostsWithCounts } from "#lib/server/queries.ts";
 import type { Post, RawPost } from "#lib/types.ts";
 import { getPostPermalink } from "#lib/utils/post-presentation.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -51,11 +51,6 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 		if (permalink && permalink !== `/posts/${params.id}`) redirect(307, permalink);
 	}
 
-	const [trendingResult, animeTrending] = await Promise.all([
-		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-		getAnimeRankingTrending(supabase, 5),
-	]);
-
 	const enrichedDataPromise = (async () => {
 		// 返信は、行を開いたときに行が自分で取る（/api/posts/[id]/replies）。ここでは返信先（親）だけ取る
 		const rawParentRes = post.parent_id
@@ -83,8 +78,6 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 	return {
 		enrichedData: enrichedDataPromise,
 		currentUserId: user?.id ?? null,
-		trending: trendingResult.data ?? [],
-		animeTrending,
 		post: { content: post.content },
 		meta: buildPostMeta(post, url.origin),
 	};

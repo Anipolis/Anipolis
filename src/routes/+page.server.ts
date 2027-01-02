@@ -16,7 +16,6 @@ import {
 	getAnime,
 	getAnimeExchangeShareForUser,
 	getAnimeRankingPopularity,
-	getAnimeRankingTrending,
 	getFollowSuggestions,
 	getUserAnimeList,
 	type TimelineCursor,
@@ -77,8 +76,6 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 
 	const fetchSidebarExtras = () =>
 		Promise.all([
-			supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-			getAnimeRankingTrending(supabase, 5),
 			quoteAnimeId
 				? supabase
 						.from("anime")
@@ -137,21 +134,9 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 	// ストリーミングで後から解決する。サイドバーからの遷移で、複数の
 	// Supabase クエリが終わるまで前画面に留まらないための境界である。
 	const pageExtras = fetchSidebarExtras().then(
-		([
-			trendingResult,
-			animeTrending,
-			quoteAnimeResult,
-			exchangeShare,
-			collectionShare,
-			watchingAnime,
-			liveRooms,
+		([quoteAnimeResult, exchangeShare, collectionShare, watchingAnime, liveRooms, welcome, guestPopularAnime]) => ({
 			welcome,
 			guestPopularAnime,
-		]) => ({
-			welcome,
-			guestPopularAnime,
-			trending: trendingResult.data ?? [],
-			animeTrending,
 			liveRooms,
 			initialAnime: quoteAnimeResult.data
 				? { ...quoteAnimeResult.data, id: String(quoteAnimeResult.data.id) }

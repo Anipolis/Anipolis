@@ -5,6 +5,12 @@ import LiveRoomView from "./LiveRoomView.svelte";
 
 vi.mock("$app/forms", () => ({ enhance: () => ({ destroy() {} }) }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
+// 右の列のトレンドは /api/trending を呼ぶ。ルームの表示には関係ないので取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
 
 it("sends with Enter but preserves IME confirmation and Shift+Enter", async () => {
 	const channel = {
@@ -34,8 +40,6 @@ it("sends with Enter but preserves IME confirmation and Shift+Enter", async () =
 			title: "テスト",
 		},
 		posts: [],
-		trending: [],
-		animeTrending: [],
 		user: {
 			id: "test",
 			aud: "authenticated",

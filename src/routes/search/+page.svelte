@@ -3,10 +3,10 @@ import { scrollableTabs } from "#lib/actions/scrollableTabs.ts";
 import { animePickMeta } from "#lib/anime-picker.ts";
 import { createAppendedList, fetchListPage } from "#lib/appended-list.svelte.ts";
 import AnimeRow from "#lib/components/AnimeRow.svelte";
+import CachedTrendingPanel from "#lib/components/CachedTrendingPanel.svelte";
 import LoadMoreButton from "#lib/components/LoadMoreButton.svelte";
 import PostRow from "#lib/components/PostRow.svelte";
 import { listenPostDeleted } from "#lib/components/post/post-deleted.ts";
-import TrendingPanel from "#lib/components/TrendingPanel.svelte";
 import UserRow from "#lib/components/UserRow.svelte";
 import { DEFAULT_SEARCH_TAB, SEARCH_TAB_LABELS, SEARCH_TABS, searchTabHref } from "#lib/search-tabs.ts";
 import type { Post } from "#lib/types.ts";
@@ -78,7 +78,7 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 		<!-- 右の列が出ない幅のトレンドは検索語が無いときだけ。検索したら結果を検索欄のすぐ下に出す（#430）。広い幅は右の列に出る -->
 		{#if !data.query}
 			<div class="mobile-search-trending">
-				<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+				<CachedTrendingPanel />
 			</div>
 		{/if}
 
@@ -180,7 +180,7 @@ $effect(() => listenPostDeleted((id) => postList.remove(id)));
 	</div>
 
 	<aside class="sidebar-column">
-		<TrendingPanel trending={data.trending} animeTrending={data.animeTrending} />
+		<CachedTrendingPanel />
 	</aside>
 </div>
 

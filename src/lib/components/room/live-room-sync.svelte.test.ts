@@ -14,6 +14,12 @@ vi.mock("#lib/enhance.ts", () => ({
 	},
 }));
 vi.mock("$app/navigation", () => ({ invalidateAll: vi.fn() }));
+// 右の列のトレンドも fetch を呼ぶ。ここではルームの投稿の取得だけを数えたいので、取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
 
 /** Realtime の INSERT の通知を、テストから送れるようにしたチャンネル */
 let realtimeInsert: ((payload?: { new?: { id?: unknown } }) => void) | null = null;
@@ -63,8 +69,6 @@ function roomData(room: Partial<LiveRoomData["room"]> = {}, anime: LiveRoomData[
 			...room,
 		},
 		posts: [],
-		trending: [],
-		animeTrending: [],
 		user,
 	};
 }

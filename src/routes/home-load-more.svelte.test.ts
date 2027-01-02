@@ -5,6 +5,12 @@ const navigation = vi.hoisted(() => ({ goto: vi.fn(async () => {}), replaceState
 
 vi.mock("$app/navigation", () => navigation);
 vi.mock("$app/forms", () => ({ enhance: () => ({ destroy() {} }) }));
+// 右の列のトレンドは /api/trending を呼ぶ。このテストには関係ないので取りに行かせない
+vi.mock("#lib/trending-cache.svelte.ts", () => ({
+	loadTrending: async () => null,
+	peekTrending: () => null,
+	trendingCacheGeneration: () => 0,
+}));
 vi.mock("$app/state", () => ({
 	page: {
 		get url() {
@@ -50,8 +56,6 @@ function pageData(first: ReturnType<typeof activityPage>) {
 		timeline: Promise.resolve({ posts: [], nextCursor: null }),
 		activity: Promise.resolve(first),
 		pageExtras: Promise.resolve({
-			trending: [],
-			animeTrending: [],
 			guestPopularAnime: [],
 			liveRooms: [],
 			initialAnime: null,

@@ -9,12 +9,7 @@ import {
 	mergePrioritizedPosts,
 	POST_SEARCH_LIMIT,
 } from "#lib/server/post-search.ts";
-import {
-	fillTimelinePage,
-	getAnimeRankingTrending,
-	getBlockedUserIds,
-	quoteOrFilterValue,
-} from "#lib/server/queries.ts";
+import { fillTimelinePage, getBlockedUserIds, quoteOrFilterValue } from "#lib/server/queries.ts";
 import { logQueryFailure } from "#lib/server/query-failure.ts";
 import {
 	type AnimeMatch,
@@ -95,11 +90,7 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		return { posts: page.posts, postsFailed: Boolean(page.error), postsNextCursor: page.nextCursor };
 	};
 
-	const [results, trendingResult, animeTrending] = await Promise.all([
-		loadResults(),
-		supabase.rpc("get_trending_hashtags", { limit_count: 10 }),
-		getAnimeRankingTrending(supabase, 5),
-	]);
+	const results = await loadResults();
 
 	return {
 		query,
@@ -107,8 +98,6 @@ export const load: PageServerLoad = async ({ url, locals: { supabase, safeGetSes
 		...noResults(),
 		...results,
 		user,
-		trending: trendingResult.data ?? [],
-		animeTrending,
 	};
 };
 

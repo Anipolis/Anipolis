@@ -1,6 +1,12 @@
 <script lang="ts">
 import { onMount, untrack } from "svelte";
 import { analyticsRegion, identifyUser, initAnalytics } from "#lib/analytics.ts";
+import {
+	clearAnimeListCache,
+	clearAnimeListCacheOnReturn,
+	clearAnimeListCacheOnSubmit,
+	isAnimeListCacheArea,
+} from "#lib/anime-list-cache.ts";
 import { recordNavigation } from "#lib/back-navigation.ts";
 import AccountBoundary from "#lib/components/AccountBoundary.svelte";
 import DevEnvBadge from "#lib/components/DevEnvBadge.svelte";
@@ -31,6 +37,11 @@ let { data, children }: LayoutProps = $props();
 
 // 戻るボタン（BackLink）が直前のページへ戻ってよいかの判断に使う
 afterNavigate((navigation) => recordNavigation(navigation.type));
+// 作品一覧のキャッシュにはマイリストの状態（話数も）が入る。/anime の外では実況で話数が進む・ブロックするなど
+// マイリストやランキングが変わりうるので捨てる
+afterNavigate(({ to }) => {
+	if (to && !isAnimeListCacheArea(to.url.pathname)) clearAnimeListCache();
+});
 let unreadNotificationCount = $state(0);
 let reminderToasts = $state<ReturnType<typeof RoomReminderToasts>>();
 // カレンダーの点は、まだ終わっていない放送前のお知らせのうち、カレンダーを開いて見ていないものがあるとき
@@ -217,6 +228,8 @@ function handleFabClick() {
 	composeOpen.set(true);
 }
 </script>
+
+<svelte:document onsubmitcapture={clearAnimeListCacheOnSubmit} onvisibilitychange={clearAnimeListCacheOnReturn} />
 
 <svelte:head>
 	<!-- ページごとの説明・カードは SeoMeta（共有用のメタ、#271）で出す -->
