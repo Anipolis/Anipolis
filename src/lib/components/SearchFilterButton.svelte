@@ -1,10 +1,13 @@
 <script lang="ts">
+import BottomSheet from "#lib/components/BottomSheet.svelte";
+import ModalHeader from "#lib/components/ModalHeader.svelte";
 import ToggleSwitch from "#lib/components/ToggleSwitch.svelte";
 import { SEARCH_PERIOD_LABELS, SEARCH_PERIODS, type SearchFilters, searchFilterParams } from "#lib/search-tabs.ts";
 
 /**
- * 全体検索のフィルター（期間・ネタバレ指定）。検索欄の横のボタンに入れ、押すとすぐ下に開く。
- * ボタンの見た目はアニメの一覧（スマホ）のフィルターと同じ。選ぶたびに結果へ反映し、開いたままにする
+ * 全体検索のフィルター（期間・ネタバレ指定）。検索欄の横のボタンに入れる。PC の幅ではボタンのすぐ下に小さく開き、
+ * スマホの幅（960px 以下）では画面の下からシートを出す（アニメの一覧のフィルターと同じ）。
+ * 選ぶたびに結果へ反映し、開いたままにする
  */
 interface Props {
 	filters: SearchFilters;
@@ -15,7 +18,7 @@ interface Props {
 
 let { filters, disabled, onchange }: Props = $props();
 
-let open = $state(false);
+let open = $state<"popover" | "sheet" | null>(null);
 let trigger = $state<HTMLButtonElement>();
 const active = $derived(!disabled && Object.keys(searchFilterParams(filters)).length > 0);
 // 印の色だけに頼らず、何が掛かっているかを名前でも伝える
@@ -28,14 +31,58 @@ const label = $derived.by(() => {
 	return applied.length > 0 ? `フィルター（${applied.join("・")}）` : "フィルター";
 });
 
+// 効かないタブへ移ったら閉じる（表示を消すだけだと、投稿のタブへ戻ったときに勝手に開く）
+$effect(() => {
+	if (disabled) open = null;
+});
+
+function shapeForWidth() {
+	return window.matchMedia("(max-width: 960px)").matches ? "sheet" : "popover";
+}
+
+function toggle() {
+	open = open ? null : shapeForWidth();
+}
+
+// 端末の回転などで幅が変わり、開いている形が合わなくなったら閉じる
+function handleResize() {
+	if (open && open !== shapeForWidth()) open = null;
+}
+
+// シートの Esc は BottomSheet（Modal）が受け持つ
 function handleKeydown(event: KeyboardEvent) {
-	if (!open || event.key !== "Escape") return;
-	open = false;
+	if (open !== "popover" || event.key !== "Escape") return;
+	open = null;
 	trigger?.focus();
 }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} onresize={handleResize} />
+
+{#snippet fields()}
+	<p id="search-filter-period" class="search-filter-heading">期間</p>
+	<fieldset class="search-filter-periods" aria-labelledby="search-filter-period">
+		{#each SEARCH_PERIODS as period (period)}
+			<button
+				type="button"
+				class="search-filter-chip"
+				aria-pressed={filters.period === period}
+				onclick={() => filters.period !== period && onchange({ period })}
+			>
+				{SEARCH_PERIOD_LABELS[period]}
+			</button>
+		{/each}
+	</fieldset>
+	<div class="search-filter-row">
+		<span>ネタバレ指定の投稿も出す</span>
+		<ToggleSwitch
+			name="spoilers"
+			checked={filters.spoilers}
+			label="ネタバレ指定の投稿も出す"
+			onchange={() => onchange({ spoilers: !filters.spoilers })}
+		/>
+	</div>
+{/snippet}
 
 <div class="search-filter">
 	<button
@@ -45,10 +92,10 @@ function handleKeydown(event: KeyboardEvent) {
 		class:search-filter-trigger--active={active}
 		aria-label={label}
 		title={label}
-		aria-expanded={open && !disabled}
+		aria-expanded={open !== null && !disabled}
 		aria-controls="search-filter-panel"
 		{disabled}
-		onclick={() => (open = !open)}
+		onclick={toggle}
 	>
 		<span class="i-lucide-filter" aria-hidden="true"></span>
 		{#if active}
@@ -56,38 +103,22 @@ function handleKeydown(event: KeyboardEvent) {
 		{/if}
 	</button>
 
-	{#if open && !disabled}
+	{#if open === "popover" && !disabled}
 		<button
 			type="button"
 			class="search-filter-backdrop"
 			aria-label="フィルターを閉じる"
 			tabindex="-1"
-			onclick={() => (open = false)}
+			onclick={() => (open = null)}
 		></button>
 		<div id="search-filter-panel" class="search-filter-panel">
-			<h2 id="search-filter-period" class="search-filter-heading">期間</h2>
-			<fieldset class="search-filter-periods" aria-labelledby="search-filter-period">
-				{#each SEARCH_PERIODS as period (period)}
-					<button
-						type="button"
-						class="search-filter-chip"
-						aria-pressed={filters.period === period}
-						onclick={() => filters.period !== period && onchange({ period })}
-					>
-						{SEARCH_PERIOD_LABELS[period]}
-					</button>
-				{/each}
-			</fieldset>
-			<div class="search-filter-row">
-				<span>ネタバレ指定の投稿も出す</span>
-				<ToggleSwitch
-					name="spoilers"
-					checked={filters.spoilers}
-					label="ネタバレ指定の投稿も出す"
-					onchange={() => onchange({ spoilers: !filters.spoilers })}
-				/>
-			</div>
+			{@render fields()}
 		</div>
+	{:else if open === "sheet" && !disabled}
+		<BottomSheet onclose={() => (open = null)} labelledby="search-filter-title">
+			<ModalHeader id="search-filter-title" title="フィルター" onclose={() => (open = null)} />
+			<div id="search-filter-panel" class="search-filter-sheet-body">{@render fields()}</div>
+		</BottomSheet>
 	{/if}
 </div>
 
@@ -161,6 +192,11 @@ function handleKeydown(event: KeyboardEvent) {
 	border-radius: var(--radius);
 	background: var(--color-bg-card);
 	box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.search-filter-sheet-body {
+	padding: 16px 16px 24px;
+	overflow-y: auto;
 }
 
 .search-filter-heading {
