@@ -39,10 +39,11 @@ git push
 - マージ方式はMerge commit（マージコミット）に統一し、ブランチの分岐・合流履歴をGit上に残す。SquashマージやRebaseマージは使用しない。
   - PR単位で直線的な履歴を見たい場合や原因調査には`git log --first-parent` / `git bisect start --first-parent`を使用する。
 - マージ条件として、`.github/workflows/verification.yml`のパス（`pnpm check` / `pnpm test` / `pnpm deploy:dry-run`）、最新`master`への追従、レビュー承認（1名以上）、未解決レビュースレッドの全解決を必須とする。
+- マージすると、Verification の成功を受けて本番（Cloudflare Workers）へ自動でデプロイされる（`.github/workflows/deploy.yml`、手順は[docs/workers-deploy.md](workers-deploy.md)）。本番 DB の migration はマージ前に適用しておくこと。
 
 ## リリース
 
-- リリースが必要な場合は、`master`に`vX.Y.Z`形式のGitタグを付与して区切りとする。
+- リリースが必要な場合は、`master`に`vX.Y.Z`形式のGitタグを付与して区切りとする。タグは記録用で、デプロイの引き金は`master`へのマージ。
 - バージョン保守用の長期ブランチは作成しない。
 
 ## 禁止事項

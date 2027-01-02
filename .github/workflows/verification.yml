@@ -26,14 +26,14 @@ jobs:
       DISCORD_BOT_TOKEN: ci-placeholder
       DISCORD_GUILD_ID: ci-placeholder
     steps:
-      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # pnpm のバージョンは package.json の packageManager から読む（二重指定するとエラーになる）
       # v6.1.0 以降が pnpm 12 の公式サポート
-      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       # Node のバージョンは mise.toml を正本にしてローカルと揃える（setup-node v7.1.0 以降が mise.toml を読める）
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: mise.toml
           cache: pnpm

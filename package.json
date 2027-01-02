@@ -72,13 +72,13 @@
 	},
 	"dependencies": {
 		"@fontsource/zen-maru-gothic": "^5.3.0",
-		"@simplewebauthn/browser": "^14.0.0",
-		"@simplewebauthn/server": "^14.0.3",
-		"@supabase/ssr": "^0.6.1",
-		"@supabase/supabase-js": "^2.105.4",
-		"fast-xml-parser": "^5.12.1",
-		"marked": "^18.0.5",
-		"posthog-js": "1.453.0"
+		"@simplewebauthn/browser": "^14.2.0",
+		"@simplewebauthn/server": "^14.2.1",
+		"@supabase/ssr": "^0.12.7",
+		"@supabase/supabase-js": "^2.121.0",
+		"fast-xml-parser": "^5.12.2",
+		"marked": "^18.4.4",
+		"posthog-js": "1.467.13"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.12",

@@ -1,0 +1,97 @@
+name: Deploy
+
+# master にマージされた変更を本番（Cloudflare Workers）へ自動でデプロイする。
+# 検証に落ちた master を出さないよう、同じ push に対する Verification の完了を待ってから動かす。
+# workflow_run は既定ブランチの文脈で走るため、下の if で「master への push で
+# Verification が成功したとき」だけに絞っている（フォーク由来の PR では動かない）。
+on:
+  # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: ["Verification"]
+    types: [completed]
+    branches: [master]
+  # シークレットを入れ替えたときや、手動で出し直したいとき用（master をそのままデプロイする）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# デプロイは途中で打ち切らない。cancel-in-progress: true にすると
+# アップロード中に切れて中途半端な状態になりうるので、連続マージは順番に流す。
+# （追い越された古いマージはデプロイを飛ばすことがあるが、最後の master が出ていればよい）
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # master への push で Verification が成功したときだけ動かす。
+    # workflow_run は既定ブランチの文脈で走るので github.ref は refs/heads/master になる。
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.conclusion == 'success'))
+    # ubuntu-latest は 2026-10〜11 に 24.04 から 26.04 へ切り替わる。
+    # OS が黙って変わらないよう、当面は 24.04 を明示する。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # デプロイ履歴を Deployments に残す。将来ここに承認ルールを足せる
+    environment:
+      name: production
+      url: https://anipolis.net
+    env:
+      # wrangler deploy の認証（docs/workers-deploy.md の「必要なシークレット」）
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # src/env.ts で static: true のためビルド時にバンドルへ埋め込まれる。
+      # 値が無いとビルドが落ち、ci-placeholder でビルドするとクローズドβの Discord 検証が壊れる
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+      DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+      # ビルド時に必須の公開値（秘密ではない）。実際の値は wrangler.jsonc の vars が正本で、
+      # $app/env/public は実行時に読む。ここは SvelteKit のビルド時検証を通すためだけのダミーで、
+      # ビルド成果物には含まれない（static: true に変えるときは本物の値を渡すこと）
+      PUBLIC_SUPABASE_URL: https://example.supabase.co
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          # workflow_run の checkout は既定で master の先頭を取る。
+          # Verification が実際に検証したコミットを出すため head_sha を指定する
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # pnpm のバージョンは package.json の packageManager から読む（二重指定するとエラーになる）
+      # pnpm/action-setup v6.1.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      # Node のバージョンは mise.toml を正本にしてローカルと揃える
+      # actions/setup-node v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: mise.toml
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # ビルドして wrangler deploy。公開値は wrangler.jsonc の vars（keep_vars: true）が正本
+      - run: pnpm deploy
+      - name: デプロイ後の本番を確認
+        run: |
+          set -euo pipefail
+          base="https://anipolis.net"
+          code=""
+          for attempt in 1 2 3 4 5 6; do
+            # 反映が遅れることがあるので、200 になるまで少し待つ。
+            # 本文は捨てて、ステータスコードだけを取り出す
+            code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' \
+              "${base}/" || true)
+            echo "${attempt}回目: ${base}/ -> ${code}"
+            if [ "$code" = "200" ]; then break; fi
+            sleep 10
+          done
+          if [ "$code" != "200" ]; then
+            echo "::error::本番が 200 を返しません (last: ${code})"
+            echo "戻し方は docs/workers-deploy.md を参照"
+            exit 1
+          fi
+          # 静的ファイル（env.ASSETS のバインディング）も配信されているか
+          curl -fsS -m 15 -o /dev/null "${base}/anipolis-logo-dark.png"
+          echo "デプロイ後の確認 OK"
