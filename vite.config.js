@@ -79,7 +79,7 @@ export default defineConfig(async ({ command, isPreview }) => {
 		build: {
 			// フォント（Zen Maru Gothic は4つの太さ×123分割）を CSS に埋め込まない。小さい分割が既定で data: に
 			// なり、使わない文字の分まで全画面の CSS に載っていた（#257）。分割のファイルは使う文字の分だけ読まれる
-			assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+			assetsInlineLimit: (/** @type {string} */ file) => (file.endsWith(".woff2") ? false : undefined),
 		},
 	};
 });
