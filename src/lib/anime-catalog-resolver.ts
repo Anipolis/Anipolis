@@ -3,14 +3,7 @@ import { isXUrl } from "./copyright-platform.ts";
 import { normalizeStudioAlias, type StudioNameMapping } from "./wikidata-studio-names.ts";
 
 export type CatalogSourceName =
-	| "manual"
-	| "syobocal"
-	| "wikidata"
-	| "mal"
-	| "jikan"
-	| "anime_offline_database"
-	| "annict"
-	| "legacy";
+	"manual" | "syobocal" | "wikidata" | "mal" | "jikan" | "anime_offline_database" | "annict" | "legacy";
 export type ResolutionConfidence = "verified" | "source" | "fallback";
 
 export type CatalogSourceRecord = {

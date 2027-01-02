@@ -6,8 +6,7 @@ import {
 } from "@simplewebauthn/browser";
 
 export type PasskeyOutcome =
-	| { ok: true; redirectTo: string | null }
-	| { ok: false; message: string; reauthRequired: boolean };
+	{ ok: true; redirectTo: string | null } | { ok: false; message: string; reauthRequired: boolean };
 
 type ApiResponse = { ok: boolean; body: Record<string, unknown> };
 

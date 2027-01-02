@@ -507,7 +507,8 @@ $effect(() => {
 										placeholder="例: 2025"
 										bind:value={
 											() => filterState.year,
-											(year) => updateFilterStateDebounced({ year: year == null ? "" : String(year) })
+											(year) =>
+												updateFilterStateDebounced({ year: year == null ? "" : String(year) })
 										}
 									>
 									<button

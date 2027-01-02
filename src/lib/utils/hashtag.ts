@@ -30,9 +30,7 @@ export function extractHashtags(content: string): string[] {
  * XSSを防ぐためにinnerHTMLを使わずSvelteで安全にレンダリングするため
  */
 export type ContentPart =
-	| { type: "text"; value: string }
-	| { type: "hashtag"; value: string }
-	| { type: "mention"; value: string };
+	{ type: "text"; value: string } | { type: "hashtag"; value: string } | { type: "mention"; value: string };
 
 export function parseContentParts(content: string): ContentPart[] {
 	const parts: ContentPart[] = [];
