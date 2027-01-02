@@ -114,6 +114,29 @@ describe("話数ルームの投稿（153）", () => {
 		});
 		// 作品ルームは投稿の位置で開けないので、投稿 1 件のページを使う
 		expect(getPostPermalink(toPost(raw))).toBe(`/posts/${raw.id}`);
+		expect(getPostPermalink(toPost({ ...raw, short_id: "aB3dE5fG7h" }))).toBe("/posts/aB3dE5fG7h");
+	});
+
+	it("short_id / parent_short_id があるときは ?post= にも短縮 ID を使う（#6）", () => {
+		const raw: RawPost = {
+			id: "p1",
+			short_id: "aB3dE5fG7h",
+			user_id: "u1",
+			content: "よかった",
+			created_at: "2026-10-14T00:00:00Z",
+			anime_id: 1129,
+			broadcast_room_session_id: null,
+			episode_room_id: "room-15",
+			episode_room: { kind: "episode", episode_number: 15, special_key: null, label: null },
+			anime: { id: 1129, title: "天は赤い河のほとり", cover_url: null, official_hashtag: null },
+			profiles: { username: "u", display_name: null, avatar_url: null },
+			post_hashtags: [],
+		};
+		const post = toPost(raw);
+		expect(getPostPermalink(post)).toBe("/rooms/anime/1129/ep/15?post=aB3dE5fG7h");
+		expect(getPostPermalink({ ...post, parent_id: "p0", parent_short_id: "zY9xW8vU7t" })).toBe(
+			"/rooms/anime/1129/ep/15?post=zY9xW8vU7t",
+		);
 	});
 
 	it("統合済みのルームに残った投稿は、その話数を使わない（遷移先と食い違わないように）", () => {

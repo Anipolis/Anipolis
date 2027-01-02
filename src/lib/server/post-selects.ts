@@ -2,6 +2,7 @@ import { COLLECTION_SHARE_SELECT } from "#lib/collections.ts";
 
 const POST_BASE_FIELDS = [
 	"id",
+	"short_id",
 	"content",
 	"created_at",
 	"user_id",
@@ -37,6 +38,7 @@ export const POST_CW_ANIME_SELECT = "cw_anime:anime!posts_cw_anime_id_fkey ( id,
  */
 export const QUOTED_POST_SELECT = [
 	"id",
+	"short_id",
 	"content",
 	"created_at",
 	"user_id",

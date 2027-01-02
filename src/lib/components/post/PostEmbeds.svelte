@@ -6,6 +6,7 @@ import BottleShareCard from "#lib/components/BottleShareCard.svelte";
 import CollectionShareCard from "#lib/components/CollectionShareCard.svelte";
 import UserAvatar from "#lib/components/UserAvatar.svelte";
 import { contentWarningLabel, hasContentWarning } from "#lib/content-warning.ts";
+import { postPath } from "#lib/post-id.ts";
 import { postImageFallback } from "#lib/post-image-fallback.ts";
 import { quotedPostPlaceholder } from "#lib/quoted-post.ts";
 import type { PostController } from "./post-controller.svelte";
@@ -67,7 +68,7 @@ function openLightbox(event: MouseEvent, url: string) {
 	{@const quoted = post.quoted_post}
 	{@const placeholder = quotedPostPlaceholder(quoted)}
 	<!-- 引用枠は全体で元の投稿へのリンク。画像も拡大せず、押すと元の投稿を開く（X の引用と同じ） -->
-	<a href="/posts/{quoted.id}" class="quoted-post" onclick={(e) => e.stopPropagation()}>
+	<a href={postPath(quoted)} class="quoted-post" onclick={(e) => e.stopPropagation()}>
 		<div class="quoted-post-header">
 			<UserAvatar
 				src={quoted.avatar_url}

@@ -165,6 +165,19 @@ describe("PostController delete", () => {
 		expect(update).not.toHaveBeenCalled();
 	});
 
+	it("short_id の詳細ページで消してもホームへ移る（#6）", async () => {
+		history.replaceState(null, "", "/posts/aB3dE5fG7h");
+		goto.mockClear();
+		const controller = new PostController(
+			() => ({ ...makePost(), short_id: "aB3dE5fG7h" }),
+			() => "author",
+		);
+		const { callback } = start(controller.handleDelete as Submit);
+		const update = await finish(callback, success({}));
+		expect(goto).toHaveBeenCalledWith("/", { replaceState: true });
+		expect(update).not.toHaveBeenCalled();
+	});
+
 	it("タイムラインで消したらページを移らずに読み直す", async () => {
 		history.replaceState(null, "", "/");
 		goto.mockClear();

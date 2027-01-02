@@ -1,4 +1,5 @@
 ﻿import { error, fail, redirect } from "@sveltejs/kit";
+import { isPostShortId, isPostUuid, postPath } from "#lib/post-id.ts";
 import { postImageMediaUrl } from "#lib/post-image-url.ts";
 import { postMetaDescription } from "#lib/seo.ts";
 import { deletePostAction, toggleBookmarkAction, toggleLikeAction, toggleRepostAction } from "#lib/server/actions.ts";
@@ -33,9 +34,17 @@ function buildPostMeta(post: RawPost, origin: string) {
 }
 
 export const load: PageServerLoad = async ({ params, url, locals: { supabase, safeGetSession } }) => {
+	const isUuid = isPostUuid(params.id);
+	const isShortId = isPostShortId(params.id);
+	if (!isUuid && !isShortId) error(404, "投稿が見つかりません");
+
 	const { user } = await safeGetSession();
 
-	const { data: rawPost } = await supabase.from("posts").select(POSTS_SELECT).eq("id", params.id).maybeSingle();
+	const { data: rawPost } = await supabase
+		.from("posts")
+		.select(POSTS_SELECT)
+		.eq(isUuid ? "id" : ("short_id" as "id"), params.id)
+		.maybeSingle();
 
 	if (!rawPost) error(404, "投稿が見つかりません");
 	const post = rawPost as unknown as RawPost;
@@ -48,7 +57,14 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 			showMutedUserId: post.user_id,
 		});
 		const permalink = inRoom ? getPostPermalink(inRoom) : null;
-		if (permalink && permalink !== `/posts/${params.id}`) redirect(307, permalink);
+		if (permalink && permalink !== `/posts/${params.id}` && permalink !== postPath(post)) {
+			redirect(307, permalink);
+		}
+	}
+
+	// 旧 UUID URL で開かれた場合は、NanoID の正規 URL へ恒久リダイレクトして canonical / OGP を統一する（#6）
+	if (isUuid && post.short_id) {
+		redirect(308, postPath(post));
 	}
 
 	const enrichedDataPromise = (async () => {
@@ -63,7 +79,7 @@ export const load: PageServerLoad = async ({ params, url, locals: { supabase, sa
 			// ミュートした人の投稿でも、直接開いたときは見せる
 			showMutedUserId: post.user_id,
 		});
-		const enrichedPost = enriched.find((item) => item.id === params.id);
+		const enrichedPost = enriched.find((item) => item.id === post.id);
 		if (!enrichedPost) throw new Error("post not found after enrich");
 
 		return {

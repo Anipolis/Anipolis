@@ -1,3 +1,4 @@
+import { postPath } from "#lib/post-id.ts";
 import { buildAnimeRoomLabel, buildAnimeRoomLabelSuffix, buildEventRoomLabel, type Post } from "#lib/types.ts";
 
 /**
@@ -50,7 +51,8 @@ export function getPostDisplayContent(post: Post): string {
  */
 function roomHrefAtPost(post: Post, href: string): string {
 	if (!post.episode_room_id || !/^\/rooms\/anime\/[^/]+\/(ep|sp)\//.test(href)) return href;
-	return `${href}?post=${encodeURIComponent(post.parent_id ?? post.id)}`;
+	const targetPostId = post.parent_id ? post.parent_short_id || post.parent_id : post.short_id || post.id;
+	return `${href}?post=${encodeURIComponent(targetPostId)}`;
 }
 
 /**
@@ -59,7 +61,7 @@ function roomHrefAtPost(post: Post, href: string): string {
  */
 export function getPostPermalink(post: Post): string {
 	const room = getPostRoomContext(post);
-	return room?.href.includes("?post=") ? room.href : `/posts/${post.id}`;
+	return room?.href.includes("?post=") ? room.href : postPath(post);
 }
 
 export function getPostRoomContext(post: Post): PostRoomContext | null {

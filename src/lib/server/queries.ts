@@ -69,6 +69,7 @@ type NotificationActor = {
 };
 
 type NotificationPost = {
+	short_id?: string | null;
 	content: string;
 	image_urls: string[] | null;
 	anime_id: number | null;
@@ -572,6 +573,31 @@ export async function enrichPostsWithCounts(
 		? Promise.resolve(new Set<string>())
 		: getMutedUserIdsCached(supabase, userId);
 
+	const parentIds = [
+		...new Set(
+			rawPosts
+				.filter((p) => p.episode_room_id && p.parent_id && !p.parent_short_id)
+				.map((p) => p.parent_id)
+				.filter(Boolean),
+		),
+	] as string[];
+	if (parentIds.length > 0) {
+		const { data: parentRows } = await supabase
+			.from("posts")
+			.select("id, short_id" as string)
+			.in("id", parentIds);
+		const parentShortIdMap = new Map<string, string>();
+		for (const row of (parentRows ?? []) as unknown as { id: string; short_id?: string | null }[]) {
+			if (row.short_id) parentShortIdMap.set(row.id, row.short_id);
+		}
+		for (const raw of rawPosts) {
+			if (raw.parent_id && !raw.parent_short_id) {
+				const shortId = parentShortIdMap.get(raw.parent_id);
+				if (shortId) raw.parent_short_id = shortId;
+			}
+		}
+	}
+
 	const quotedPostIds = [...new Set(rawPosts.map((p) => p.quoted_post_id).filter(Boolean))] as string[];
 	const quotedPostMap = new Map<string, QuotedPostRawFields>();
 	if (quotedPostIds.length > 0) {
@@ -850,7 +876,8 @@ export async function getNotificationPage(
 	const { types, cursor, limit = NOTIFICATION_PAGE_SIZE } = options;
 	let query = supabase
 		.from("notifications")
-		.select(`
+		.select(
+			`
             id,
             type,
             post_id,
@@ -868,6 +895,7 @@ export async function getNotificationPage(
                 avatar_url
             ),
             post:posts!notifications_post_id_fkey (
+                short_id,
                 content,
                 image_urls,
                 anime_id,
@@ -903,7 +931,8 @@ export async function getNotificationPage(
                     cover_url
                 )
             )
-        `)
+        ` as string,
+		)
 		.eq("recipient_id", userId)
 		.order("created_at", { ascending: false })
 		.order("id", { ascending: false })
@@ -1021,6 +1050,7 @@ function toNotification(row: NotificationRow): Notification {
 		id: row["id"],
 		type: row.type as Notification["type"],
 		post_id: row.post_id,
+		...(post?.short_id ? { post_short_id: post.short_id } : {}),
 		anime_recommendation_id: row.anime_recommendation_id,
 		broadcast_anime_id: row.broadcast_anime_id != null ? String(row.broadcast_anime_id) : null,
 		broadcast_scheduled_at: row.broadcast_scheduled_at,
