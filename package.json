@@ -91,7 +91,7 @@
 		"@types/node": "^26.6.6",
 		"@unocss/preset-icons": "^66.13.0",
 		"@unocss/preset-wind3": "^66.13.0",
-		"@vitest/coverage-v8": "^4.1.12",
+		"@vitest/coverage-v8": "^5.1.2",
 		"happy-dom": "^21.0.4",
 		"sharp": "^0.35.5",
 		"simple-git-hooks": "^2.13.1",
