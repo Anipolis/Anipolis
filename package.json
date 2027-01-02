@@ -84,7 +84,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.6.12",
 		"@iconify-json/lucide": "^1.2.169",
-		"@sveltejs/adapter-cloudflare": "^8.0.2",
+		"@sveltejs/adapter-cloudflare": "^10.1.0",
 		"@sveltejs/kit": "^3.7.0",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tsconfig/strictest": "^2.0.9",
