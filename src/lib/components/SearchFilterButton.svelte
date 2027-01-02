@@ -31,9 +31,22 @@ const label = $derived.by(() => {
 	return applied.length > 0 ? `フィルター（${applied.join("・")}）` : "フィルター";
 });
 
+// 効かないタブへ移ったら閉じる（表示を消すだけだと、投稿のタブへ戻ったときに勝手に開く）
+$effect(() => {
+	if (disabled) open = null;
+});
+
+function shapeForWidth() {
+	return window.matchMedia("(max-width: 960px)").matches ? "sheet" : "popover";
+}
+
 function toggle() {
-	if (open) open = null;
-	else open = window.matchMedia("(max-width: 960px)").matches ? "sheet" : "popover";
+	open = open ? null : shapeForWidth();
+}
+
+// 端末の回転などで幅が変わり、開いている形が合わなくなったら閉じる
+function handleResize() {
+	if (open && open !== shapeForWidth()) open = null;
 }
 
 // シートの Esc は BottomSheet（Modal）が受け持つ
@@ -44,10 +57,10 @@ function handleKeydown(event: KeyboardEvent) {
 }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} onresize={handleResize} />
 
 {#snippet fields()}
-	<h3 id="search-filter-period" class="search-filter-heading">期間</h3>
+	<p id="search-filter-period" class="search-filter-heading">期間</p>
 	<fieldset class="search-filter-periods" aria-labelledby="search-filter-period">
 		{#each SEARCH_PERIODS as period (period)}
 			<button
